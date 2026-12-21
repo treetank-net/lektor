@@ -6,7 +6,7 @@
 
 Engines (load once, run in the engine's own venv):
   python tts_server.py pocket     --ref REF.wav [--int8] [--port 8791]
-  python tts_server.py chatterbox --device cuda|cpu [--ref REF.wav] [--port 8792]
+  python tts_server.py chatterbox --device auto|cuda|xpu|mps|cpu [--ref REF.wav] [--port 8792]
   python tts_server.py piper      --model MODEL.onnx [--port 8793]
 Extension: "reference_audio" (base64 WAV) in the request = clone/style from that clip for this request only.
 Voices: "default" = the --ref clip (or the engine's built-in voice); any other voice name = voices/<name>.wav next to
@@ -57,6 +57,12 @@ class Chatterbox:
         if perth.PerthImplicitWatermarker is None:
             perth.PerthImplicitWatermarker = perth.DummyWatermarker
         from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+        if a.device == "auto":  # GPU when there is one, CPU as the portable fallback (any architecture, slow)
+            import torch
+            a.device = next((d for d, ok in (("cuda", torch.cuda.is_available()),
+                                             ("xpu", hasattr(torch, "xpu") and torch.xpu.is_available()),
+                                             ("mps", torch.backends.mps.is_available())) if ok), "cpu")
+        print(f"chatterbox device: {a.device}", flush=True)
         self.m, self.a, self.cur = ChatterboxMultilingualTTS.from_pretrained(device=a.device), a, "builtin"
         if a.ref:
             self.m.prepare_conditionals(a.ref)
@@ -92,7 +98,7 @@ def main():
     ap.add_argument("--voices", default="voices")
     ap.add_argument("--int8", action="store_true")
     ap.add_argument("--threads", type=int, default=4)
-    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--device", default="auto")
     ap.add_argument("--model")
     a = ap.parse_args()
     engine = {"pocket": Pocket, "chatterbox": Chatterbox, "piper": Piper}[a.engine](a)

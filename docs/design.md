@@ -72,6 +72,11 @@ A profile names a transport and its options, in `~/.config/lektor/codecs.toml` o
 Detection (`lektor codecs`): `piper` on PATH, `ollama` on 11434, LM Studio on 1234, well-known TTS servers on their
 default ports (probe `/v1/audio/speech` or `/v1/models`), `claude`/`codex` on PATH. Results are cached.
 
+**CPU is the compatibility path (owner, 2026-12-21).** Every bundled model server must run on plain CPU, on any
+architecture, even if slowly; a GPU is an accelerator, never a requirement. `tts_server.py --device auto` picks
+cuda → xpu → mps → cpu. Measured for Chatterbox Multilingual: RTF 1.3 on a GTX 970, ~25–36 on a laptop i7-1265U
+CPU (PyTorch and ONNX Runtime; `notes/bench.md`). Lighter engines (Piper, Pocket, Supertonic) stay usable in real time on CPU.
+
 ## Pipeline
 
 1. **Ingest**: parse SRT/VTT/ASS (ffmpeg converts the rest); strip tags and speaker dashes; keep the timings.

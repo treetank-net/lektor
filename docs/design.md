@@ -1,0 +1,102 @@
+# lektor: design (draft)
+
+Status: draft 2026-12-21, updated as research lands. Nothing here is built yet, except what `proto/` shows.
+
+## One sentence
+
+`lektor` turns a video plus subtitles into an extra voice-over audio track: one narrator in the Polish "lektor"
+style by default, a few voices, or an experimental dub. Like ffmpeg, it ships no models: speech, language models,
+separation and diarization are external "codecs" it finds and calls.
+
+## Goals and non-goals
+
+- Goals: good-sounding lektor from any subtitles on ordinary PCs; fully local possible; one small install (Python
+  stdlib + ffmpeg/ffprobe); scriptable (MagneticPlayer, shell, other players); resumable; honest progress.
+- Non-goals for v1: lip-sync dubbing, bundling models, a GUI, cloud accounts handled by lektor itself (a cloud
+  codec is just another URL with the user's key).
+
+## CLI
+
+```
+lektor run   VIDEO [--subs FILE|auto] [--lang pl] [--voice PROFILE] [--llm PROFILE|none]
+                   [--timings words.json] [--mode lektor|voiceover|dub]
+                   [--duck -14dB] [--max-speed 1.15] [--out OUT.mkv | --audio-only OUT.m4a]
+                   [--progress json] [--cache DIR] [--dry-run]
+lektor script  SUBS --llm P [--lang pl] -o SCRIPT.json   # only the text stage (adapt, normalise, condense)
+lektor say     SCRIPT.json --voice P -o DIR               # only synthesis + fit loop
+lektor mix     VIDEO DIR -o OUT                           # only the mix
+lektor serve   [--port 8790]                              # HTTP for players and the browser extension
+lektor codecs                                             # list detected backends (like ffmpeg -codecs)
+lektor voices  [--voice P]                                # list voices a backend offers
+```
+
+The stages are separable so a player can run the cheap text stage early, users can hand-edit `SCRIPT.json`, and
+the extension can call `serve` per cue.
+
+## Codecs (backends)
+
+A profile names a transport and its options, in `~/.config/lektor/codecs.toml` or on the command line.
+
+| kind | transports | contract |
+|---|---|---|
+| `tts` | `openai` (POST `{base}/v1/audio/speech`, body `{model, voice, input, speed, response_format:"wav"}`), `cmd` (template with `{text_file}` `{out}` `{voice}` `{speed}`, or text on stdin), built-in `piper` shortcut (runs the `piper` CLI if installed) | returns a WAV; lektor measures it with ffprobe |
+| `llm` | `openai-chat` (`/v1/chat/completions`: Ollama, LM Studio, llama.cpp, vLLM, cloud keys), `cmd` (`claude -p …`, `codex exec …`), `none` | JSON in, JSON out (schema given); validated |
+| `separate` | `cmd` (e.g. a demucs CLI) | writes vocals / accompaniment WAVs |
+| `diarize` | `cmd` | writes RTTM or JSON speaker turns |
+| `vad` | built-in (ffmpeg `silencedetect`), or `--timings` from the caller (Whisper/Silero words) | speech intervals |
+
+Detection (`lektor codecs`): `piper` on PATH, `ollama` on 11434, LM Studio on 1234, well-known TTS servers on their
+default ports (probe `/v1/audio/speech` or `/v1/models`), `claude`/`codex` on PATH. Results are cached.
+
+## Pipeline
+
+1. **Ingest**: parse SRT/VTT/ASS (ffmpeg converts the rest); strip tags and speaker dashes; keep the timings.
+2. **Script** (LLM, batched with context, like MagneticPlayer's translation plan):
+   - merge short consecutive cues of one speaker into one reading unit;
+   - mark cues to drop (interjections, "Tak.", "Hej!", names being shouted: audible in the original);
+   - normalise for speech: numbers, dates, times, currencies, abbreviations ("dr" → "doktor"), Roman numerals;
+   - names: a pronunciation spelling for the TTS ("Johnny" → "Dżoni"), kept in a per-film glossary;
+   - in voiceover/dub mode: speaker gender (male/female/unknown) per unit;
+   - a first condensation to a target length from the slot (chars ≈ slot seconds × the voice's measured
+     chars-per-second; the rate is calibrated per voice on its first ~20 lines).
+   Without an LLM (`--llm none`), rule-based normalisation (numbers via a small Polish number speller) and no
+   condensation.
+3. **Say + fit loop** per unit:
+   - synthesise → measure the duration `d`; slot `s` = from the unit start to the next speech start (VAD/timings), or
+     to the next unit start, capped;
+   - `d ≤ s`: done; `d ≤ s × max_speed`: apply `atempo` (or the TTS's own speed parameter, which sounds better);
+   - otherwise ask the LLM to shorten to `round(len × s × max_speed / d × 0.95)` characters, re-synthesise, up to
+     2 rounds; if it still doesn't fit, allow up to `hard_max_speed` (1.3) and push the start up to 0.5 s earlier
+     into silence; log it as "tight".
+   - Cache key: hash(text, voice profile, engine, model, speed). Re-runs only redo changed units.
+4. **Place**: absolute start times (not sequential concatenation), so one long unit can't shift the rest.
+   Overlaps resolved by moving the later unit forward when there is silence, else trimming the speed budget.
+5. **Mix** (ffmpeg, one filter graph):
+   - voice track = units placed with `adelay`, `amix` (normalize=0);
+   - ducking: a volume envelope from the known unit times (`volume=enable='between(t,a,b)'` with ramps), or
+     `sidechaincompress` with the voice as the key; the envelope is more predictable and needs no tuning;
+   - output: mkv with the original video copied, new track `language=pol`, title "Lektor (lektor)", default flag
+     optional; or audio-only for players that load external tracks.
+6. **Progress**: one JSON line per event: `{"stage":"say","done":120,"total":840,"tight":3,"eta_s":95}`.
+
+## Modes
+
+- `lektor`: 1 voice, ducking −14 dB, condensation on, interjections dropped.
+- `voiceover`: 2 voices (male/female) from the script's gender marks.
+- `dub` (experimental): separate → accompaniment + new voices per speaker (diarize), cloning from per-speaker
+  reference clips when the TTS codec supports cloning; no ducking, voice replaces voice.
+
+## MagneticPlayer integration
+
+- The agent detects `lektor` on PATH (`lektor codecs --json`) and offers "Make lektor" on a title page and as an
+  after-download step; it passes the aligned subtitles, `--timings` from its Whisper pass when present, and the LLM
+  backend the user picked for translation (`--llm`).
+- It runs `lektor run … --progress json` as a task (pause = SIGSTOP/SIGCONT, cancel = SIGTERM; cache makes resume
+  cheap) and adds the result as an extra audio track (or keeps the audio-only file next to the video).
+- MagneticPlayer keeps no lektor code beyond this call.
+
+## Browser extension mode
+
+See `notes/chrome-extension.md` and `notes/realtime.md`. The extension reads subtitles from the page, and either
+speaks with in-browser TTS or calls `lektor serve` on localhost (`POST /say {text, voice, max_s}` → WAV), which
+reuses the same script and fit logic per cue with a lookahead window.

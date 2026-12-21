@@ -1,0 +1,438 @@
+#!/usr/bin/env python3
+"""lektor prototype: subtitles + video -> Polish voice-over ("lektor") track.
+
+Stages (see docs/design.md): ingest -> script (LLM or rules) -> say + fit loop -> place -> mix.
+Stdlib + ffmpeg only. TTS: Piper through its Python API when importable (run with Piper's venv python), else
+a command template. LLM: a command template that reads a prompt on stdin and prints text (e.g. `claude -p`).
+
+Usage:
+  python lektor.py run VIDEO --subs SUBS.srt --voice MODEL.onnx [--llm "claude -p --model haiku"|none]
+                   [--out OUT.mkv | --audio-only OUT.m4a] [--duck -14] [--max-speed 1.15] [--work DIR]
+                   [--start S --end S]
+Progress: one JSON object per line on stderr.
+"""
+import argparse
+import array
+import hashlib
+import json
+import math
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+import wave
+from pathlib import Path
+
+
+def progress(**kw):
+    kw["t"] = round(time.time(), 2)
+    print(json.dumps(kw, ensure_ascii=False), file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------- ingest
+
+def parse_ts(s):
+    s = s.strip().replace(",", ".")
+    parts = s.split(":")
+    if len(parts) == 2:
+        parts = ["0"] + parts
+    h, m, sec = parts
+    return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def parse_subs(path):
+    text = Path(path).read_text(encoding="utf-8-sig")
+    cues = []
+    for block in re.split(r"\n\s*\n", text.replace("\r\n", "\n")):
+        lines = [l for l in block.strip().split("\n") if l.strip()]
+        for i, l in enumerate(lines):
+            if "-->" in l:
+                a, b = l.split("-->")
+                body = " ".join(lines[i + 1:])
+                body = re.sub(r"<[^>]+>|\{[^}]+\}", "", body)        # tags
+                body = re.sub(r"(^|\s)-\s*", r"\1", body).strip()     # speaker dashes
+                if body:
+                    cues.append({"start": parse_ts(a), "end": parse_ts(b.split()[0]), "text": body})
+                break
+    cues.sort(key=lambda c: c["start"])
+    for i, c in enumerate(cues):
+        c["id"] = i
+    return cues
+
+
+# ---------------------------------------------------------------- Polish numbers (rule-based fallback)
+
+UNITS = "zero jeden dwa trzy cztery pięć sześć siedem osiem dziewięć".split()
+TEENS = "dziesięć jedenaście dwanaście trzynaście czternaście piętnaście szesnaście siedemnaście osiemnaście " \
+        "dziewiętnaście".split()
+TENS = ["", ""] + "dwadzieścia trzydzieści czterdzieści pięćdziesiąt sześćdziesiąt siedemdziesiąt " \
+                   "osiemdziesiąt dziewięćdziesiąt".split()
+HUNDREDS = ["", "sto", "dwieście", "trzysta", "czterysta", "pięćset", "sześćset", "siedemset", "osiemset",
+            "dziewięćset"]
+
+
+def _below_1000(n):
+    out = []
+    h, r = divmod(n, 100)
+    if h:
+        out.append(HUNDREDS[h])
+    if 10 <= r < 20:
+        out.append(TEENS[r - 10])
+    else:
+        t, u = divmod(r, 10)
+        if t:
+            out.append(TENS[t])
+        if u:
+            out.append(UNITS[u])
+    return out
+
+
+def _plural(n, one, few, many):
+    if n == 1:
+        return one
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return few
+    return many
+
+
+def number_pl(n):
+    """Cardinal number in words (nominative), 0..999 999 999."""
+    if n == 0:
+        return "zero"
+    out = []
+    for value, forms in ((10 ** 6, ("milion", "miliony", "milionów")), (1000, ("tysiąc", "tysiące", "tysięcy"))):
+        q, n = divmod(n, value)
+        if q:
+            if q > 1:
+                out += _below_1000(q)
+            out.append(_plural(q, *forms))
+    out += _below_1000(n)
+    return " ".join(out)
+
+
+def normalise_rules(text):
+    text = re.sub(r"(\d+):(\d\d)", lambda m: f"{number_pl(int(m[1]))} {number_pl(int(m[2]))}"
+                  if m[2] != "00" else number_pl(int(m[1])), text)
+    text = re.sub(r"\d+", lambda m: number_pl(int(m[0])) if len(m[0]) < 10 else m[0], text)
+    text = text.replace("...", "…")
+    return text
+
+
+# ---------------------------------------------------------------- LLM codec (command template)
+
+def llm_call(cmd, prompt, cache_dir):
+    key = hashlib.sha256((cmd + "\0" + prompt).encode()).hexdigest()[:20]
+    cf = cache_dir / f"llm-{key}.txt"
+    if cf.exists():
+        return cf.read_text(encoding="utf-8")
+    t = time.perf_counter()
+    r = subprocess.run(shlex.split(cmd), input=prompt, capture_output=True, text=True, timeout=600,
+                       cwd=str(cache_dir))
+    if r.returncode != 0:
+        raise RuntimeError(f"llm failed: {r.stderr[-500:]}")
+    cf.write_text(r.stdout, encoding="utf-8")
+    progress(stage="llm", seconds=round(time.perf_counter() - t, 1), chars_in=len(prompt), chars_out=len(r.stdout))
+    return r.stdout
+
+
+def parse_json_reply(s):
+    m = re.search(r"\[.*\]", s, re.S)
+    if not m:
+        raise ValueError("no JSON array in LLM reply")
+    return json.loads(m[0])
+
+
+SCRIPT_PROMPT = """You prepare Polish subtitles to be read aloud by a single voice-over narrator ("lektor") over a
+film, the way Polish TV does it. For each item return what the narrator should say.
+Rules:
+- Keep the meaning and the register; plain spoken Polish.
+- Write every number, date, time and abbreviation out in words as spoken ("3" -> "trzy", "dr" -> "doktor").
+- Foreign names: keep the spelling unless a Polish reader would mispronounce it badly; then spell it the way it
+  sounds in Polish (e.g. "Johnny" -> "Dżoni").
+- If the text has more characters than max_chars, shorten it to at most max_chars, keeping what matters.
+- Set "drop": true for pure interjections or exclamations that are clear from the original sound ("Och!", "Hej!",
+  "Aaa!", a name shouted alone). Never drop real information.
+Input JSON (id, text, max_chars):
+{items}
+Reply with only a JSON array of objects {{"id": int, "say": str, "drop": bool}}, one per input item, same ids."""
+
+SHORTEN_PROMPT = """Shorten each Polish line so a narrator can read it in less time. Keep the essential meaning,
+plain spoken Polish, numbers in words. Each result must have at most max_chars characters.
+Input JSON (id, text, max_chars):
+{items}
+Reply with only a JSON array of objects {{"id": int, "say": str}}."""
+
+
+def script_stage(units, llm, cps, cache_dir, batch=40):
+    for u in units:
+        u["max_chars"] = max(8, int(u["slot"] * cps * 0.95))
+    if not llm:
+        for u in units:
+            u["say"], u["drop"] = normalise_rules(u["text"]), False
+        return
+    for i in range(0, len(units), batch):
+        chunk = units[i:i + batch]
+        items = json.dumps([{"id": u["id"], "text": u["text"], "max_chars": u["max_chars"]} for u in chunk],
+                           ensure_ascii=False)
+        try:
+            reply = {r["id"]: r for r in parse_json_reply(llm_call(llm, SCRIPT_PROMPT.format(items=items),
+                                                                   cache_dir))}
+        except Exception as e:  # fall back to rules for this batch
+            progress(stage="script", warning=str(e)[:200])
+            reply = {}
+        for u in chunk:
+            r = reply.get(u["id"])
+            u["say"] = normalise_rules(r["say"]) if r else normalise_rules(u["text"])
+            u["drop"] = bool(r and r.get("drop"))
+        progress(stage="script", done=min(i + batch, len(units)), total=len(units))
+
+
+# ---------------------------------------------------------------- TTS codec
+
+class PiperTTS:
+    def __init__(self, model):
+        try:
+            from piper_tts import PiperVoice, SynthesisConfig
+        except ImportError:
+            from piper import PiperVoice, SynthesisConfig
+        self.voice, self.cfg_cls = PiperVoice.load(model), SynthesisConfig
+        self.name = Path(model).name
+        self.rate = self.voice.config.sample_rate
+
+    def synth(self, text, speed, out):
+        cfg = self.cfg_cls(length_scale=1.0 / speed)
+        with wave.open(str(out), "wb") as wf:
+            self.voice.synthesize_wav(text, wf, syn_config=cfg)
+
+
+def wav_seconds(path):
+    with wave.open(str(path)) as wf:
+        return wf.getnframes() / wf.getframerate()
+
+
+def trim_silence(path, thresh=300):
+    """Drop leading/trailing near-silence Piper adds (keeps 30 ms)."""
+    with wave.open(str(path)) as wf:
+        params, data = wf.getparams(), array.array("h", wf.readframes(wf.getnframes()))
+    keep = int(params.framerate * 0.03)
+    idx = [i for i in range(0, len(data), 64) if abs(data[i]) > thresh]
+    if not idx:
+        return
+    a, b = max(0, idx[0] - keep), min(len(data), idx[-1] + keep)
+    with wave.open(str(path), "wb") as wf:
+        wf.setparams(params)
+        wf.writeframes(data[a:b].tobytes())
+
+
+def say(tts, text, speed, cache_dir):
+    key = hashlib.sha256(f"{tts.name}\0{speed:.3f}\0{text}".encode()).hexdigest()[:20]
+    out = cache_dir / f"tts-{key}.wav"
+    if not out.exists():
+        tmp = out.with_suffix(".tmp.wav")
+        tts.synth(text, speed, tmp)
+        trim_silence(tmp)
+        tmp.rename(out)
+    return out, wav_seconds(out)
+
+
+def fit_stage(units, tts, llm, args, cache_dir):
+    """Synthesise each unit and make it fit its slot: TTS speed, then LLM shortening, then hard speed."""
+    stats = {"fit": 0, "sped": 0, "shortened": 0, "tight": 0, "dropped": 0}
+    pending_short = []
+    for n, u in enumerate(units):
+        if u["drop"] or not u["say"].strip():
+            stats["dropped"] += 1
+            continue
+        wav, d = say(tts, u["say"], 1.0, cache_dir)
+        u["wav"], u["dur"], u["speed"] = wav, d, 1.0
+        if d > u["slot"] * args.max_speed and llm:
+            pending_short.append(u)
+        if n % 25 == 0:
+            progress(stage="say", done=n + 1, total=len(units))
+    for rnd in range(2):  # LLM shortening rounds, batched
+        if not pending_short:
+            break
+        items = json.dumps([{"id": u["id"], "text": u["say"],
+                             "max_chars": max(6, int(len(u["say"]) * u["slot"] * args.max_speed / u["dur"] * 0.92))}
+                            for u in pending_short], ensure_ascii=False)
+        try:
+            reply = {r["id"]: r["say"] for r in parse_json_reply(llm_call(llm, SHORTEN_PROMPT.format(items=items),
+                                                                         cache_dir))}
+        except Exception as e:
+            progress(stage="shorten", warning=str(e)[:200])
+            break
+        still = []
+        for u in pending_short:
+            if u["id"] in reply and reply[u["id"]].strip():
+                u.setdefault("say_long", u["say"])
+                u["say"] = normalise_rules(reply[u["id"]])
+                u["wav"], u["dur"] = say(tts, u["say"], 1.0, cache_dir)
+                u["shortened"] = rnd + 1
+                if u["dur"] > u["slot"] * args.max_speed:
+                    still.append(u)
+        progress(stage="shorten", round=rnd + 1, asked=len(pending_short), still_long=len(still))
+        pending_short = still
+    for u in units:
+        if "wav" not in u:
+            continue
+        stats["shortened"] += 1 if u.get("shortened") else 0
+        if u["dur"] <= u["slot"]:
+            stats["fit"] += 1
+            continue
+        speed = min(args.hard_max_speed, u["dur"] / u["slot"] * 1.02)
+        u["wav"], u["dur"] = say(tts, u["say"], speed, cache_dir)
+        u["speed"] = round(speed, 3)
+        if speed > args.max_speed or u["dur"] > u["slot"]:
+            stats["tight"] += 1
+            u["tight"] = True
+        else:
+            stats["sped"] += 1
+    progress(stage="fit", **stats)
+    return stats
+
+
+# ---------------------------------------------------------------- place + mix
+
+def place_stage(units, rate, total_s, out_wav, lead=0.15):
+    """Absolute placement: unit starts at cue start + lead; pushed later only if the previous one still speaks."""
+    buf = array.array("h", bytes(2 * int(total_s * rate + rate)))
+    intervals, prev_end, shifted = [], -1.0, 0
+    for u in units:
+        if "wav" not in u:
+            continue
+        start = max(u["start"] + lead, prev_end + 0.1)
+        if start > u["start"] + lead + 0.01:
+            shifted += 1
+        with wave.open(str(u["wav"])) as wf:
+            pcm = array.array("h", wf.readframes(wf.getnframes()))
+            if wf.getframerate() != rate:
+                raise RuntimeError("mixed sample rates")
+        i0 = int(start * rate)
+        if i0 + len(pcm) > len(buf):
+            pcm = pcm[:max(0, len(buf) - i0)]
+        buf[i0:i0 + len(pcm)] = pcm
+        u["placed"] = round(start, 3)
+        prev_end = start + len(pcm) / rate
+        intervals.append((start, prev_end))
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(buf.tobytes())
+    progress(stage="place", units=len(intervals), shifted=shifted)
+    return intervals
+
+
+def duck_expr(intervals, duck_db, ramp=0.3, merge_gap=1.2):
+    merged = []
+    for a, b in intervals:
+        if merged and a - merged[-1][1] < merge_gap:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    depth = 1 - 10 ** (duck_db / 20)
+    terms = "+".join(f"clip(min((t-{a:.2f})/{ramp}+1\\,({b:.2f}-t)/{ramp}+1)\\,0\\,1)" for a, b in merged)
+    return f"1-{depth:.3f}*({terms or '0'})", len(merged)
+
+
+def mix_stage(video, voice_wav, intervals, args, offset, duration):
+    expr, n = duck_expr([(a, b) for a, b in intervals], args.duck)
+    graph_file = Path(args.work) / "mix.filter"
+    graph_file.write_text(
+        f"[0:a]volume=eval=frame:volume='{expr}'[bg];"
+        f"[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume={args.voice_gain}dB[v];"
+        f"[bg][v]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[out]")
+    trim = ["-ss", str(offset), "-t", str(duration)] if duration else []
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", *trim, "-i", video, "-i", str(voice_wav),
+           "-filter_complex_script", str(graph_file)]
+    if args.audio_only:
+        cmd += ["-map", "[out]", "-c:a", "aac", "-b:a", "160k", args.audio_only]
+    else:
+        cmd += ["-map", "0:v", "-map", "0:a", "-map", "[out]", "-c:v", "copy", "-c:a:0", "copy",
+                "-c:a:1", "aac", "-b:a:1", "160k", "-metadata:s:a:1", "language=pol",
+                "-metadata:s:a:1", "title=Lektor (lektor)", "-disposition:a:0", "0", "-disposition:a:1", "default",
+                args.out]
+    t = time.perf_counter()
+    subprocess.run(cmd, check=True)
+    progress(stage="mix", seconds=round(time.perf_counter() - t, 1), duck_regions=n)
+
+
+# ---------------------------------------------------------------- main
+
+def probe_duration(video):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
+                       capture_output=True, text=True, check=True)
+    return float(r.stdout.strip())
+
+
+def make_units(cues, max_slot=12.0, gap_reserve=0.1):
+    """One unit per cue; the slot runs from the cue start to the next cue start (capped)."""
+    units = []
+    for i, c in enumerate(cues):
+        nxt = cues[i + 1]["start"] if i + 1 < len(cues) else c["end"] + 3
+        slot = max(0.6, min(nxt - c["start"] - gap_reserve, max_slot))
+        units.append({**c, "slot": round(slot, 3)})
+    return units
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("video")
+    r.add_argument("--subs", required=True)
+    r.add_argument("--voice", required=True, help="Piper .onnx model")
+    r.add_argument("--llm", default="none", help='command reading a prompt on stdin, or "none"')
+    r.add_argument("--out")
+    r.add_argument("--audio-only")
+    r.add_argument("--duck", type=float, default=-14.0, help="dB applied to the original under the narrator")
+    r.add_argument("--voice-gain", type=float, default=0.0)
+    r.add_argument("--max-speed", type=float, default=1.15)
+    r.add_argument("--hard-max-speed", type=float, default=1.3)
+    r.add_argument("--cps", type=float, default=0, help="voice chars/second at speed 1 (0 = calibrate)")
+    r.add_argument("--work", default="lektor-work")
+    r.add_argument("--start", type=float, default=0.0, help="only process this part of the video (seconds)")
+    r.add_argument("--end", type=float, default=0.0)
+    args = ap.parse_args()
+    if not (args.out or args.audio_only):
+        ap.error("--out or --audio-only")
+    work = Path(args.work)
+    cache = work / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    llm = None if args.llm == "none" else args.llm
+    t0 = time.perf_counter()
+
+    total = probe_duration(args.video)
+    end = args.end or total
+    cues = [c for c in parse_subs(args.subs) if args.start <= c["start"] < end]
+    for c in cues:
+        c["start"] -= args.start
+        c["end"] -= args.start
+    units = make_units(cues)
+    progress(stage="ingest", cues=len(cues), seconds=round(end - args.start, 1))
+
+    tts = PiperTTS(args.voice)
+    cps = args.cps
+    if not cps:  # calibrate on up to 15 lines of the film itself, rule-normalised
+        sample = [normalise_rules(u["text"]) for u in units[:15]]
+        chars = sum(len(s) for s in sample)
+        secs = sum(say(tts, s, 1.0, cache)[1] for s in sample)
+        cps = chars / secs if secs else 13.0
+        progress(stage="calibrate", cps=round(cps, 2))
+
+    script_stage(units, llm, cps, cache)
+    stats = fit_stage(units, tts, llm, args, cache)
+    voice_wav = work / "voice.wav"
+    intervals = place_stage(units, tts.rate, end - args.start, voice_wav)
+    mix_stage(args.video, voice_wav, intervals, args, args.start, (end - args.start) if args.end else 0)
+
+    (work / "script.json").write_text(json.dumps(
+        [{k: (str(v) if isinstance(v, Path) else v) for k, v in u.items()} for u in units],
+        ensure_ascii=False, indent=1), encoding="utf-8")
+    progress(stage="done", seconds=round(time.perf_counter() - t0, 1), cps=round(cps, 2), **stats)
+
+
+if __name__ == "__main__":
+    main()

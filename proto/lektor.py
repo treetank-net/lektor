@@ -231,10 +231,15 @@ def say(tts, text, speed, cache_dir):
     out = cache_dir / f"tts-{key}.wav"
     if not out.exists():
         tmp = out.with_suffix(".tmp.wav")
+        t = time.perf_counter()
         tts.synth(text, speed, tmp)
+        SYNTH_TIMES[out.name] = time.perf_counter() - t
         trim_silence(tmp)
         tmp.rename(out)
     return out, wav_seconds(out)
+
+
+SYNTH_TIMES = {}  # cache file name -> seconds spent synthesising it in this run (for the real-time simulation)
 
 
 def fit_stage(units, tts, llm, args, cache_dir):
@@ -428,6 +433,9 @@ def main():
     intervals = place_stage(units, tts.rate, end - args.start, voice_wav)
     mix_stage(args.video, voice_wav, intervals, args, args.start, (end - args.start) if args.end else 0)
 
+    for u in units:
+        if "wav" in u:
+            u["synth_s"] = round(SYNTH_TIMES.get(Path(u["wav"]).name, 0.0), 4)
     (work / "script.json").write_text(json.dumps(
         [{k: (str(v) if isinstance(v, Path) else v) for k, v in u.items()} for u in units],
         ensure_ascii=False, indent=1), encoding="utf-8")

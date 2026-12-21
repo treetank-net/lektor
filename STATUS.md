@@ -43,7 +43,8 @@ as an optional external tool.
       Speech/chrome.tts, Piper/sherpa WASM, Kokoro.js WebGPU), local `lektor serve`, ducking, built-in Translator
       API, existing extensions, ToS/DRM limits → `notes/chrome-extension.md`; prototype on a local test page
 - [~] I. Design doc (draft written) `docs/design.md` (CLI, codecs, fit loop, mix, cache, MP integration, extension mode)
-- [ ] J. Prototype `proto/`: Piper + ffmpeg + fit loop on a public-domain clip, produce a lektor track
+- [~] J. Prototype `proto/lektor.py` works end-to-end on a 15 s smoke test (rules and `claude -p --model haiku`);
+      next: Polish test subs for the clip (`bench/make_test_subs.py`: Whisper medium en → LLM pl), full 15-min run
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)
@@ -52,3 +53,4 @@ as an optional external tool.
 - 2026-12-21 20:40 A+B done (notes/fastdub.md, notes/prior-art.md); D and H running as background subagents.
 - 2026-12-21 20:14 C done; H research done (subagent); design draft; Piper laptop bench done (RTF 0.05-0.12); ASR intelligibility check running; PD clip ~/.cache/lektor-bench/clips/notld-15min.mp4 (Night of the Living Dead 1968, archive.org).
 - 2026-12-21 20:16 D done (subagent, notes/tts-landscape.md). Candidates to bench next: Piper (done), Pocket TTS Polish (shefowl/pocket-tts-polish-6l, CPU cloning), Chatterbox via devnen/Chatterbox-TTS-Server on jmpc (torch 2.14.1+cu126 = last with Maxwell), XTTS-v2 reference only. Piper voices downloaded today (should be the retrained clean ones; verify date on HF). Moved to its own session (CLAUDE.md); old-session cron deleted. The ASR check of Piper outputs (bench/asr_check.py, medium, laptop) was still running in the old session: re-run it if out/laptop-piper-*/asr.json is missing.
+- 2026-12-21 20:35 new session: ASR check of Piper outputs re-run (background, laptop, Whisper medium); proto/lektor.py written and smoke-tested; bench/make_test_subs.py written (runs after ASR).

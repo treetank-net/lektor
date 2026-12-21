@@ -6,7 +6,7 @@ Stdlib + ffmpeg only. TTS: Piper through its Python API when importable (run wit
 a command template. LLM: a command template that reads a prompt on stdin and prints text (e.g. `claude -p`).
 
 Usage:
-  python lektor.py run VIDEO --subs SUBS.srt --voice MODEL.onnx [--llm "claude -p --model haiku"|none]
+  python lektor.py run VIDEO --subs SUBS.srt --voice CODEC [--llm "claude -p --model haiku"|none]
                    [--out OUT.mkv | --audio-only OUT.m4a] [--duck -14] [--max-speed 1.15] [--work DIR]
                    [--start S --end S]
 Progress: one JSON object per line on stderr.
@@ -191,20 +191,81 @@ def script_stage(units, llm, cps, cache_dir, batch=40):
 
 # ---------------------------------------------------------------- TTS codec
 
+RATE = 24000  # every engine's output is normalised to mono s16 at this rate, so engines can be swapped freely
+
+
 class PiperTTS:
+    """Built-in shortcut: Piper through its Python API (run lektor with Piper's venv python)."""
+    native_speed = True
+
     def __init__(self, model):
         try:
             from piper_tts import PiperVoice, SynthesisConfig
         except ImportError:
             from piper import PiperVoice, SynthesisConfig
         self.voice, self.cfg_cls = PiperVoice.load(model), SynthesisConfig
-        self.name = Path(model).name
-        self.rate = self.voice.config.sample_rate
+        self.name = "piper:" + Path(model).name
 
     def synth(self, text, speed, out):
         cfg = self.cfg_cls(length_scale=1.0 / speed)
         with wave.open(str(out), "wb") as wf:
             self.voice.synthesize_wav(text, wf, syn_config=cfg)
+
+
+class OpenAITTS:
+    """Any OpenAI-style speech server: POST {base}/audio/speech {model, voice, input, speed, response_format}.
+    Spec: openai:http://host:port/v1?model=M&voice=V[&speed=0] (speed=0: the server ignores speed, use atempo)."""
+
+    def __init__(self, spec):
+        import urllib.parse
+        u = urllib.parse.urlsplit(spec)
+        q = dict(urllib.parse.parse_qsl(u.query))
+        self.url = urllib.parse.urlunsplit((u.scheme, u.netloc, u.path.rstrip("/") + "/audio/speech", "", ""))
+        self.model, self.voice_id = q.get("model", "tts-1"), q.get("voice", "default")
+        self.native_speed = q.get("speed", "1") != "0"
+        self.key = os.environ.get("LEKTOR_TTS_KEY", "")
+        self.name = f"openai:{u.netloc}:{self.model}:{self.voice_id}"
+
+    def synth(self, text, speed, out):
+        import urllib.request
+        body = {"model": self.model, "voice": self.voice_id, "input": text, "response_format": "wav"}
+        if self.native_speed:
+            body["speed"] = round(speed, 3)
+        req = urllib.request.Request(self.url, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json",
+                                              **({"Authorization": "Bearer " + self.key} if self.key else {})})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            Path(out).write_bytes(r.read())
+
+
+class CmdTTS:
+    """Command template with {text_file} {out} {speed}; text also on stdin. Spec: cmd:TEMPLATE[;speed=0]."""
+
+    def __init__(self, spec):
+        self.template, _, opt = spec.partition(";speed=")
+        self.native_speed = opt != "0"
+        self.name = "cmd:" + hashlib.sha256(self.template.encode()).hexdigest()[:8]
+
+    def synth(self, text, speed, out):
+        tf = Path(out).with_suffix(".txt")
+        tf.write_text(text, encoding="utf-8")
+        cmd = self.template.format(text_file=shlex.quote(str(tf)), out=shlex.quote(str(out)), speed=f"{speed:.3f}")
+        subprocess.run(cmd, shell=True, input=text, text=True, check=True, capture_output=True, timeout=600)
+
+
+def make_tts(spec):
+    if spec.startswith("openai:"):
+        return OpenAITTS(spec[len("openai:"):])
+    if spec.startswith("cmd:"):
+        return CmdTTS(spec[len("cmd:"):])
+    return PiperTTS(spec[len("piper:"):] if spec.startswith("piper:") else spec)
+
+
+def normalise_wav(src, dst, tempo=1.0):
+    """Any WAV -> mono s16 at RATE; optional ffmpeg atempo for engines without their own speed control."""
+    af = f"atempo={tempo:.3f}," if abs(tempo - 1) > 0.005 else ""
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-af", af + f"aresample={RATE}",
+                    "-ac", "1", "-sample_fmt", "s16", str(dst)], check=True)
 
 
 def wav_seconds(path):
@@ -230,10 +291,12 @@ def say(tts, text, speed, cache_dir):
     key = hashlib.sha256(f"{tts.name}\0{speed:.3f}\0{text}".encode()).hexdigest()[:20]
     out = cache_dir / f"tts-{key}.wav"
     if not out.exists():
-        tmp = out.with_suffix(".tmp.wav")
+        raw, tmp = out.with_suffix(".raw.wav"), out.with_suffix(".tmp.wav")
         t = time.perf_counter()
-        tts.synth(text, speed, tmp)
+        tts.synth(text, speed if tts.native_speed else 1.0, raw)
         SYNTH_TIMES[out.name] = time.perf_counter() - t
+        normalise_wav(raw, tmp, 1.0 if tts.native_speed else speed)
+        raw.unlink()
         trim_silence(tmp)
         tmp.rename(out)
     return out, wav_seconds(out)
@@ -388,7 +451,9 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("video")
     r.add_argument("--subs", required=True)
-    r.add_argument("--voice", required=True, help="Piper .onnx model")
+    r.add_argument("--voice", required=True,
+                   help="TTS codec: MODEL.onnx | piper:MODEL.onnx | openai:http://host:port/v1?model=M&voice=V "
+                        "| cmd:'TEMPLATE with {text_file} {out} {speed}'")
     r.add_argument("--llm", default="none", help='command reading a prompt on stdin, or "none"')
     r.add_argument("--out")
     r.add_argument("--audio-only")
@@ -418,7 +483,7 @@ def main():
     units = make_units(cues)
     progress(stage="ingest", cues=len(cues), seconds=round(end - args.start, 1))
 
-    tts = PiperTTS(args.voice)
+    tts = make_tts(args.voice)
     cps = args.cps
     if not cps:  # calibrate on up to 15 lines of the film itself, rule-normalised
         sample = [normalise_rules(u["text"]) for u in units[:15]]
@@ -430,7 +495,7 @@ def main():
     script_stage(units, llm, cps, cache)
     stats = fit_stage(units, tts, llm, args, cache)
     voice_wav = work / "voice.wav"
-    intervals = place_stage(units, tts.rate, end - args.start, voice_wav)
+    intervals = place_stage(units, RATE, end - args.start, voice_wav)
     mix_stage(args.video, voice_wav, intervals, args, args.start, (end - args.start) if args.end else 0)
 
     for u in units:

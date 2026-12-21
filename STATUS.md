@@ -51,7 +51,7 @@ as an optional external tool.
 - [x] D. Polish-capable TTS landscape 2026 (Piper, Chatterbox Multilingual, XTTS-v2, F5 pl, Fish/OpenAudio,
       CosyVoice, VibeVoice, sherpa-onnx, MMS…): license, size, languages, streaming, Maxwell/CPU fit,
       OpenAI-compatible servers → `notes/tts-landscape.md`
-- [ ] E. Benchmarks laptop CPU (i7-1265U): Piper, Chatterbox CPU, XTTS CPU, Kokoro(en), Demucs → `bench/` +
+- [~] E. Benchmarks laptop CPU (Piper ×3 + Pocket pl done, notes/bench.md; Pocket 4-thread re-run pending) (i7-1265U): Piper, Chatterbox CPU, XTTS CPU, Kokoro(en), Demucs → `bench/` +
       `notes/bench.md` (RTF, time to first audio, RAM, samples)
 - [~] F. Benchmarks jmpc (GTX 970 4 GB, i7-6700) at night: Chatterbox/XTTS/F5 GPU, Demucs GPU.
       Night 1 scheduled (timer 01:05, jobs: Chatterbox GPU default + cloned, Pocket CPU fp32/int8, Demucs GPU/CPU

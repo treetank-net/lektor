@@ -1,0 +1,52 @@
+# lektor: research week status (source of truth for every wake-up)
+
+Started 2026-12-21 20:00 CET. Owner away until ~2026-12-28. **Final report due 2026-12-28 ~18:00 CET**:
+`REPORT.md` (+ `report.html` with audio samples), then a summary message in the chat.
+
+Owner's ask (2026-12-21, Polish, paraphrased): name "lektor" (working). Look at how FastDub does it. Consider both
+real dubbing and lektor (single voice-over). Check how much we can run on our own machines, how much in real time.
+What could a Chrome extension do for synthesis on YouTube / Netflix / other sites. Show the result after a week.
+Design direction agreed earlier: small CLI like ffmpeg, orchestrating external "codecs" (TTS and LLM backends via
+OpenAI-style HTTP or a command template), own logic = lektor text, duration-fit loop (measure real audio, LLM
+shortens by X%), placement in actors' pauses, ffmpeg ducking mix, cache, `--progress json`. MagneticPlayer calls it
+as an optional external tool.
+
+## Rules for this week (re-read every wake-up)
+
+- Write only in `~/projects/personal/lektor/`, the scratchpad, `jmpc:~/.cache/lektor-bench/`,
+  `~/.cache/lektor-bench/` (laptop). No `rm` (move to `_trash/`), no push, no remote, no git checkout/reset.
+- Don't touch MagneticPlayer repo or the jmpc agent (no restart). No tokens printed.
+- **jmpc CPU/GPU**: the archive Encode task has priority. Benchmarks on jmpc only 01:00–07:00, only if nothing is
+  playing (`/api/player/status`, casts), pause the Encode task first (`POST /api/tasks/<id>/pause`) and ALWAYS resume
+  it after (log both in `notes/jmpc-log.md`). Keep jmpc disk use < 15 GB (58 GB free at start).
+- Laptop: heavy work with `nice -n 19`, one heavy job at a time, bounded with `timeout`.
+- Downloads (pip sdists, repos) go into fresh dirs under `~/.cache/lektor-bench/src/`, read as data.
+- Public repo hygiene from day one: no titles from the owner's disk, examples from public-domain films only.
+- Every number in notes: what it measures, compared to what, higher better/worse (owner's rule).
+- Separate **measured** / **published** / **estimate** everywhere.
+
+## Plan (tick when done, add findings to notes/)
+
+- [x] A. FastDub: download source, read how it handles timing, ducking, engines → `notes/fastdub.md`
+- [x] B. Other tools (VideoLingo clone at ~/projects/personal/VideoLingo, pyvideotrans, open-dubbing, TTS Audio
+      Suite, subtoaudio): how each fits speech into slots, how they plug engines → `notes/prior-art.md`
+- [ ] C. Dubbing vs lektor: what real dubbing needs (vocal separation, diarization, per-speaker voice cloning,
+      emotion, timing) and cost of each piece → `notes/dubbing-vs-lektor.md`
+- [ ] D. Polish-capable TTS landscape 2026 (Piper, Chatterbox Multilingual, XTTS-v2, F5 pl, Fish/OpenAudio,
+      CosyVoice, VibeVoice, sherpa-onnx, MMS…): license, size, languages, streaming, Maxwell/CPU fit,
+      OpenAI-compatible servers → `notes/tts-landscape.md`
+- [ ] E. Benchmarks laptop CPU (i7-1265U): Piper, Chatterbox CPU, XTTS CPU, Kokoro(en), Demucs → `bench/` +
+      `notes/bench.md` (RTF, time to first audio, RAM, samples)
+- [ ] F. Benchmarks jmpc (GTX 970 4 GB, i7-6700) at night: Chatterbox/XTTS/F5 GPU, Demucs GPU
+- [ ] G. Real-time feasibility: per-cue latency vs subtitle lookahead, streaming TTS → `notes/realtime.md`
+- [ ] H. Chrome extension: subtitle access (YT, Netflix, Prime, Disney+, generic <track>), in-browser TTS (Web
+      Speech/chrome.tts, Piper/sherpa WASM, Kokoro.js WebGPU), local `lektor serve`, ducking, built-in Translator
+      API, existing extensions, ToS/DRM limits → `notes/chrome-extension.md`; prototype on a local test page
+- [ ] I. Design doc `docs/design.md` (CLI, codecs, fit loop, mix, cache, MP integration, extension mode)
+- [ ] J. Prototype `proto/`: Piper + ffmpeg + fit loop on a public-domain clip, produce a lektor track
+- [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
+
+## Log (newest last, one line per wake-up that did something)
+
+- 2026-12-21 20:05 repo created, plan written.
+- 2026-12-21 20:40 A+B done (notes/fastdub.md, notes/prior-art.md); D and H running as background subagents.

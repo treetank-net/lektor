@@ -86,6 +86,10 @@ as an optional external tool.
       in one pass from en, speakers/SDH sounds/previous lines in the prompt, SDH-aware parsing. Next: SDH subtitle
       version for NOTLD (OpenSubtitles HI), audio-event tagging (PANNs/CLAP on no_vocals), ask owner which lines were
       unclear and why; owner offered lektor-craft notes (collect them in notes/lektor-craft.md).
+      Owner 21:41: the opening (time change) was out of context, "What?" was not read as "Co?", the radio lacked
+      context; he prefers context reaching the translator over line-by-line notes. Done: drop only wordless sounds,
+      shorten only to complete sentences, looser char budget (1.05 × slot × cps, max speed 1.2), "Radio:" labels
+      kept as speaker. Old run had "Co?" dropped, "Zmianę czasu przenieść na początek lata.", radio "Eee… Wracamy".
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)
@@ -98,3 +102,6 @@ as an optional external tool.
 - 2026-12-21 20:31 read the MagneticPlayer session (owner's intent → STATUS); jmpc venvs + weights installed; night-1 timers set on jmpc (self-running, no wake-up needed at 01:00); laptop queue running: ASR Piper → Whisper subs for clip → Pocket fp32/int8 → ASR Pocket.
 - 2026-12-21 20:50 owner online: listening page (~/.cache/lektor-bench/listen), interchangeable TTS codecs + tts_server.py; Pocket pl laptop 1 thread: RTF 0.68 fp32 / 0.44 int8 (re-run with 4 threads pending); items L (cloning/VC) and M (expressiveness) added; prep_film_refs.sh running (transcribe → translate → demucs → cues → jmpc).
 - 2026-12-21 21:25 test subs switched to the fitted OpenSubtitles track from MP research (DVD clip, 68 cues, LLM pl); film demo (Pocket vs Piper, 15 min) running; voiceover mode with gender detection tested on the first scene; prep for jmpc queued after the demo.
+- 2026-12-21 21:55 script rules fixed after owner feedback; diarization 0.45 gave 28 clusters for 2 people + radio →
+  --min-seconds (dissolve small clusters) + SDH labels as speakers; at 0.3/15 s Johnny and Barbra separate, errors on
+  short shouted lines. Re-running the speakers demo and the 15-min demo from en.srt with context.

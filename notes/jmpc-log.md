@@ -30,3 +30,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 23:55 fourth attempt: complete, lektor run 9:07 for 55 cues; server ran 573 s; encode resumed 2026-12-22 00:04:40.
 - 00:16 accent A/B: OOM (Chatterbox TTS + VC do not fit in 4 GB together), encode resumed 00:16:40.
 - 00:17 accent A/B v2 (two phases): 164 s, encode resumed 00:20:13.
+- 00:30 accent pooled-reference run: OOM at the 2nd line (10 s reference + model > 4 GB), encode resumed 00:31:26.
+- 00:32 retry with empty_cache + inference_mode + expandable_segments: 143 s, encode resumed 00:34:41.

@@ -24,6 +24,9 @@ from chatterbox.vc import ChatterboxVC
 
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 device = sys.argv[sys.argv.index("--device") + 1] if "--device" in sys.argv else "cuda"
+pool = "--pool" in sys.argv  # reference = this line + ~8 s more of the same speaker (NNNN-pool.wav)
+refname = "pool" if pool else "ref"
+variants = (("a-pool", 0.5),) if pool else (("a-cfg05", 0.5), ("b-cfg0", 0.0))
 out.mkdir(parents=True, exist_ok=True)
 lines = json.load(open(src / "lines.json"))
 tts = ChatterboxMultilingualTTS.from_pretrained(device=device)  # TTS and VC together do not fit in 4 GB: two phases
@@ -40,12 +43,15 @@ def gen(text, **kw):
 
 
 for ln in lines:
-    i, ref = ln["id"], src / f"{ln['id']:04d}-ref.wav"
+    i, ref = ln["id"], src / f"{ln['id']:04d}-{refname}.wav"
     row = rows[i] = {"id": i, "say": ln["say"]}
-    tts.prepare_conditionals(str(ref))
-    for tag, cfg in (("a-cfg05", 0.5), ("b-cfg0", 0.0)):
+    torch.cuda.empty_cache()  # a 10 s reference barely fits next to the model on a 4 GB card
+    with torch.inference_mode():
+        tts.prepare_conditionals(str(ref))
+    for tag, cfg in variants:
         t = time.perf_counter()
-        wav = gen(ln["say"], cfg_weight=cfg)
+        with torch.inference_mode():
+            wav = gen(ln["say"], cfg_weight=cfg)
         torchaudio.save(str(out / f"{i:04d}-{tag}.wav"), wav.cpu(), tts.sr)
         row[tag] = round(time.perf_counter() - t, 2)
     print(json.dumps(row, ensure_ascii=False), flush=True)
@@ -55,7 +61,9 @@ vc = ChatterboxVC.from_pretrained(device)
 for ln in lines:
     i = ln["id"]
     t = time.perf_counter()
-    wav = vc.generate(str(src / f"{i:04d}-pl.wav"), target_voice_path=str(src / f"{i:04d}-ref.wav"))
-    torchaudio.save(str(out / f"{i:04d}-c-vc.wav"), wav.cpu(), vc.sr)
-    rows[i]["c-vc"] = round(time.perf_counter() - t, 2)
+    torch.cuda.empty_cache()
+    with torch.inference_mode():
+        wav = vc.generate(str(src / f"{i:04d}-pl.wav"), target_voice_path=str(src / f"{i:04d}-{refname}.wav"))
+    torchaudio.save(str(out / f"{i:04d}-c-{'pool' if pool else 'vc'}.wav"), wav.cpu(), vc.sr)
+    rows[i]["c-pool" if pool else "c-vc"] = round(time.perf_counter() - t, 2)
 json.dump(list(rows.values()), open(out / "result.json", "w"), ensure_ascii=False, indent=1)

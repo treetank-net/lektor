@@ -1,0 +1,29 @@
+# lektor: notes for the agent
+
+Research-week project (started 2026-12-21 in a MagneticPlayer session, moved here the same evening). A small CLI,
+in the spirit of ffmpeg, that turns video + subtitles into a voice-over track (Polish "lektor", optionally several
+voices / dubbing), calling external TTS/LLM "codecs". Answer the owner in Polish; repo content in English.
+
+**Start every session and every wake-up with `STATUS.md`**: rules, plan A–K, log. Findings go to `notes/`, design to
+`docs/design.md`, benchmarks to `bench/` (scripts) and `~/.cache/lektor-bench/` (venvs, models, outputs, clips).
+
+## Token budget (owner's request, 2026-12-21)
+
+- No frequent polling. Long jobs run in the background and notify on completion; a fallback wake-up at most every
+  ~2 hours, and none at all while nothing is running and the next step needs a night window.
+- Read big outputs with `tail`/`grep`, not whole; delegate broad web research to one subagent at a time.
+
+## Context carried over
+
+- Owner's asks: look at FastDub (done: `notes/fastdub.md`), consider real dubbing and lektor (`notes/dubbing-vs-lektor.md`),
+  how much runs on own machines and in real time, what a Chrome extension could do (`notes/chrome-extension.md`), show
+  the result after a week (report due 2026-12-28 ~18:00).
+- Hardware: laptop i7-1265U, 30 GB, no dGPU; `ssh jmpc`: GTX 970 4 GB (Maxwell, driver 580), i7-6700, 23 GB,
+  58 GB free disk. jmpc rules (Encode task priority, night window 01:00–07:00, pause/resume protocol) are in STATUS.md;
+  how to call the MagneticPlayer agent API without printing the token:
+  `~/projects/personal/MagneticPlayer/.claude/skills/mp-agent-api/SKILL.md`.
+- Public-domain test clip: `~/.cache/lektor-bench/clips/notld-15min.mp4` (Night of the Living Dead, 1968, first 15 min
+  from archive.org) + archive.org's (poor) ASR subtitles `notld.asr.srt`.
+- `notes/tts-landscape.md` was being written by a subagent in the old session; if missing or cut off, redo item D.
+- Rules: no `rm` (move to `_trash/`), no push/remote until the owner says, no git checkout/reset, never print tokens,
+  no titles from the owner's disk (the repo may go public).

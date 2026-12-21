@@ -32,7 +32,7 @@ as an optional external tool.
       Suite, subtoaudio): how each fits speech into slots, how they plug engines → `notes/prior-art.md`
 - [x] C. Dubbing vs lektor: what real dubbing needs (vocal separation, diarization, per-speaker voice cloning,
       emotion, timing) and cost of each piece → `notes/dubbing-vs-lektor.md`
-- [ ] D. Polish-capable TTS landscape 2026 (Piper, Chatterbox Multilingual, XTTS-v2, F5 pl, Fish/OpenAudio,
+- [x] D. Polish-capable TTS landscape 2026 (Piper, Chatterbox Multilingual, XTTS-v2, F5 pl, Fish/OpenAudio,
       CosyVoice, VibeVoice, sherpa-onnx, MMS…): license, size, languages, streaming, Maxwell/CPU fit,
       OpenAI-compatible servers → `notes/tts-landscape.md`
 - [ ] E. Benchmarks laptop CPU (i7-1265U): Piper, Chatterbox CPU, XTTS CPU, Kokoro(en), Demucs → `bench/` +
@@ -51,3 +51,4 @@ as an optional external tool.
 - 2026-12-21 20:05 repo created, plan written.
 - 2026-12-21 20:40 A+B done (notes/fastdub.md, notes/prior-art.md); D and H running as background subagents.
 - 2026-12-21 20:14 C done; H research done (subagent); design draft; Piper laptop bench done (RTF 0.05-0.12); ASR intelligibility check running; PD clip ~/.cache/lektor-bench/clips/notld-15min.mp4 (Night of the Living Dead 1968, archive.org).
+- 2026-12-21 20:16 D done (subagent, notes/tts-landscape.md). Candidates to bench next: Piper (done), Pocket TTS Polish (shefowl/pocket-tts-polish-6l, CPU cloning), Chatterbox via devnen/Chatterbox-TTS-Server on jmpc (torch 2.14.1+cu126 = last with Maxwell), XTTS-v2 reference only. Piper voices downloaded today (should be the retrained clean ones; verify date on HF). Moved to its own session (CLAUDE.md); old-session cron deleted. The ASR check of Piper outputs (bench/asr_check.py, medium, laptop) was still running in the old session: re-run it if out/laptop-piper-*/asr.json is missing.

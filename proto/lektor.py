@@ -58,7 +58,7 @@ def parse_subs(path):
                 if "♪" in body:
                     sdh.append("music")
                     body = re.sub(r"♪[^♪]*♪?", "", body)
-                label = re.match(r"\s*-?\s*([A-Z][A-Z .'-]{1,24}):\s*", body)
+                label = re.match(r"\s*-?\s*([A-Z][A-Za-z .'-]{1,24}):\s+", body)
                 if label:
                     body = body[label.end():]
                 body = re.sub(r"(^|\s)-\s*", r"\1", body).strip()     # speaker dashes
@@ -73,6 +73,11 @@ def parse_subs(path):
     cues.sort(key=lambda c: c["start"])
     for i, c in enumerate(cues):
         c["id"] = i
+        # a labelled sentence that runs on into the next cue keeps its label ("RADIO: we're coming back" / "on air")
+        p = cues[i - 1] if i else None
+        if p and p.get("label") and "label" not in c and p["text"] and not re.search(r"[.?!…\"]$", p["text"]) \
+                and c["start"] - p["end"] < 1.0:
+            c["label"] = p["label"]
     return cues
 
 

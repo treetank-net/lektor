@@ -33,3 +33,6 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 00:30 accent pooled-reference run: OOM at the 2nd line (10 s reference + model > 4 GB), encode resumed 00:31:26.
 - 00:32 retry with empty_cache + inference_mode + expandable_segments: 143 s, encode resumed 00:34:41.
 - 00:40 VC from Supertonic/Piper sources: 59 s, encode resumed 00:41:03.
+- 00:51 VC from Canora / Edge Multilingual sources: encode resumed 00:54:53.
+- 00:56 VC from context-padded Edge lines: 33 s, encode resumed 00:57:01. No further jmpc runs tonight (owner asleep;
+  only the harmless lektor-vcsrc3-resume timer left, fires 01:12).

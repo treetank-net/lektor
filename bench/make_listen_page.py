@@ -81,6 +81,31 @@ if (ak / "0003-c-st.wav").exists():
         h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
     h.append("</table>")
 
+def table(title, note, cols):
+    h.append(f"<h3>{title}</h3><p><small>{note}</small></p><table><tr><th>kwestia</th>"
+             + "".join(f"<th>{c}</th>" for c, _ in cols) + "</tr>")
+    for r in json.load(open(ak / "rows.json")):
+        i = r["id"]
+        cells = "".join(f"<td><audio style='width:150px' controls preload=none src='akcent/{i:04d}-{n}.wav'></audio></td>"
+                        if (ak / f"{i:04d}-{n}.wav").exists() else "<td></td>" for _, n in cols)
+        h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
+    h.append("</table>")
+
+
+if (ak / "0003-c-canora.wav").exists():
+    table("Nowe polskie źródła + barwa aktora (2026-12-22, najnowsze)",
+          "Canora: polski fine-tune Kokoro-82M (Apache-2.0, lokalnie na CPU, 2× szybciej niż czas rzeczywisty), głosy "
+          "jakub / zofia. Edge Multilingual: Andrew/Brian (m), Ava/Emma (k) mówiące po polsku. „→ aktor”: Chatterbox VC, "
+          "wzorzec ~10 s tej samej osoby.",
+          [("oryginał", "0-oryginal"), ("Canora", "canora"), ("Canora → aktor", "c-canora"), ("Andrew/Ava", "ml0"),
+           ("→ aktor", "c-ml0"), ("Brian/Emma", "ml1"), ("→ aktor", "c-ml1")])
+if (ak / "0003-ctx.wav").exists():
+    table("Kwestia czytana w kontekście (2026-12-22, najnowsze)",
+          "Edge dostaje poprzednią kwestię + tę + następną jako jeden tekst, a z wyniku wycinamy tylko tę kwestię "
+          "(czasy słów z Edge). Pytanie: czy otoczenie poprawia intonację?",
+          [("oryginał", "0-oryginal"), ("Edge sama kwestia", "edge"), ("Edge w kontekście", "ctx"),
+           ("sama → aktor", "c-pool"), ("w kontekście → aktor", "c-ctx")])
+
 cb = listen / "chatterbox"
 if (cb / "rows.json").exists():
     h.append("<h2>Chatterbox Multilingual na GTX 970 (jmpc): emocja z oryginału</h2><p><small>"

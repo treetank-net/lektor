@@ -648,6 +648,30 @@ def probe_duration(video):
     return float(r.stdout.strip())
 
 
+def cue_pitch(cues, args):
+    """Median F0 of each cue in the vocal stem (autocorrelation, 40 ms frames, 70-400 Hz). Without diarization
+    this is the cheap guard against merging two speakers' run-on cues into one unit."""
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", args.vocals, "-ac", "1", "-ar", "16000", "-f", "f32le",
+                          "-"], capture_output=True, check=True).stdout
+    x, sr, n = np.frombuffer(raw, np.float32), 16000, 640
+    lo, hi = sr // 400, sr // 70
+    for c in cues:
+        a = int(max(0.0, c["start"] + args.start - args.vocals_offset) * sr)
+        b = int(max(0.0, c["end"] + args.start - args.vocals_offset) * sr)
+        f0s = []
+        for i in range(a, b - n, n // 2):
+            fr = x[i:i + n] - x[i:i + n].mean()
+            if fr.std() < 0.01:
+                continue
+            r = np.correlate(fr, fr, "full")[n - 1:]
+            k = lo + int(np.argmax(r[lo:hi]))
+            if r[k] > 0.5 * r[0]:
+                f0s.append(sr / k)
+        if len(f0s) >= 5:
+            c["f0"] = float(np.median(f0s))
+
+
 def line_refs(units, args, tts, refdir):
     """Cut each unit's original line from the vocal stem (24 kHz mono) and bind the codec to it. A subtitle that
     held two speakers was split by text length; move that boundary to the quietest 100 ms nearby."""
@@ -697,7 +721,8 @@ def make_units(cues, max_slot=12.0, gap_reserve=0.1, spk_map=None):
         p = merged[-1] if merged else None
         if p and not re.search(r"[.?!…\"”]$", p["text"]) and c["start"] - p["end"] < 0.6 \
                 and c["end"] - p["start"] < 10 and p.get("label") == c.get("label") and not c.get("split") \
-                and (spk_map or {}).get(str(p["id"])) == (spk_map or {}).get(str(c["id"])):
+                and (spk_map or {}).get(str(p["id"])) == (spk_map or {}).get(str(c["id"])) \
+                and not ("f0" in p and "f0" in c and max(p["f0"], c["f0"]) / min(p["f0"], c["f0"]) > 1.4):
             p.update(text=p["text"] + " " + c["text"], end=c["end"], ids=p["ids"] + [c["id"]],
                      sdh=p.get("sdh", []) + c.get("sdh", []))
             if not p["sdh"]:
@@ -768,6 +793,8 @@ def main():
         c["end"] -= args.start
     sounds = [c for c in cues if not c["text"]]          # SDH-only cues: context, not speech
     spk_map = json.load(open(args.speakers))["cues"] if args.speakers else {}
+    if args.vocals and not spk_map:
+        cue_pitch([c for c in cues if c["text"]], args)  # different voice -> do not merge (no diarization given)
     units = make_units([c for c in cues if c["text"]], spk_map=spk_map)
     for u in units:
         u["offset"] = args.start

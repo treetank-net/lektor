@@ -9,3 +9,11 @@
   out/night-paused.json). The runner skips if the player or a Chromecast is playing, pauses only running
   encode/shrink tasks, stops starting jobs at 06:30, resumes in `finally`. Log: jmpc:~/.cache/lektor-bench/out/night-2026-12-22.log.
   (First attempt `lektor-night`/`lektor-night-resume` had an unexpanded %h; stopped before firing.)
+
+## 2026-12-21 22:50 quick run instead of the night (owner)
+
+Owner: no overnight benchmarks on jmpc; run something short now. Stopped `lektor-night2.timer` and
+`lektor-night2-resume.timer`. Added `--now MINUTES` to jmpc_night.py (window check replaced by a hard deadline).
+Started `lektor-quick1` (35 min deadline, bench/jmpc-jobs-quick.json: Chatterbox per-line 10 cues, Demucs GPU on 5 min,
+Chatterbox default 10 sentences) + safety resume timer `lektor-quick1-resume` (+45 min).
+22:50:52 paused encode task 8ec9653e (API: paused=true, state queued; its ffmpeg process in state T).

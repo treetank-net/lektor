@@ -1,0 +1,17 @@
+[
+ {
+  "name": "jmpc-quick-perline",
+  "timeout_s": 900,
+  "cmd": "[ -s src/film-cues/cues.json ] && nice -n 5 venv/cbx/bin/python bench/bench_perline.py src/film-cues/cues.json out/jmpc-quick-perline --device cuda --limit 10"
+ },
+ {
+  "name": "jmpc-quick-demucs-gpu",
+  "timeout_s": 600,
+  "cmd": "/usr/bin/time -v venv/cbx/bin/python -m demucs -n htdemucs --two-stems vocals -d cuda -o out/jmpc-quick-demucs-gpu src/notld-5min.wav"
+ },
+ {
+  "name": "jmpc-quick-cbx-default",
+  "timeout_s": 600,
+  "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-quick-cbx-default --device cuda --limit 10"
+ }
+]

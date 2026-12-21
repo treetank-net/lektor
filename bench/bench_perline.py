@@ -22,6 +22,8 @@ cues, outdir = json.load(open(sys.argv[1])), Path(sys.argv[2])
 arg = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 device = arg("--device", "cuda")
 variants = arg("--variants", "flat,mapped,perline").split(",")
+if arg("--limit"):
+    cues = cues[:int(arg("--limit"))]
 model = ChatterboxMultilingualTTS.from_pretrained(device=device)
 builtin = model.conds
 rows = []

@@ -51,7 +51,12 @@ def busy():
     return None
 
 
+DEADLINE = None  # --now MINUTES: owner-approved short run outside the night window, hard stop after MINUTES
+
+
 def too_late():
+    if DEADLINE:
+        return time.time() > DEADLINE
     now = datetime.datetime.now()
     return not (1 <= now.hour < 6 or (now.hour == 6 and now.minute < 30))
 
@@ -89,7 +94,8 @@ def main():
             with open(BASE / "out" / f"{job['name']}.log", "w") as out:
                 try:
                     rc = subprocess.run(job["cmd"], shell=True, cwd=BASE, stdout=out, stderr=subprocess.STDOUT,
-                                        timeout=job.get("timeout_s", 1800)).returncode
+                                        timeout=min(job.get("timeout_s", 1800),
+                                                    max(60, (DEADLINE or 1e18) - time.time()))).returncode
                 except subprocess.TimeoutExpired:
                     rc = "timeout"
             log(event="end", job=job["name"], rc=rc, seconds=round(time.time() - t))
@@ -108,4 +114,6 @@ def resume_pending():
 
 
 if __name__ == "__main__":
+    if "--now" in sys.argv:
+        DEADLINE = time.time() + 60 * float(sys.argv[sys.argv.index("--now") + 1])
     resume_pending() if sys.argv[1] == "--resume-pending" else main()

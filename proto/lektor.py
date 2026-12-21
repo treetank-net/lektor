@@ -662,6 +662,11 @@ def line_refs(units, args, tts, refdir):
     return voices
 
 
+CALIBRATION = ["Wróciliśmy do domu dopiero po północy, bo droga była długa.",
+               "Nie wiem, czy da radę przyjechać w przyszłym tygodniu.",
+               "Słuchajcie uważnie, to jest ważny komunikat dla wszystkich mieszkańców."]
+
+
 def make_units(cues, max_slot=12.0, gap_reserve=0.1, spk_map=None):
     """One unit per sentence: a cue whose sentence runs on into the next cue (no final punctuation, short gap) is
     merged with it, so the narrator reads one natural sentence instead of two fragments. The slot runs from the
@@ -749,8 +754,8 @@ def main():
 
     tts = make_tts(args.voice)
     cps = args.cps
-    if not cps:  # calibrate on up to 15 lines of the film itself, rule-normalised
-        sample = [normalise_rules(u["text"]) for u in units[:15]]
+    if not cps:  # calibrate the voice's Polish speaking rate (the film's lines may still be in the source language)
+        sample = CALIBRATION
         chars = sum(len(s) for s in sample)
         secs = sum(say(tts, s, 1.0, cache)[1] for s in sample)
         cps = chars / secs if secs else 13.0

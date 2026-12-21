@@ -16,6 +16,7 @@ Voices: "default" = the --ref clip (or the engine's built-in voice); any other v
 import argparse
 import io
 import json
+import sys
 import threading
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -132,6 +133,9 @@ def main():
                 with lock:
                     audio = engine.say(req["input"], voice, req.get("speed"))
             except Exception as e:  # report, keep serving
+                import traceback
+                traceback.print_exc()
+                sys.stderr.flush()
                 return self._json(500, {"error": str(e)[:500]})
             self.send_response(200)
             self.send_header("Content-Type", "audio/wav")

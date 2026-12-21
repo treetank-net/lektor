@@ -94,6 +94,9 @@ default ports (probe `/v1/audio/speech` or `/v1/models`), `claude`/`codex` on PA
 - It runs `lektor run … --progress json` as a task (pause = SIGSTOP/SIGCONT, cancel = SIGTERM; cache makes resume
   cheap) and adds the result as an extra audio track (or keeps the audio-only file next to the video).
 - MagneticPlayer keeps no lektor code beyond this call.
+- Track titles must match the player's audio-kind rule (`lekt|lector|voice.?over|\bvo\b` → lector; "dubbing" →
+  dubbing; server `mp_mpv.py`, phone `AudioSheet.kt`), so the phone's remembered `lector|pl` choice picks the new
+  track automatically. lektor writes `title="Lektor (lektor)"`, `language=pol`; dub mode writes `title="Dubbing (lektor)"`.
 
 ## Browser extension mode
 

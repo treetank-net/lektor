@@ -54,6 +54,20 @@ if mixes:
         h += [card(m) for m in old]
         h.append("</details>")
 
+cb = listen / "chatterbox"
+if (cb / "rows.json").exists():
+    h.append("<h2>Chatterbox Multilingual na GTX 970 (jmpc): emocja z oryginału</h2><p><small>"
+             "<b>płasko</b>: wbudowany głos; <b>z głośności</b>: głos aktora, poziom emocji (exaggeration) ustawiony z "
+             "głośności oryginału; <b>z kwestii</b>: próbką głosu jest ta sama kwestia aktora (styl i emocja z niej). "
+             "Szybkość: 1,3–2,5 × czas nagrania (wolniej niż czas rzeczywisty), 3,3 GB pamięci karty.</small></p>"
+             "<table><tr><th>kwestia</th><th>oryginał</th><th>płasko</th><th>z głośności</th><th>z kwestii</th></tr>")
+    for r in json.load(open(cb / "rows.json")):
+        i = r["id"]
+        cells = "".join(f"<td><audio style='width:170px' controls preload=none src='chatterbox/{i:04d}-{n}.wav'></audio></td>"
+                        for n in ("0-oryginal", "flat", "mapped", "perline"))
+        h.append(f"<tr><td>{html.escape(r['pl'])}<br><small>{html.escape(r['en'])}</small></td>{cells}</tr>")
+    h.append("</table>")
+
 it = listen / "intonacja"
 if (it / "report.json").exists():
     h.append("<h2>Intonacja: Edge TTS + prozodia aktora (eksperyment)</h2><p><small>Dla każdej kwestii: oryginał (głos "

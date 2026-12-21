@@ -36,3 +36,27 @@ Notes:
 - int8 is 1.5× faster than fp32 but Whisper misread more of its lines (13.3 % vs 8.6 %); listen before choosing.
 - Published for comparison (model card, other test set, "desktop CPU"): Pocket pl RTF 0.21 fp32 / 0.11 int8,
   WER 8.5 % / 8.7 %. Not directly comparable with ours.
+
+## jmpc GTX 970, quick run 2026-12-21 22:51–22:59 (owner-approved, Encode paused and resumed)
+
+Measured. RTF = synthesis time ÷ audio length (lower is faster, < 1 is faster than real time).
+
+| job | result |
+|---|---|
+| Demucs htdemucs, GPU, 5 min of film | **27 s wall** incl. model load (laptop CPU: 7:27), RSS 2.6 GB |
+| Chatterbox Multilingual, default voice, 10 corpus sentences | RTF **1.32**, load 16.5 s, first line 6.4 s, peak VRAM 3258 MB (of 4096), 11.8 chars per audio second |
+| Chatterbox per-line test, 10 film cues | RTF flat 1.33, mapped 2.50 (one line took 27 s), perline 1.55 |
+
+Prosody follow-through (Pearson correlation between the original actor's line and the Polish line, 10 lines,
+higher = follows the original more; `bench/prosody.py score`):
+
+| variant | loudness | pitch level | pitch range |
+|---|---|---|---|
+| flat (built-in voice) | −0.23 | 0.28 | −0.12 |
+| mapped (actor voice, exaggeration from loudness) | −0.27 | 0.36 | −0.47 |
+| perline (the cue itself as the voice reference) | **0.36** | **0.99** | **0.78** |
+
+Caveat: with 10 lines these are rough. The pitch-level correlation of "perline" mostly reflects that each line
+inherits its speaker's voice (Johnny low, Barbra high), not line-by-line intonation; pitch range (0.78) is the more
+telling number. The resemble-perth watermarker needs `pkg_resources` (setuptools < 81); the bench scripts fall back
+to perth's DummyWatermarker.

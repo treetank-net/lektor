@@ -13,6 +13,9 @@ from pathlib import Path
 
 import torch
 import torchaudio
+import perth  # resemble-perth needs pkg_resources (setuptools < 81); without it the watermarker class is None
+if perth.PerthImplicitWatermarker is None:
+    perth.PerthImplicitWatermarker = perth.DummyWatermarker
 from chatterbox.vc import ChatterboxVC
 
 src, target, outdir = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])

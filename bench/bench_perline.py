@@ -16,6 +16,9 @@ from pathlib import Path
 
 import torch
 import torchaudio
+import perth  # resemble-perth needs pkg_resources (setuptools < 81); without it the watermarker class is None
+if perth.PerthImplicitWatermarker is None:
+    perth.PerthImplicitWatermarker = perth.DummyWatermarker
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
 cues, outdir = json.load(open(sys.argv[1])), Path(sys.argv[2])

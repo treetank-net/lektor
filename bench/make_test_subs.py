@@ -33,7 +33,10 @@ def transcribe(clip, outdir, model_name="medium"):
     outdir.mkdir(parents=True, exist_ok=True)
     t0 = time.perf_counter()
     model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    segs, info = model.transcribe(clip, language="en", beam_size=5, word_timestamps=True, vad_filter=True)
+    import numpy as np
+    pcm = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", clip, "-ac", "1", "-ar", "16000", "-f", "f32le",
+                          "-"], capture_output=True, check=True).stdout  # PyAV in this venv breaks on some files
+    segs, info = model.transcribe(np.frombuffer(pcm, np.float32), language="en", beam_size=5, word_timestamps=True, vad_filter=True)
     cues, words = [], []
     for s in segs:
         cues.append({"start": s.start, "end": s.end, "text": s.text.strip()})

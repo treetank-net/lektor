@@ -38,6 +38,9 @@ class Pocket:
         from pocket_tts import TTSModel
         self.m = TTSModel.load_model(config="hf://shefowl/pocket-tts-polish-6l/config.yaml", temp=0.3,
                                      quantize=a.int8)
+        if a.threads:
+            import torch
+            torch.set_num_threads(a.threads)  # pocket_tts sets 1 thread while loading
         self.states, self.a = {"default": self.m.get_state_for_audio_prompt(a.ref)}, a
 
     def say(self, text, voice, speed):
@@ -83,6 +86,7 @@ def main():
     ap.add_argument("--ref")
     ap.add_argument("--voices", default="voices")
     ap.add_argument("--int8", action="store_true")
+    ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--model")
     a = ap.parse_args()

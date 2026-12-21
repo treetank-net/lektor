@@ -5,6 +5,11 @@
   "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-cbx-gpu-default --device cuda"
  },
  {
+  "name": "jmpc-perline",
+  "timeout_s": 3600,
+  "cmd": "[ -s src/film-cues/cues.json ] && nice -n 5 venv/cbx/bin/python bench/bench_perline.py src/film-cues/cues.json out/jmpc-perline --device cuda"
+ },
+ {
   "name": "jmpc-cbx-gpu-ref",
   "timeout_s": 1200,
   "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-cbx-gpu-ref --device cuda --ref src/reference.wav --limit 10"

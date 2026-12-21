@@ -24,6 +24,8 @@ lines = [l.strip() for l in open(corpus, encoding="utf-8") if l.strip()]
 t0 = time.perf_counter()
 model = TTSModel.load_model(config="hf://shefowl/pocket-tts-polish-6l/config.yaml", temp=0.3, quantize=int8)
 load_s = time.perf_counter() - t0
+if "--threads" in sys.argv:  # pocket_tts resets the thread count while loading; set it again
+    torch.set_num_threads(int(sys.argv[sys.argv.index("--threads") + 1]))
 t0 = time.perf_counter()
 state = model.get_state_for_audio_prompt(ref)
 prompt_s = time.perf_counter() - t0

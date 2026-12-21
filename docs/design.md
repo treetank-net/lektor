@@ -8,6 +8,30 @@ Status: draft 2026-12-21, updated as research lands. Nothing here is built yet, 
 style by default, a few voices, or an experimental dub. Like ffmpeg, it ships no models: speech, language models,
 separation and diarization are external "codecs" it finds and calls.
 
+## Position (owner, 2026-12-21)
+
+A **standalone speech processor for films**: video + subtitles (or speech recognition) in, one new audio track out.
+Whether that track is a lektor or a dub is the user's choice per run; both are first-class, on one pipeline:
+
+| mode | voices | original speech | needs |
+|---|---|---|---|
+| `lektor` | one narrator (any voice, cloned or stock) | kept, ducked under the narrator (−14 dB, owner: OK) | TTS |
+| `voiceover` | one per gender (pitch + LLM) | kept, ducked | TTS ×2 |
+| `dub` | one per speaker, cloned from that speaker's own lines (diarization) | replaced: accompaniment from separation + new voices | separation, speaker codec, cloning TTS |
+
+## Context (owner, 2026-12-21: "Whisper is accurate, but the situation gets lost")
+
+The text stage must know the film, not just the line:
+1. **Context pass**: one LLM call over the whole subtitle file → synopsis, characters (gender, pronunciation), glossary,
+   register (`--context auto`, or a user file; `--about` adds what the user knows). Every script batch gets it.
+2. **Translate and adapt in one pass** from the source-language subtitles (`--src English`), so the adaptation still
+   sees the original; translating first and adapting a translation loses nuance.
+3. **Who speaks**: diarization labels or SDH "NAME:" labels go with each line (grammatical gender, addressee).
+4. **What happens**: SDH tags (`[door creaks]`, `♪`) are kept as context, never read; when the subtitles have none,
+   an audio-event model on the separated accompaniment (PANNs / AST / BEATs / YAMNet, or CLAP with a text label set)
+   can tag scenes (radio, scream, engine, storm). Later: audio-description lines read in long silences.
+5. Neighbouring lines from the previous batch are passed as read-only context.
+
 ## Goals and non-goals
 
 - Goals: good-sounding lektor from any subtitles on ordinary PCs; fully local possible; one small install (Python

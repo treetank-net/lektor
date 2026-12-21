@@ -81,6 +81,11 @@ as an optional external tool.
       from the recording with speakers identified. Built: proto/diarize.py (ECAPA + agglomerative) + lektor
       --speakers/--speaker-voice; demo bench/run_speakers_demo.sh. Next: diarization (speaker clusters by voice
       embedding, not pitch) → one voice per speaker, cloned from that speaker's lines in dub mode; radio/phone lines.
+- [ ] O. Owner 21:33: lektor = standalone speech processor for films, lektor AND dub, user's choice (design updated).
+      Context: lines lost meaning ("situation gets lost"); Haiku had no film context. Done: context pass, translate+adapt
+      in one pass from en, speakers/SDH sounds/previous lines in the prompt, SDH-aware parsing. Next: SDH subtitle
+      version for NOTLD (OpenSubtitles HI), audio-event tagging (PANNs/CLAP on no_vocals), ask owner which lines were
+      unclear and why; owner offered lektor-craft notes (collect them in notes/lektor-craft.md).
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)

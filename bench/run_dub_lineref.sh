@@ -7,7 +7,7 @@ set -u
 B=~/.cache/lektor-bench
 L=$(cd "$(dirname "$0")/.." && pwd)
 MIN=${1:-25}
-PORT=8797
+PORT=${PORT:-8811}   # 8797 is taken on the laptop by an unrelated http.server
 D=$B/out/film/dub-lineref
 V=$B/out/laptop-demucs/htdemucs/dialogue-2m-8m
 mkdir -p "$D"
@@ -26,6 +26,10 @@ for i in $(seq 1 60); do ssh jmpc "curl -sf http://127.0.0.1:$PORT/v1/models" > 
 ssh -N -L $PORT:127.0.0.1:$PORT jmpc &
 TUN=$!
 sleep 2
+if ! curl -sf "http://127.0.0.1:$PORT/v1/models" > /dev/null; then
+  echo "tunnel/server not reachable"; kill $TUN
+  ssh jmpc "kill \$(pgrep -f '[t]ts_server.py chatterbox --device cuda --port $PORT')"; exit 1
+fi
 /usr/bin/time -v nice -n 19 "$B/venv/piper/bin/python" "$L/proto/lektor.py" run "$B/clips/notld-dvd/night-15min.mkv" \
   --subs "$B/clips/notld-dvd/en.srt" --start 120 --end 480 --vocals "$V/vocals.wav" --vocals-offset 120 --line-ref \
   --voice "openai:http://127.0.0.1:$PORT/v1?model=chatterbox&voice=default&speed=0" \

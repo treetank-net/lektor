@@ -589,8 +589,23 @@ def probe_duration(video):
     return float(r.stdout.strip())
 
 
-def make_units(cues, max_slot=12.0, gap_reserve=0.1):
-    """One unit per cue; the slot runs from the cue start to the next cue start (capped)."""
+def make_units(cues, max_slot=12.0, gap_reserve=0.1, spk_map=None):
+    """One unit per sentence: a cue whose sentence runs on into the next cue (no final punctuation, short gap) is
+    merged with it, so the narrator reads one natural sentence instead of two fragments. The slot runs from the
+    unit start to the next unit start (capped)."""
+    merged = []
+    for c in cues:
+        p = merged[-1] if merged else None
+        if p and not re.search(r"[.?!…\"”]$", p["text"]) and c["start"] - p["end"] < 0.6 \
+                and c["end"] - p["start"] < 10 and p.get("label") == c.get("label") \
+                and (spk_map or {}).get(str(p["id"])) == (spk_map or {}).get(str(c["id"])):
+            p.update(text=p["text"] + " " + c["text"], end=c["end"], ids=p["ids"] + [c["id"]],
+                     sdh=p.get("sdh", []) + c.get("sdh", []))
+            if not p["sdh"]:
+                del p["sdh"]
+        else:
+            merged.append({**c, "ids": [c["id"]]})
+    cues = merged
     units = []
     for i, c in enumerate(cues):
         nxt = cues[i + 1]["start"] if i + 1 < len(cues) else c["end"] + 3
@@ -648,7 +663,8 @@ def main():
         c["start"] -= args.start
         c["end"] -= args.start
     sounds = [c for c in cues if not c["text"]]          # SDH-only cues: context, not speech
-    units = make_units([c for c in cues if c["text"]])
+    spk_map = json.load(open(args.speakers))["cues"] if args.speakers else {}
+    units = make_units([c for c in cues if c["text"]], spk_map=spk_map)
     for u in units:
         u["offset"] = args.start
     progress(stage="ingest", cues=len(units), sound_cues=len(sounds), seconds=round(end - args.start, 1))
@@ -662,7 +678,6 @@ def main():
         cps = chars / secs if secs else 13.0
         progress(stage="calibrate", cps=round(cps, 2))
 
-    spk_map = json.load(open(args.speakers))["cues"] if args.speakers else {}
     for u in units:
         if spk_map.get(str(u["id"])):
             u["speaker"] = spk_map[str(u["id"])]

@@ -115,3 +115,11 @@ as an optional external tool.
   Direction: lektor = add-on to open-dubbing (Softcatalà): its ASR/pyannote/gender/casting/TTS/utterance JSON +
   --update; ours: LLM translation with context (VideoLingo prompts), lektor mix (duck), text-side fitting.
   Installing venv/od; pyannote 3.1 needs the owner's HF token (gated model), asked.
+- 2026-12-21 22:50 owner: Edge TTS sounds good but intonation is "school theatre"; wants acted intonation that is not
+  an English calque. Experiments on the listening page (12 lines, Edge + Praat PSOLA): "krzywa" (actor's F0 curve)
+  = wobbly (owner), "energia" (level/range/loudness from the actor, Polish shape kept) = "quite good"; "nacisk"
+  (actor's prominent words via Whisper+pitch/loudness -> LLM picks Polish words -> accent) added. Paid instruction
+  TTS (OpenAI/ElevenLabs/Azure) ruled out by owner. Next (12-22): stress words + focus word order in the script
+  pass, energy+accent post-processing as a pipeline option (word timings from Edge or Whisper), compare with
+  Chatterbox per-line reference from night 1. Also next: open-dubbing + sherpa run (integrations/od_sherpa.py,
+  clips/notld-dvd/scene-2m-8m.mp4, src/od-piper-pl.json), Supertonic/Edge in cast mode.

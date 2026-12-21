@@ -77,7 +77,9 @@ as an optional external tool.
       Night 1: `jmpc-perline` (flat / mapped / perline, 24 cues of the first 5 min) if prep_film_refs.sh finishes.
 - [~] N. Owner's ask 21:17: voices by gender / per actor. Done: voiceover mode (`--voice-f/--voice-m`), gender
       from the original line's pitch with a per-film 2-cluster split (NOTLD scene 2:10-5:30: split 174/195 Hz,
-      36/40 lines decided by pitch, LLM guess almost always "u"). Next: diarization (speaker clusters by voice
+      36/40 lines decided by pitch, LLM guess almost always "u"). Owner 21:29: ducking −14 dB OK; one narrator voice is fine for lektor mode; for cloning he prefers voices taken
+      from the recording with speakers identified. Built: proto/diarize.py (ECAPA + agglomerative) + lektor
+      --speakers/--speaker-voice; demo bench/run_speakers_demo.sh. Next: diarization (speaker clusters by voice
       embedding, not pitch) → one voice per speaker, cloned from that speaker's lines in dub mode; radio/phone lines.
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 

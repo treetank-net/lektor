@@ -33,3 +33,23 @@ Read from source on 2026-12-21 (shallow clones / sdists in `~/.cache/lektor-benc
    external steps too.
 6. Ducking: FastDub's `sidechaincompress` with the voice as the key is the simplest good mix. The dubbing tools
    replace the vocal stem instead (Demucs), which is the dubbing path.
+
+## Second look (2026-12-21 22:05, after owner: "integrate, don't rewrite")
+
+Read from the same clones (`~/.cache/lektor-bench/src/od`, VideoLingo local clone).
+
+- **open-dubbing** (Softcatalà, Apache-2.0, 0.2.3, last commit 2025-07-08) already does most of the dub path that
+  lektor re-implemented this week: pyannote diarization, a voice gender classifier, a voice per speaker chosen by
+  gender (`assigned_voice`), Demucs, faster-whisper, NLLB/Apertium MT, TTS backends incl. OpenAI-compatible,
+  CLI-template and HTTP API. Its review loop: every utterance lives in `utterance_metadata_XXX.json` (start, end,
+  speaker_id, text, gender, translated_text, assigned_voice, speed, for_dubbing, hash); edit the JSON and run with
+  `--update` to re-render only what changed. Part of a family with **subdub-editor** (web editor) and
+  **dubbing-service** (web service). Input is always ASR (no existing-subtitle input), no LLM translation, no
+  lektor mix (it replaces the vocal stem), no text-side fitting.
+- **VideoLingo**: summary + terminology pass (`terminology.json`), translation with previous **and following** lines,
+  two passes (faithful, then reflect → expressive), every step logged to `output/log/*.xlsx|json`.
+
+Reinvented here and available there: diarization (ours: ECAPA + clustering; theirs: pyannote), gender (ours: pitch
+split; theirs: classifier), voice-per-speaker casting, OpenAI/CLI TTS codecs, film context pass, an editable
+per-line metadata file. Still unclaimed: existing subtitles as input, LLM translation with film context for
+voice-over, the lektor mix (duck, keep the original), shortening the text after measuring the synthesised audio.

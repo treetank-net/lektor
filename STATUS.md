@@ -30,7 +30,7 @@ as an optional external tool.
 - [x] A. FastDub: download source, read how it handles timing, ducking, engines → `notes/fastdub.md`
 - [x] B. Other tools (VideoLingo clone at ~/projects/personal/VideoLingo, pyvideotrans, open-dubbing, TTS Audio
       Suite, subtoaudio): how each fits speech into slots, how they plug engines → `notes/prior-art.md`
-- [ ] C. Dubbing vs lektor: what real dubbing needs (vocal separation, diarization, per-speaker voice cloning,
+- [x] C. Dubbing vs lektor: what real dubbing needs (vocal separation, diarization, per-speaker voice cloning,
       emotion, timing) and cost of each piece → `notes/dubbing-vs-lektor.md`
 - [ ] D. Polish-capable TTS landscape 2026 (Piper, Chatterbox Multilingual, XTTS-v2, F5 pl, Fish/OpenAudio,
       CosyVoice, VibeVoice, sherpa-onnx, MMS…): license, size, languages, streaming, Maxwell/CPU fit,
@@ -39,10 +39,10 @@ as an optional external tool.
       `notes/bench.md` (RTF, time to first audio, RAM, samples)
 - [ ] F. Benchmarks jmpc (GTX 970 4 GB, i7-6700) at night: Chatterbox/XTTS/F5 GPU, Demucs GPU
 - [ ] G. Real-time feasibility: per-cue latency vs subtitle lookahead, streaming TTS → `notes/realtime.md`
-- [ ] H. Chrome extension: subtitle access (YT, Netflix, Prime, Disney+, generic <track>), in-browser TTS (Web
+- [~] H. Chrome extension (research note done 20:12; prototype pending): subtitle access (YT, Netflix, Prime, Disney+, generic <track>), in-browser TTS (Web
       Speech/chrome.tts, Piper/sherpa WASM, Kokoro.js WebGPU), local `lektor serve`, ducking, built-in Translator
       API, existing extensions, ToS/DRM limits → `notes/chrome-extension.md`; prototype on a local test page
-- [ ] I. Design doc `docs/design.md` (CLI, codecs, fit loop, mix, cache, MP integration, extension mode)
+- [~] I. Design doc (draft written) `docs/design.md` (CLI, codecs, fit loop, mix, cache, MP integration, extension mode)
 - [ ] J. Prototype `proto/`: Piper + ffmpeg + fit loop on a public-domain clip, produce a lektor track
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
@@ -50,3 +50,4 @@ as an optional external tool.
 
 - 2026-12-21 20:05 repo created, plan written.
 - 2026-12-21 20:40 A+B done (notes/fastdub.md, notes/prior-art.md); D and H running as background subagents.
+- 2026-12-21 20:14 C done; H research done (subagent); design draft; Piper laptop bench done (RTF 0.05-0.12); ASR intelligibility check running; PD clip ~/.cache/lektor-bench/clips/notld-15min.mp4 (Night of the Living Dead 1968, archive.org).

@@ -69,6 +69,18 @@ if (ak / "rows.json").exists():
         h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
     h.append("</table>")
 
+if (ak / "0003-c-st.wav").exists():
+    h.append("<h3>Barwa aktora na polskim głosie: porównanie źródeł (najnowsze)</h3><p><small>Polski TTS mówi kwestię, "
+             "Chatterbox VC podmienia barwę na aktora (wzorzec ~10 s tej samej osoby). Supertonic: głos 7 (m) / 0 (k); "
+             "Piper: darkman / gosia.</small></p><table><tr><th>kwestia</th><th>oryginał</th><th>Edge → aktor</th>"
+             "<th>Supertonic</th><th>Supertonic → aktor</th><th>Piper</th><th>Piper → aktor</th></tr>")
+    for r in json.load(open(ak / "rows.json")):
+        i = r["id"]
+        cells = "".join(f"<td><audio style='width:170px' controls preload=none src='akcent/{i:04d}-{n}.wav'></audio></td>"
+                        for n in ("0-oryginal", "c-pool", "src-st", "c-st", "src-piper", "c-piper"))
+        h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
+    h.append("</table>")
+
 cb = listen / "chatterbox"
 if (cb / "rows.json").exists():
     h.append("<h2>Chatterbox Multilingual na GTX 970 (jmpc): emocja z oryginału</h2><p><small>"

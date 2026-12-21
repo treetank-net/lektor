@@ -23,6 +23,6 @@ nice -n 19 "$B/venv/piper/bin/python" "$L/proto/lektor.py" run "$CLIP" --subs "$
   --src English --about "Night of the Living Dead (1968)" \
   --llm "claude -p --model haiku" --audio-only "$D/dub.m4a" --work "$D/work" 2>&1 | grep -E '"(speakers|fit|done)"'
 kill $SP
-cp "$D/dub.m4a" "$B/listen/mix/mówcy z filmu (diaryzacja $TH/$MINS s, Pocket klonuje każdego, z kontekstem), 2:00-8:00.m4a"
+cp "$D/dub.m4a" "$B/listen/mix/mówcy z filmu (diaryzacja $TH, min $MINS s, Pocket klonuje każdego, z kontekstem), 2:00-8:00.m4a"
 python3 "$L/bench/make_listen_page.py" "$B" > /dev/null
 echo done

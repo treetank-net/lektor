@@ -179,7 +179,8 @@ Polish TV does it. The subtitle lines below are in {src}; for each item return w
 Film context (use it for meaning, names, who speaks and grammatical gender):
 {context}
 Rules:
-- Translate the meaning in context, not word by word; keep the register; plain spoken Polish. Use the speaker
+- Translate the meaning in context, not word by word; keep the register and the film's pace; natural spoken Polish
+  as a TV narrator would say it, never telegraphic. Use the speaker
   and the addressee to choose grammatical gender ("bałaś" vs "bałeś").
 - Write every number, date, time and abbreviation out in words as spoken ("3" -> "trzy", "dr" -> "doktor").
 - Names: use the "say" spelling from the context when given.
@@ -607,8 +608,12 @@ def main():
     r.add_argument("--voice", required=True,
                    help="TTS codec: MODEL.onnx | piper:MODEL.onnx | openai:http://host:port/v1?model=M&voice=V "
                         "| cmd:'TEMPLATE with {text_file} {out} {speed}'")
-    r.add_argument("--voice-m", help="voiceover mode: codec for male lines (default: --voice)")
-    r.add_argument("--voice-f", help="voiceover mode: codec for female lines; enables gender detection")
+    r.add_argument("--voice-m", action="append", default=[],
+                   help="codec for male lines (default: --voice); repeat to give a pool for --speakers")
+    r.add_argument("--voice-f", action="append", default=[],
+                   help="codec for female lines, enables gender detection; repeat to give a pool. With --speakers and "
+                        "no --speaker-voice: each speaker gets a narrator of their gender, different speakers of the "
+                        "same gender get different voices (biggest speakers first)")
     r.add_argument("--speakers", help="dub-style: speakers.json from diarize.py (cue id -> speaker)")
     r.add_argument("--speaker-voice", help="codec template with {speaker}, e.g. "
                    "'openai:http://127.0.0.1:8794/v1?model=pocket&voice={speaker}&speed=0'")
@@ -668,13 +673,38 @@ def main():
         context = json.load(open(args.context))
     (work / "context.json").write_text(json.dumps(context, ensure_ascii=False, indent=1), encoding="utf-8")
     voiceover = bool(args.voice_f)
+    cast = voiceover and args.speakers and not args.speaker_voice
     script_stage(units, llm, cps, cache, gender=voiceover, context=context, src=args.src, sounds=sounds)
     voices = None
     if voiceover:
         gender_stage(units, args.video, args.start)
-        voices = {"f": make_tts(args.voice_f), "m": make_tts(args.voice_m) if args.voice_m else tts}
+        pools = {"m": args.voice_m or [args.voice], "f": args.voice_f}
+        made = {}
+        mk = lambda c: made.setdefault(c, make_tts(c) if c != args.voice else tts)
+        voices = {"f": mk(pools["f"][0]), "m": mk(pools["m"][0]), "u": tts}
         for u in units:
             u["voice_key"] = u["gender"]
+        if cast:  # a narrator per speaker: speaker gender = majority of its lines, voices handed out by speaking time
+            secs, votes = {}, {}
+            for u in units:
+                if u.get("speaker"):
+                    secs[u["speaker"]] = secs.get(u["speaker"], 0) + u["end"] - u["start"]
+                    votes.setdefault(u["speaker"], []).append(u["gender"])
+            used, casting = {"m": 0, "f": 0}, {}
+            for spk in sorted(secs, key=secs.get, reverse=True):
+                v = votes[spk]
+                g = "f" if v.count("f") > v.count("m") else "m" if v.count("m") else "u"
+                if g == "u":
+                    continue
+                codec = pools[g][used[g] % len(pools[g])]
+                used[g] += 1
+                casting[spk] = {"gender": g, "voice": codec, "seconds": round(secs[spk], 1)}
+                voices["cast:" + spk] = mk(codec)
+            for u in units:
+                if u.get("speaker") in casting:
+                    u["voice_key"] = "cast:" + u["speaker"]
+            (work / "casting.json").write_text(json.dumps(casting, indent=1), encoding="utf-8")
+            progress(stage="cast", speakers=len(casting), voices=len(made))
     elif args.speakers:
         voices = {}
         for u in units:

@@ -158,6 +158,10 @@ Input JSON (id, text, max_chars):
 {items}
 Reply with only a JSON array of objects {{"id": int, "say": str, "drop": bool}}, one per input item, same ids."""
 
+GENDER_RULE = """
+- Also guess the speaker's gender: "gender": "m", "f" or "u" (unknown). Use Polish verb and adjective forms
+  ("bałam" -> f, "byłem" -> m), who is addressed by name in neighbouring lines, and context. Say "u" when unsure."""
+
 SHORTEN_PROMPT = """Shorten each Polish line so a narrator can read it in less time. Keep the essential meaning,
 plain spoken Polish, numbers in words. Each result must have at most max_chars characters.
 Input JSON (id, text, max_chars):
@@ -165,7 +169,7 @@ Input JSON (id, text, max_chars):
 Reply with only a JSON array of objects {{"id": int, "say": str}}."""
 
 
-def script_stage(units, llm, cps, cache_dir, batch=40):
+def script_stage(units, llm, cps, cache_dir, batch=40, gender=False):
     for u in units:
         u["max_chars"] = max(8, int(u["slot"] * cps * 0.95))
     if not llm:
@@ -177,8 +181,11 @@ def script_stage(units, llm, cps, cache_dir, batch=40):
         items = json.dumps([{"id": u["id"], "text": u["text"], "max_chars": u["max_chars"]} for u in chunk],
                            ensure_ascii=False)
         try:
-            reply = {r["id"]: r for r in parse_json_reply(llm_call(llm, SCRIPT_PROMPT.format(items=items),
-                                                                   cache_dir))}
+            prompt = SCRIPT_PROMPT.format(items=items)
+            if gender:
+                prompt = prompt.replace("\nInput JSON", GENDER_RULE + "\nInput JSON", 1).replace(
+                    '"drop": bool}}', '"drop": bool, "gender": "m"|"f"|"u"}}').replace('"drop": bool}', '"drop": bool, "gender": "m"|"f"|"u"}')
+            reply = {r["id"]: r for r in parse_json_reply(llm_call(llm, prompt, cache_dir))}
         except Exception as e:  # fall back to rules for this batch
             progress(stage="script", warning=str(e)[:200])
             reply = {}
@@ -186,7 +193,61 @@ def script_stage(units, llm, cps, cache_dir, batch=40):
             r = reply.get(u["id"])
             u["say"] = normalise_rules(r["say"]) if r else normalise_rules(u["text"])
             u["drop"] = bool(r and r.get("drop"))
+            if gender:
+                u["gender_llm"] = (r or {}).get("gender", "u")
         progress(stage="script", done=min(i + batch, len(units)), total=len(units))
+
+
+# ---------------------------------------------------------------- speaker gender from the original audio
+
+def median_f0(video, start, dur):
+    """Median pitch (Hz) of the original audio in [start, start+dur], or None. Needs numpy (optional)."""
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+    sr = 16000
+    pcm = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(0, start):.3f}", "-t", f"{dur:.3f}",
+                          "-i", video, "-ac", "1", "-ar", str(sr), "-af", "highpass=f=60,lowpass=f=1000",
+                          "-f", "f32le", "-"], capture_output=True).stdout
+    x = np.frombuffer(pcm, np.float32)
+    n, hop = int(0.04 * sr), int(0.01 * sr)
+    if len(x) < 3 * n:
+        return None
+    frames = np.lib.stride_tricks.sliding_window_view(x, n)[::hop]
+    rms = np.sqrt((frames ** 2).mean(1) + 1e-12)
+    f0, lo, hi = [], sr // 400, sr // 70
+    for fr in frames[rms > rms.max() * 0.15]:
+        fr = fr - fr.mean()
+        ac = np.correlate(fr, fr, "full")[n - 1:]
+        if ac[0] <= 0:
+            continue
+        ac = ac / ac[0]
+        k = lo + int(np.argmax(ac[lo:hi]))
+        if ac[k] > 0.6:
+            f0.append(sr / k)
+    return float(np.median(f0)) if len(f0) >= 8 else None
+
+
+def gender_stage(units, video, offset):
+    """Pitch decides when clear (< 150 Hz m, > 175 Hz f); otherwise the LLM's guess; otherwise unknown."""
+    stats = {"m": 0, "f": 0, "u": 0, "by_pitch": 0, "by_llm": 0, "disagree": 0}
+    for u in units:
+        f0 = median_f0(video, u["start"] + offset, u["end"] - u["start"])
+        u["f0"] = None if f0 is None else round(f0)
+        by_pitch = None if f0 is None else ("m" if f0 < 150 else "f" if f0 > 175 else None)
+        llm_g = u.get("gender_llm", "u")
+        if by_pitch:
+            u["gender"] = by_pitch
+            stats["by_pitch"] += 1
+            stats["disagree"] += llm_g in ("m", "f") and llm_g != by_pitch
+        elif llm_g in ("m", "f"):
+            u["gender"] = llm_g
+            stats["by_llm"] += 1
+        else:
+            u["gender"] = "u"
+        stats[u["gender"]] += 1
+    progress(stage="gender", **stats)
 
 
 # ---------------------------------------------------------------- TTS codec
@@ -305,15 +366,18 @@ def say(tts, text, speed, cache_dir):
 SYNTH_TIMES = {}  # cache file name -> seconds spent synthesising it in this run (for the real-time simulation)
 
 
-def fit_stage(units, tts, llm, args, cache_dir):
-    """Synthesise each unit and make it fit its slot: TTS speed, then LLM shortening, then hard speed."""
+def fit_stage(units, tts_default, llm, args, cache_dir, voices=None):
+    """Synthesise each unit and make it fit its slot: TTS speed, then LLM shortening, then hard speed.
+    voices: {"m": tts, "f": tts} in voiceover mode; units with unknown gender use tts_default."""
+    voices = voices or {}
+    tts_of = lambda u: voices.get(u.get("gender"), tts_default)
     stats = {"fit": 0, "sped": 0, "shortened": 0, "tight": 0, "dropped": 0}
     pending_short = []
     for n, u in enumerate(units):
         if u["drop"] or not u["say"].strip():
             stats["dropped"] += 1
             continue
-        wav, d = say(tts, u["say"], 1.0, cache_dir)
+        wav, d = say(tts_of(u), u["say"], 1.0, cache_dir)
         u["wav"], u["dur"], u["speed"] = wav, d, 1.0
         if d > u["slot"] * args.max_speed and llm:
             pending_short.append(u)
@@ -336,7 +400,7 @@ def fit_stage(units, tts, llm, args, cache_dir):
             if u["id"] in reply and reply[u["id"]].strip():
                 u.setdefault("say_long", u["say"])
                 u["say"] = normalise_rules(reply[u["id"]])
-                u["wav"], u["dur"] = say(tts, u["say"], 1.0, cache_dir)
+                u["wav"], u["dur"] = say(tts_of(u), u["say"], 1.0, cache_dir)
                 u["shortened"] = rnd + 1
                 if u["dur"] > u["slot"] * args.max_speed:
                     still.append(u)
@@ -350,7 +414,7 @@ def fit_stage(units, tts, llm, args, cache_dir):
             stats["fit"] += 1
             continue
         speed = min(args.hard_max_speed, u["dur"] / u["slot"] * 1.02)
-        u["wav"], u["dur"] = say(tts, u["say"], speed, cache_dir)
+        u["wav"], u["dur"] = say(tts_of(u), u["say"], speed, cache_dir)
         u["speed"] = round(speed, 3)
         if speed > args.max_speed or u["dur"] > u["slot"]:
             stats["tight"] += 1
@@ -454,6 +518,8 @@ def main():
     r.add_argument("--voice", required=True,
                    help="TTS codec: MODEL.onnx | piper:MODEL.onnx | openai:http://host:port/v1?model=M&voice=V "
                         "| cmd:'TEMPLATE with {text_file} {out} {speed}'")
+    r.add_argument("--voice-m", help="voiceover mode: codec for male lines (default: --voice)")
+    r.add_argument("--voice-f", help="voiceover mode: codec for female lines; enables gender detection")
     r.add_argument("--llm", default="none", help='command reading a prompt on stdin, or "none"')
     r.add_argument("--out")
     r.add_argument("--audio-only")
@@ -492,8 +558,13 @@ def main():
         cps = chars / secs if secs else 13.0
         progress(stage="calibrate", cps=round(cps, 2))
 
-    script_stage(units, llm, cps, cache)
-    stats = fit_stage(units, tts, llm, args, cache)
+    voiceover = bool(args.voice_f)
+    script_stage(units, llm, cps, cache, gender=voiceover)
+    voices = None
+    if voiceover:
+        gender_stage(units, args.video, args.start)
+        voices = {"f": make_tts(args.voice_f), "m": make_tts(args.voice_m) if args.voice_m else tts}
+    stats = fit_stage(units, tts, llm, args, cache, voices)
     voice_wav = work / "voice.wav"
     intervals = place_stage(units, RATE, end - args.start, voice_wav)
     mix_stage(args.video, voice_wav, intervals, args, args.start, (end - args.start) if args.end else 0)

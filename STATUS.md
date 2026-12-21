@@ -75,6 +75,10 @@ as an optional external tool.
       (3) expressive speech-to-speech (SeamlessExpressive: check Polish/licence, note only). Metric: `bench/prosody.py
       score` = correlation original↔Polish of loudness / median pitch / pitch range (1 follows, 0 monotone).
       Night 1: `jmpc-perline` (flat / mapped / perline, 24 cues of the first 5 min) if prep_film_refs.sh finishes.
+- [~] N. Owner's ask 21:17: voices by gender / per actor. Done: voiceover mode (`--voice-f/--voice-m`), gender
+      from the original line's pitch with a per-film 2-cluster split (NOTLD scene 2:10-5:30: split 174/195 Hz,
+      36/40 lines decided by pitch, LLM guess almost always "u"). Next: diarization (speaker clusters by voice
+      embedding, not pitch) → one voice per speaker, cloned from that speaker's lines in dub mode; radio/phone lines.
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)
@@ -86,3 +90,4 @@ as an optional external tool.
 - 2026-12-21 20:35 new session: ASR check of Piper outputs re-run (background, laptop, Whisper medium); proto/lektor.py written and smoke-tested; bench/make_test_subs.py written (runs after ASR).
 - 2026-12-21 20:31 read the MagneticPlayer session (owner's intent → STATUS); jmpc venvs + weights installed; night-1 timers set on jmpc (self-running, no wake-up needed at 01:00); laptop queue running: ASR Piper → Whisper subs for clip → Pocket fp32/int8 → ASR Pocket.
 - 2026-12-21 20:50 owner online: listening page (~/.cache/lektor-bench/listen), interchangeable TTS codecs + tts_server.py; Pocket pl laptop 1 thread: RTF 0.68 fp32 / 0.44 int8 (re-run with 4 threads pending); items L (cloning/VC) and M (expressiveness) added; prep_film_refs.sh running (transcribe → translate → demucs → cues → jmpc).
+- 2026-12-21 21:25 test subs switched to the fitted OpenSubtitles track from MP research (DVD clip, 68 cues, LLM pl); film demo (Pocket vs Piper, 15 min) running; voiceover mode with gender detection tested on the first scene; prep for jmpc queued after the demo.

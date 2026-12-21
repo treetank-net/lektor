@@ -230,12 +230,29 @@ def median_f0(video, start, dur):
 
 
 def gender_stage(units, video, offset):
-    """Pitch decides when clear (< 150 Hz m, > 175 Hz f); otherwise the LLM's guess; otherwise unknown."""
+    """Pitch decides when clear (per-film split, fallback < 150 Hz m / > 175 Hz f); else the LLM's guess; else unknown."""
     stats = {"m": 0, "f": 0, "u": 0, "by_pitch": 0, "by_llm": 0, "disagree": 0}
     for u in units:
         f0 = median_f0(video, u["start"] + offset, u["end"] - u["start"])
         u["f0"] = None if f0 is None else round(f0)
-        by_pitch = None if f0 is None else ("m" if f0 < 150 else "f" if f0 > 175 else None)
+    # per-film split: two clusters of log-pitch; the boundary is halfway between them (±1 semitone = unsure)
+    logs = sorted(math.log2(u["f0"]) for u in units if u["f0"])
+    lo_hz, hi_hz = 150.0, 175.0
+    if len(logs) >= 8:
+        c1, c2 = logs[len(logs) // 4], logs[3 * len(logs) // 4]
+        for _ in range(20):
+            mid = (c1 + c2) / 2
+            a, b = [x for x in logs if x < mid], [x for x in logs if x >= mid]
+            if not a or not b:
+                break
+            c1, c2 = sum(a) / len(a), sum(b) / len(b)
+        if (c2 - c1) * 12 >= 4:  # at least 4 semitones apart: two voice groups
+            mid = (c1 + c2) / 2
+            lo_hz, hi_hz = 2 ** (mid - 1 / 12), 2 ** (mid + 1 / 12)
+    stats["split_hz"] = [round(lo_hz), round(hi_hz)]
+    for u in units:
+        f0 = u["f0"]
+        by_pitch = None if f0 is None else ("m" if f0 < lo_hz else "f" if f0 > hi_hz else None)
         llm_g = u.get("gender_llm", "u")
         if by_pitch:
             u["gender"] = by_pitch

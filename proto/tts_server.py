@@ -8,6 +8,7 @@ Engines (load once, run in the engine's own venv):
   python tts_server.py pocket     --ref REF.wav [--int8] [--port 8791]
   python tts_server.py chatterbox --device cuda|cpu [--ref REF.wav] [--port 8792]
   python tts_server.py piper      --model MODEL.onnx [--port 8793]
+Extension: "reference_audio" (base64 WAV) in the request = clone/style from that clip for this request only.
 Voices: "default" = the --ref clip (or the engine's built-in voice); any other voice name = voices/<name>.wav next to
 --voices DIR, cloned on first use (engines that clone). Speed: Piper only; for the others lektor uses atempo
 (spec ...&speed=0). Binds to 127.0.0.1 only.
@@ -51,6 +52,9 @@ class Pocket:
 
 class Chatterbox:
     def __init__(self, a):
+        import perth  # needs pkg_resources (setuptools < 81); without it the watermarker class is None
+        if perth.PerthImplicitWatermarker is None:
+            perth.PerthImplicitWatermarker = perth.DummyWatermarker
         from chatterbox.mtl_tts import ChatterboxMultilingualTTS
         self.m, self.a, self.cur = ChatterboxMultilingualTTS.from_pretrained(device=a.device), a, "builtin"
         if a.ref:
@@ -115,8 +119,18 @@ def main():
                 return self._json(404, {"error": "not found"})
             try:
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                voice = req.get("voice", "default")
+                if req.get("reference_audio"):  # lektor extension: a reference clip for this request only
+                    import base64
+                    import hashlib
+                    data = base64.b64decode(req["reference_audio"])
+                    voice = "_ref-" + hashlib.sha256(data).hexdigest()[:16]
+                    path = Path(a.voices) / f"{voice}.wav"
+                    if not path.exists():
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(data)
                 with lock:
-                    audio = engine.say(req["input"], req.get("voice", "default"), req.get("speed"))
+                    audio = engine.say(req["input"], voice, req.get("speed"))
             except Exception as e:  # report, keep serving
                 return self._json(500, {"error": str(e)[:500]})
             self.send_response(200)

@@ -42,6 +42,28 @@ def parse_ts(s):
     return int(h) * 3600 + int(m) * 60 + float(sec)
 
 
+def _cue(body, start, end, split=False):
+    """One subtitle text -> [cue] (or [] if empty). SDH (subtitles for the deaf): [sounds], ♪ music ♪ and "NAME:"
+    labels go to context, never read aloud."""
+    sdh = re.findall(r"\[([^\]]+)\]", body)
+    body = re.sub(r"\[[^\]]+\]", "", body)
+    if "♪" in body:
+        sdh.append("music")
+        body = re.sub(r"♪[^♪]*♪?", "", body)
+    label = re.match(r"\s*-?\s*([A-Z][A-Za-z .'-]{1,24}):\s+", body)
+    if label:
+        body = body[label.end():]
+    body = re.sub(r"(^|\s)-\s*", r"\1", body).strip()     # speaker dashes
+    cue = {"start": round(start, 3), "end": round(end, 3), "text": body}
+    if sdh:
+        cue["sdh"] = sdh
+    if label:
+        cue["label"] = label[1].strip().title()
+    if split:
+        cue["split"] = True   # one of several speakers in one subtitle; times estimated from text length
+    return [cue] if body or sdh else []
+
+
 def parse_subs(path):
     text = Path(path).read_text(encoding="utf-8-sig")
     cues = []
@@ -50,25 +72,23 @@ def parse_subs(path):
         for i, l in enumerate(lines):
             if "-->" in l:
                 a, b = l.split("-->")
-                body = " ".join(lines[i + 1:])
-                body = re.sub(r"<[^>]+>|\{[^}]+\}", "", body)        # tags
-                # SDH (subtitles for the deaf): [sounds], ♪ music ♪, "NAME:" labels -> context, never read aloud
-                sdh = re.findall(r"\[([^\]]+)\]", body)
-                body = re.sub(r"\[[^\]]+\]", "", body)
-                if "♪" in body:
-                    sdh.append("music")
-                    body = re.sub(r"♪[^♪]*♪?", "", body)
-                label = re.match(r"\s*-?\s*([A-Z][A-Za-z .'-]{1,24}):\s+", body)
-                if label:
-                    body = body[label.end():]
-                body = re.sub(r"(^|\s)-\s*", r"\1", body).strip()     # speaker dashes
-                cue = {"start": parse_ts(a), "end": parse_ts(b.split()[0]), "text": body}
-                if sdh:
-                    cue["sdh"] = sdh
-                if label:
-                    cue["label"] = label[1].strip().title()
-                if body or sdh:
-                    cues.append(cue)
+                text_lines = [re.sub(r"<[^>]+>|\{[^}]+\}", "", x) for x in lines[i + 1:]]
+                # "- line" / "- line" in one cue = two speakers: split it, time shared by text length
+                parts = [[]]
+                for x in text_lines:
+                    if re.match(r"\s*-", x) and parts[-1]:
+                        parts.append([])
+                    parts[-1].append(x)
+                t0, t1 = parse_ts(a), parse_ts(b.split()[0])
+                if len(parts) > 1:
+                    total = sum(len(" ".join(p)) for p in parts) or 1
+                    pos = t0
+                    for p in parts:
+                        span = (t1 - t0) * len(" ".join(p)) / total
+                        cues.extend(_cue(" ".join(p), pos, pos + span, split=True))
+                        pos += span
+                    break
+                cues.extend(_cue(" ".join(text_lines), t0, t1))
                 break
     cues.sort(key=lambda c: c["start"])
     for i, c in enumerate(cues):
@@ -377,9 +397,12 @@ class OpenAITTS:
         self.key = os.environ.get("LEKTOR_TTS_KEY", "")
         self.name = f"openai:{u.netloc}:{self.model}:{self.voice_id}"
 
-    def synth(self, text, speed, out):
+    def synth(self, text, speed, out, ref=None):
+        import base64
         import urllib.request
         body = {"model": self.model, "voice": self.voice_id, "input": text, "response_format": "wav"}
+        if ref:  # extension understood by proto/tts_server.py: clone/style from this clip for this request only
+            body["reference_audio"] = base64.b64encode(Path(ref).read_bytes()).decode()
         if self.native_speed:
             body["speed"] = round(speed, 3)
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(), method="POST",
@@ -387,6 +410,17 @@ class OpenAITTS:
                                               **({"Authorization": "Bearer " + self.key} if self.key else {})})
         with urllib.request.urlopen(req, timeout=300) as r:
             Path(out).write_bytes(r.read())
+
+
+class WithRef:
+    """A codec bound to a reference clip (the actor's own line): style and emotion come from it."""
+
+    def __init__(self, base, ref):
+        self.base, self.ref, self.native_speed = base, ref, base.native_speed
+        self.name = base.name + ":ref-" + hashlib.sha256(Path(ref).read_bytes()).hexdigest()[:10]
+
+    def synth(self, text, speed, out):
+        self.base.synth(text, speed, out, ref=self.ref)
 
 
 class CmdTTS:
@@ -589,6 +623,41 @@ def probe_duration(video):
     return float(r.stdout.strip())
 
 
+def line_refs(units, args, tts, refdir):
+    """Cut each unit's original line from the vocal stem (24 kHz mono) and bind the codec to it. A subtitle that
+    held two speakers was split by text length; move that boundary to the quietest 100 ms nearby."""
+    import numpy as np
+    refdir.mkdir(parents=True, exist_ok=True)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", args.vocals, "-ac", "1", "-ar", str(RATE), "-f", "f32le",
+                          "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32)
+    at = lambda t: int(max(0.0, t + args.start - args.vocals_offset) * RATE)
+    for a, b in zip(units, units[1:]):
+        if a.get("split") and b.get("split") and abs(b["start"] - a["end"]) < 0.05:
+            win = int(0.1 * RATE)
+            lo, hi = at(a["end"] - 0.6), at(a["end"] + 0.6)
+            if hi - lo > win:
+                e = np.convolve(x[lo:hi] ** 2, np.ones(win), "valid")
+                t = (lo + int(np.argmin(e)) + win // 2) / RATE - args.start + args.vocals_offset
+                a["end"], b["start"] = round(t, 3), round(t, 3)
+    voices = {}
+    for u in units:
+        seg = x[at(u["start"]):at(u["end"])]
+        if len(seg) < 0.3 * RATE:
+            continue
+        p = refdir / f"line-{u['id']:04d}.wav"
+        y = (seg / max(1e-6, float(np.abs(seg).max())) * 0.9 * 32767).astype("<i2")
+        with wave.open(str(p), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            w.writeframes(y.tobytes())
+        u["ref"], u["voice_key"] = str(p), f"line:{u['id']}"
+        voices[u["voice_key"]] = WithRef(tts, p)
+    progress(stage="line_ref", refs=len(voices), units=len(units))
+    return voices
+
+
 def make_units(cues, max_slot=12.0, gap_reserve=0.1, spk_map=None):
     """One unit per sentence: a cue whose sentence runs on into the next cue (no final punctuation, short gap) is
     merged with it, so the narrator reads one natural sentence instead of two fragments. The slot runs from the
@@ -597,7 +666,7 @@ def make_units(cues, max_slot=12.0, gap_reserve=0.1, spk_map=None):
     for c in cues:
         p = merged[-1] if merged else None
         if p and not re.search(r"[.?!…\"”]$", p["text"]) and c["start"] - p["end"] < 0.6 \
-                and c["end"] - p["start"] < 10 and p.get("label") == c.get("label") \
+                and c["end"] - p["start"] < 10 and p.get("label") == c.get("label") and not c.get("split") \
                 and (spk_map or {}).get(str(p["id"])) == (spk_map or {}).get(str(c["id"])):
             p.update(text=p["text"] + " " + c["text"], end=c["end"], ids=p["ids"] + [c["id"]],
                      sdh=p.get("sdh", []) + c.get("sdh", []))
@@ -632,6 +701,11 @@ def main():
     r.add_argument("--speakers", help="dub-style: speakers.json from diarize.py (cue id -> speaker)")
     r.add_argument("--speaker-voice", help="codec template with {speaker}, e.g. "
                    "'openai:http://127.0.0.1:8794/v1?model=pocket&voice={speaker}&speed=0'")
+    r.add_argument("--vocals", help="vocal stem of the video (Demucs), for --line-ref")
+    r.add_argument("--vocals-offset", type=float, default=0.0, help="video time where the vocal stem starts")
+    r.add_argument("--line-ref", action="store_true",
+                   help="dub: each line is synthesised with the actor's own line (from --vocals) as the reference, "
+                        "so emotion and timbre follow the original; needs an openai: codec served by tts_server.py")
     r.add_argument("--src", default="the film's original language (translate into Polish unless already Polish)",
                    help="language of the subtitle file, e.g. English")
     r.add_argument("--context", default="auto", help="auto (LLM pass over the whole file) | none | CONTEXT.json")
@@ -727,6 +801,8 @@ def main():
             if u["voice_key"] and u["voice_key"] not in voices:
                 voices[u["voice_key"]] = make_tts(args.speaker_voice.format(speaker=u["voice_key"]))
         progress(stage="speakers", voices=sorted(voices), unassigned=sum(1 for u in units if not u["voice_key"]))
+    if args.line_ref:
+        voices = line_refs(units, args, tts, work / "refs")
     stats = fit_stage(units, tts, llm, args, cache, voices)
     voice_wav = work / "voice.wav"
     intervals = place_stage(units, RATE, end - args.start, voice_wav)

@@ -1,6 +1,7 @@
 """Make test subtitles for a public-domain clip: Whisper (English) -> en.srt + words.json, then LLM -> pl.srt.
 
 Usage:
+  python make_test_subs.py resegment OUTDIR                   # en.srt from words.json (subtitle-sized cues)
   python make_test_subs.py transcribe CLIP OUTDIR [model]     # faster-whisper venv
   python make_test_subs.py translate OUTDIR "claude -p --model haiku"   # any python, stdlib only
 
@@ -36,7 +37,7 @@ def transcribe(clip, outdir, model_name="medium"):
     import numpy as np
     pcm = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", clip, "-ac", "1", "-ar", "16000", "-f", "f32le",
                           "-"], capture_output=True, check=True).stdout  # PyAV in this venv breaks on some files
-    segs, info = model.transcribe(np.frombuffer(pcm, np.float32), language="en", beam_size=5, word_timestamps=True, vad_filter=True)
+    segs, info = model.transcribe(np.frombuffer(pcm, np.float32), language="en", beam_size=5, word_timestamps=True, vad_filter=False)
     cues, words = [], []
     for s in segs:
         cues.append({"start": s.start, "end": s.end, "text": s.text.strip()})
@@ -45,6 +46,27 @@ def transcribe(clip, outdir, model_name="medium"):
     (outdir / "words.json").write_text(json.dumps(words), encoding="utf-8")
     print(json.dumps({"model": model_name, "cues": len(cues), "words": len(words), "audio_s": info.duration,
                       "seconds": round(time.perf_counter() - t0, 1)}))
+
+
+def resegment(outdir, gap=0.45, max_s=6.0, max_chars=84):
+    """Whisper's VAD mode can return ~30 s segments without punctuation; rebuild subtitle-sized cues from the word
+    timings: break at a pause >= gap, or before a cue would exceed max_s / max_chars."""
+    words = json.loads((outdir / "words.json").read_text(encoding="utf-8"))
+    cues, cur = [], []
+    for w in words:
+        if cur and (w["start"] - cur[-1]["end"] >= gap or w["end"] - cur[0]["start"] > max_s
+                    or len("".join(x["word"] for x in cur)) + len(w["word"]) > max_chars):
+            cues.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        cues.append(cur)
+    old = outdir / "en.srt"
+    if old.exists() and not (outdir / "en.whisper.srt").exists():
+        old.rename(outdir / "en.whisper.srt")
+    write_srt(old, [{"start": c[0]["start"], "end": c[-1]["end"], "text": "".join(x["word"] for x in c).strip()}
+                    for c in cues])
+    print(json.dumps({"cues": len(cues)}))
 
 
 PROMPT = """Translate these English film subtitles into natural Polish subtitles (as a professional Polish subtitle
@@ -83,7 +105,9 @@ def translate(outdir, cmd, batch=60):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "transcribe":
+    if sys.argv[1] == "resegment":
+        resegment(Path(sys.argv[2]))
+    elif sys.argv[1] == "transcribe":
         transcribe(sys.argv[2], Path(sys.argv[3]), *(sys.argv[4:5]))
     else:
         translate(Path(sys.argv[2]), sys.argv[3])

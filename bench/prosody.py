@@ -1,6 +1,6 @@
 """Prosody features and an "does it follow the actor" score.
 
-  python prosody.py cues VOCALS.wav EN_PL_DIR OUTDIR [--max-s 300] [--n 24]
+  python prosody.py cues VOCALS.wav EN_PL_DIR OUTDIR [--max-s 300] [--n 24] [--offset S]
       VOCALS.wav = separated vocals (Demucs) of the clip from 0 s; EN_PL_DIR has en.srt + pl.srt (same cues).
       Cuts each usable cue (1.5-12 s, inside --max-s) to OUTDIR/refs/cue-NNNN.wav, measures it, picks the
       longest clean cue as the fixed film reference, writes OUTDIR/cues.json for bench_perline.py.
@@ -69,21 +69,22 @@ def parse_srt(path):
     return out
 
 
-def cues_cmd(vocals, subdir, outdir, max_s=300.0, n=24):
+def cues_cmd(vocals, subdir, outdir, max_s=300.0, n=24, offset=0.0):
+    """offset = film time at which VOCALS.wav starts; cues outside [offset, max_s] are skipped."""
     en, pl = parse_srt(Path(subdir) / "en.srt"), parse_srt(Path(subdir) / "pl.srt")
     refs = Path(outdir) / "refs"
     refs.mkdir(parents=True, exist_ok=True)
     rows = []
     for i, (e, p) in enumerate(zip(en, pl)):
         d = e["end"] - e["start"]
-        if not (1.5 <= d <= 12 and e["end"] <= max_s):
+        if not (1.5 <= d <= 12 and offset <= e["start"] - 0.1 and e["end"] <= max_s):
             continue
-        x = load(vocals, max(0, e["start"] - 0.1), d + 0.2)
+        x = load(vocals, e["start"] - offset - 0.1, d + 0.2)
         f = features(x)
         if not f or f["f0_med_st"] is None:
             continue
         ref = refs / f"cue-{i:04d}.wav"
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{max(0, e['start'] - 0.1):.3f}",
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{e['start'] - offset - 0.1:.3f}",
                         "-t", f"{d + 0.2:.3f}", "-i", str(vocals), "-ac", "1", "-ar", "24000", str(ref)], check=True)
         rows.append({"id": i, "en": e["text"], "pl": p["text"], "start": e["start"], "dur": round(d, 2),
                      "ref": str(ref), **f})
@@ -126,6 +127,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "cues":
         a = sys.argv
         opt = lambda k, d: float(a[a.index(k) + 1]) if k in a else d
-        cues_cmd(a[2], a[3], a[4], opt("--max-s", 300.0), int(opt("--n", 24)))
+        cues_cmd(a[2], a[3], a[4], opt("--max-s", 300.0), int(opt("--n", 24)), opt("--offset", 0.0))
     else:
         score_cmd(sys.argv[2], sys.argv[3:])

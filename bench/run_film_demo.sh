@@ -7,8 +7,8 @@ B=~/.cache/lektor-bench
 L=$(cd "$(dirname "$0")/.." && pwd)
 REF=${1:-$B/src/pocket-pl/reference.wav}
 NAME=${2:-cardref}
-CLIP=$B/clips/notld-15min.mp4
-SUBS=$B/clips/notld-subs/pl.srt
+CLIP=${CLIP:-$B/clips/notld-dvd/night-15min.mkv}   # DVD release, first 15 min
+SUBS=${SUBS:-$B/clips/notld-dvd/pl.srt}   # OpenSubtitles en (fitted in MagneticPlayer research) → LLM pl
 LLM="claude -p --model haiku"
 mkdir -p "$B/out/film" "$B/listen/mix"
 cd "$B/out/film"
@@ -31,7 +31,7 @@ if [ ! -s notld-piper-gosia.mkv ]; then
 fi
 # 3-minute excerpts with dialogue for the listening page (lektor track only, original ducked underneath)
 for f in notld-pocket-$NAME notld-piper-gosia; do
-  ffmpeg -nostdin -v error -y -ss 135 -t 180 -i "$f.mkv" -map 0:a:1 -c:a aac -b:a 128k "$B/listen/mix/$f 2:15-5:15.m4a"
+  ffmpeg -nostdin -v error -y -ss 133 -t 180 -i "$f.mkv" -map 0:a:1 -c:a aac -b:a 128k "$B/listen/mix/$f 2:13-5:13.m4a"
 done
 python3 "$L/bench/make_listen_page.py" "$B" > /dev/null
 echo done

@@ -54,6 +54,20 @@ if mixes:
         h += [card(m) for m in old]
         h.append("</details>")
 
+ak = listen / "akcent"
+if (ak / "rows.json").exists():
+    h.append("<h2>Akcent w dubbingu (najnowsze, 2026-12-22)</h2><p><small>Chatterbox z angielską kwestią aktora jako "
+             "wzorcem mówi po polsku z obcym akcentem. <b>a</b>: jak w dubbingu (cfg_weight 0,5); <b>b</b>: cfg_weight 0 "
+             "(rada producenta, gdy wzorzec jest w innym języku); <b>c</b>: polski Edge TTS, potem Chatterbox VC podmienia "
+             "tylko barwę na aktora (wymowa polska, intonacja z Edge).</small></p>"
+             "<table><tr><th>kwestia</th><th>oryginał</th><th>Edge</th><th>a: cfg 0,5</th><th>b: cfg 0</th><th>c: Edge→barwa aktora</th></tr>")
+    for r in json.load(open(ak / "rows.json")):
+        i = r["id"]
+        cells = "".join(f"<td><audio style='width:170px' controls preload=none src='akcent/{i:04d}-{n}.wav'></audio></td>"
+                        for n in ("0-oryginal", "edge", "a-cfg05", "b-cfg0", "c-vc"))
+        h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
+    h.append("</table>")
+
 cb = listen / "chatterbox"
 if (cb / "rows.json").exists():
     h.append("<h2>Chatterbox Multilingual na GTX 970 (jmpc): emocja z oryginału</h2><p><small>"

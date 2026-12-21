@@ -28,3 +28,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 23:51 third attempt: calibration OK, HTTP 500 on a very short line (Chatterbox alignment analyser IndexError);
   encode 8ec9653e resumed 23:54:20. Fixed in tts_server (retry with a trailing pause).
 - 23:55 fourth attempt: complete, lektor run 9:07 for 55 cues; server ran 573 s; encode resumed 2026-12-22 00:04:40.
+- 00:16 accent A/B: OOM (Chatterbox TTS + VC do not fit in 4 GB together), encode resumed 00:16:40.
+- 00:17 accent A/B v2 (two phases): 164 s, encode resumed 00:20:13.

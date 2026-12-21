@@ -399,6 +399,7 @@ class OpenAITTS:
 
     def synth(self, text, speed, out, ref=None):
         import base64
+        import urllib.error
         import urllib.request
         body = {"model": self.model, "voice": self.voice_id, "input": text, "response_format": "wav"}
         if ref:  # extension understood by proto/tts_server.py: clone/style from this clip for this request only
@@ -408,8 +409,11 @@ class OpenAITTS:
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json",
                                               **({"Authorization": "Bearer " + self.key} if self.key else {})})
-        with urllib.request.urlopen(req, timeout=300) as r:
-            Path(out).write_bytes(r.read())
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                Path(out).write_bytes(r.read())
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"{self.name}: HTTP {e.code}: {e.read()[:500]!r}") from None
 
 
 class WithRef:

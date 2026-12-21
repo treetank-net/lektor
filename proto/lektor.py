@@ -52,9 +52,23 @@ def parse_subs(path):
                 a, b = l.split("-->")
                 body = " ".join(lines[i + 1:])
                 body = re.sub(r"<[^>]+>|\{[^}]+\}", "", body)        # tags
+                # SDH (subtitles for the deaf): [sounds], ♪ music ♪, "NAME:" labels -> context, never read aloud
+                sdh = re.findall(r"\[([^\]]+)\]", body)
+                body = re.sub(r"\[[^\]]+\]", "", body)
+                if "♪" in body:
+                    sdh.append("music")
+                    body = re.sub(r"♪[^♪]*♪?", "", body)
+                label = re.match(r"\s*-?\s*([A-Z][A-Z .'-]{1,24}):\s*", body)
+                if label:
+                    body = body[label.end():]
                 body = re.sub(r"(^|\s)-\s*", r"\1", body).strip()     # speaker dashes
-                if body:
-                    cues.append({"start": parse_ts(a), "end": parse_ts(b.split()[0]), "text": body})
+                cue = {"start": parse_ts(a), "end": parse_ts(b.split()[0]), "text": body}
+                if sdh:
+                    cue["sdh"] = sdh
+                if label:
+                    cue["label"] = label[1].strip().title()
+                if body or sdh:
+                    cues.append(cue)
                 break
     cues.sort(key=lambda c: c["start"])
     for i, c in enumerate(cues):
@@ -144,17 +158,32 @@ def parse_json_reply(s):
     return json.loads(m[0])
 
 
-SCRIPT_PROMPT = """You prepare Polish subtitles to be read aloud by a single voice-over narrator ("lektor") over a
-film, the way Polish TV does it. For each item return what the narrator should say.
+CONTEXT_PROMPT = """Below are all subtitles of a film (time, text; [..] are sound descriptions for the deaf).
+{about}Write what a translator and a voice-over narrator need to know to render every line correctly in Polish:
+- "title": the film if you recognise it (else ""), "synopsis": 3-6 sentences of what happens, in Polish;
+- "characters": [{{"name", "gender": "m"|"f"|"u", "who": short description, "say": how a Polish narrator
+  pronounces the name}}], main and recurring ones, plus voices like a radio announcer;
+- "glossary": [{{"term", "pl"}}] for recurring names of places, things and catchphrases;
+- "register": one sentence on tone and how the characters speak.
+Subtitles:
+{subs}
+Reply with only one JSON object with those keys."""
+
+SCRIPT_PROMPT = """You prepare text for a single Polish voice-over narrator ("lektor") reading over a film, the way
+Polish TV does it. The subtitle lines below are in {src}; for each item return what the narrator says, in Polish.
+Film context (use it for meaning, names, who speaks and grammatical gender):
+{context}
 Rules:
-- Keep the meaning and the register; plain spoken Polish.
+- Translate the meaning in context, not word by word; keep the register; plain spoken Polish. Use the speaker
+  and the addressee to choose grammatical gender ("bałaś" vs "bałeś").
 - Write every number, date, time and abbreviation out in words as spoken ("3" -> "trzy", "dr" -> "doktor").
-- Foreign names: keep the spelling unless a Polish reader would mispronounce it badly; then spell it the way it
-  sounds in Polish (e.g. "Johnny" -> "Dżoni").
-- If the text has more characters than max_chars, shorten it to at most max_chars, keeping what matters.
-- Set "drop": true for pure interjections or exclamations that are clear from the original sound ("Och!", "Hej!",
-  "Aaa!", a name shouted alone). Never drop real information.
-Input JSON (id, text, max_chars):
+- Names: use the "say" spelling from the context when given.
+- At most max_chars characters per item (the narrator must finish before the next line); keep what matters.
+- Set "drop": true for pure interjections or exclamations that are clear from the original sound ("Oh!", "Hey!",
+  a name shouted alone, a scream). Never drop real information.
+- "sounds" and "speaker" fields are context only: never read them out.
+Lines just before this batch (context only): {before}
+Input JSON (id, t = time, text, max_chars, speaker?, sounds?):
 {items}
 Reply with only a JSON array of objects {{"id": int, "say": str, "drop": bool}}, one per input item, same ids."""
 
@@ -169,19 +198,53 @@ Input JSON (id, text, max_chars):
 Reply with only a JSON array of objects {{"id": int, "say": str}}."""
 
 
-def script_stage(units, llm, cps, cache_dir, batch=40, gender=False):
+def mmss(t):
+    return f"{int(t // 60)}:{int(t % 60):02d}"
+
+
+def context_stage(all_cues, llm, cache_dir, about=""):
+    """One LLM pass over the whole subtitle file: synopsis, characters (gender, pronunciation), glossary."""
+    subs = "\n".join(f"{mmss(c['start'])} {c.get('label', '') + ': ' if c.get('label') else ''}{c['text']}"
+                     + (f" [{', '.join(c['sdh'])}]" if c.get("sdh") else "") for c in all_cues)
+    prompt = CONTEXT_PROMPT.format(subs=subs, about=f"What the user says about it: {about}\n" if about else "")
+    try:
+        reply = llm_call(llm, prompt, cache_dir)
+        ctx = json.loads(re.search(r"\{.*\}", reply, re.S)[0])
+    except Exception as e:
+        progress(stage="context", warning=str(e)[:200])
+        return {}
+    progress(stage="context", title=ctx.get("title", ""), characters=len(ctx.get("characters", [])),
+             glossary=len(ctx.get("glossary", [])))
+    return ctx
+
+
+def script_stage(units, llm, cps, cache_dir, batch=40, gender=False, context=None, src="English", sounds=()):
     for u in units:
         u["max_chars"] = max(8, int(u["slot"] * cps * 0.95))
     if not llm:
         for u in units:
             u["say"], u["drop"] = normalise_rules(u["text"]), False
         return
+    ctx = json.dumps(context or {}, ensure_ascii=False)
     for i in range(0, len(units), batch):
         chunk = units[i:i + batch]
-        items = json.dumps([{"id": u["id"], "text": u["text"], "max_chars": u["max_chars"]} for u in chunk],
-                           ensure_ascii=False)
+        items = []
+        for u in chunk:
+            it = {"id": u["id"], "t": mmss(u["start"] + u.get("offset", 0)), "text": u["text"],
+                  "max_chars": u["max_chars"]}
+            who = u.get("label") or u.get("speaker")
+            if who:
+                it["speaker"] = who
+            near = [t for snd in sounds if u["start"] - 4 <= snd["start"] <= u["end"] + 1 for t in snd["sdh"]]
+            if u.get("sdh"):
+                near += u["sdh"]
+            if near:
+                it["sounds"] = sorted(set(near))
+            items.append(it)
+        items = json.dumps(items, ensure_ascii=False)
+        before = json.dumps([u["text"] for u in units[max(0, i - 6):i]], ensure_ascii=False)
         try:
-            prompt = SCRIPT_PROMPT.format(items=items)
+            prompt = SCRIPT_PROMPT.format(items=items, context=ctx, src=src, before=before)
             if gender:
                 prompt = prompt.replace("\nInput JSON", GENDER_RULE + "\nInput JSON", 1).replace(
                     '"drop": bool}}', '"drop": bool, "gender": "m"|"f"|"u"}}').replace('"drop": bool}', '"drop": bool, "gender": "m"|"f"|"u"}')
@@ -540,6 +603,10 @@ def main():
     r.add_argument("--speakers", help="dub-style: speakers.json from diarize.py (cue id -> speaker)")
     r.add_argument("--speaker-voice", help="codec template with {speaker}, e.g. "
                    "'openai:http://127.0.0.1:8794/v1?model=pocket&voice={speaker}&speed=0'")
+    r.add_argument("--src", default="the film's original language (translate into Polish unless already Polish)",
+                   help="language of the subtitle file, e.g. English")
+    r.add_argument("--context", default="auto", help="auto (LLM pass over the whole file) | none | CONTEXT.json")
+    r.add_argument("--about", default="", help="what the user knows about the film (title, year, notes)")
     r.add_argument("--llm", default="none", help='command reading a prompt on stdin, or "none"')
     r.add_argument("--out")
     r.add_argument("--audio-only")
@@ -566,8 +633,11 @@ def main():
     for c in cues:
         c["start"] -= args.start
         c["end"] -= args.start
-    units = make_units(cues)
-    progress(stage="ingest", cues=len(cues), seconds=round(end - args.start, 1))
+    sounds = [c for c in cues if not c["text"]]          # SDH-only cues: context, not speech
+    units = make_units([c for c in cues if c["text"]])
+    for u in units:
+        u["offset"] = args.start
+    progress(stage="ingest", cues=len(units), sound_cues=len(sounds), seconds=round(end - args.start, 1))
 
     tts = make_tts(args.voice)
     cps = args.cps
@@ -578,8 +648,18 @@ def main():
         cps = chars / secs if secs else 13.0
         progress(stage="calibrate", cps=round(cps, 2))
 
+    spk_map = json.load(open(args.speakers))["cues"] if args.speakers else {}
+    for u in units:
+        if spk_map.get(str(u["id"])):
+            u["speaker"] = spk_map[str(u["id"])]
+    context = {}
+    if llm and args.context == "auto":
+        context = context_stage([c for c in parse_subs(args.subs)], llm, cache, args.about)
+    elif args.context not in ("auto", "none"):
+        context = json.load(open(args.context))
+    (work / "context.json").write_text(json.dumps(context, ensure_ascii=False, indent=1), encoding="utf-8")
     voiceover = bool(args.voice_f)
-    script_stage(units, llm, cps, cache, gender=voiceover)
+    script_stage(units, llm, cps, cache, gender=voiceover, context=context, src=args.src, sounds=sounds)
     voices = None
     if voiceover:
         gender_stage(units, args.video, args.start)
@@ -587,10 +667,9 @@ def main():
         for u in units:
             u["voice_key"] = u["gender"]
     elif args.speakers:
-        spk = json.load(open(args.speakers))["cues"]
         voices = {}
         for u in units:
-            u["voice_key"] = spk.get(str(u["id"]))
+            u["voice_key"] = u.get("speaker")
             if u["voice_key"] and u["voice_key"] not in voices:
                 voices[u["voice_key"]] = make_tts(args.speaker_voice.format(speaker=u["voice_key"]))
         progress(stage="speakers", voices=sorted(voices), unassigned=sum(1 for u in units if not u["voice_key"]))

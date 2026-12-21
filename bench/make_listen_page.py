@@ -23,18 +23,36 @@ for d in runs:
 h = ["<!DOCTYPE html><meta charset=utf-8><title>lektor: odsłuch głosów</title>",
      "<style>body{font:15px system-ui;max-width:1100px;margin:2em auto;padding:0 1em}"
      "td,th{padding:4px 8px;border-bottom:1px solid #ddd;vertical-align:top}audio{width:220px;height:32px}"
-     "small{color:#666}</style>",
+     "small{color:#666}.mix{padding:10px 0;border-bottom:1px solid #ddd}audio.wide{width:100%;height:40px;margin-top:4px}"
+     "</style>",
      "<h1>lektor: odsłuch głosów</h1>",
      "<p><small>RTF = czas syntezy ÷ długość nagrania (mniej = szybciej; poniżej 1 = szybciej niż czas rzeczywisty). "
      "WER = odsetek słów, których Whisper medium nie rozpoznał (mniej = wyraźniej). Wszystko zmierzone na laptopie "
      "(i7-1265U), chyba że nazwa zaczyna się od jmpc.</small></p>"]
 
-mixes = sorted((listen / "mix").glob("*")) if (listen / "mix").exists() else []
+# newest first; optional listen/mix/notes.json: {"FILE": {"desc": "...", "old": true}} (old = earlier pipeline)
+mixes = sorted((listen / "mix").glob("*.m4a"), key=lambda m: m.stat().st_mtime, reverse=True) \
+    if (listen / "mix").exists() else []
+notes = json.load(open(listen / "mix" / "notes.json")) if (listen / "mix" / "notes.json").exists() else {}
 if mixes:
-    h.append("<h2>Lektor na filmie (Noc żywych trupów, 1968, domena publiczna)</h2><table>")
-    for m in mixes:
-        h.append(f"<tr><td>{html.escape(m.stem)}</td><td><audio controls preload=none src='mix/{m.name}'></audio></td></tr>")
-    h.append("</table>")
+    import time as _t
+    h.append("<h2>Lektor na filmie (Noc żywych trupów, 1968, domena publiczna)</h2>"
+             "<p><small>Od najnowszego. Starsze wersje (wcześniejszy pipeline) są zwinięte na dole.</small></p>")
+    cur = [m for m in mixes if not notes.get(m.name, {}).get("old")]
+    old = [m for m in mixes if notes.get(m.name, {}).get("old")]
+
+    def card(m, first=False):
+        n = notes.get(m.name, {})
+        when = _t.strftime("%d.%m %H:%M", _t.localtime(m.stat().st_mtime))
+        badge = " <b style='background:#2a7;color:#fff;padding:1px 6px;border-radius:4px'>najnowsze</b>" if first else ""
+        return (f"<div class=mix><div><b>{html.escape(m.stem)}</b>{badge} <small>{when}</small></div>"
+                f"<div><small>{html.escape(n.get('desc', ''))}</small></div>"
+                f"<audio class=wide controls preload=none src='mix/{m.name}'></audio></div>")
+    h += [card(m, i == 0) for i, m in enumerate(cur)]
+    if old:
+        h.append("<details><summary>Starsze wersje</summary>")
+        h += [card(m) for m in old]
+        h.append("</details>")
 
 h.append("<h2>Te same zdania, różne głosy</h2><table><tr><th>głos</th><th>RTF</th><th>WER</th>")
 h += [f"<th>{html.escape(corpus[i])}</th>" for i in PICK]

@@ -54,6 +54,21 @@ if mixes:
         h += [card(m) for m in old]
         h.append("</details>")
 
+it = listen / "intonacja"
+if (it / "report.json").exists():
+    h.append("<h2>Intonacja: Edge TTS + prozodia aktora (eksperyment)</h2><p><small>Dla każdej kwestii: oryginał (głos "
+             "aktora wyciągnięty z filmu), surowy Edge TTS, <b>energia</b> (polska melodia z TTS, ale wysokość "
+             "względem normy aktora, rozpiętość i głośność z oryginału) i <b>krzywa</b> (cały kontur wysokości "
+             "aktora rozciągnięty na polskie zdanie). Przetworzone metodą PSOLA (Praat).</small></p>"
+             "<table><tr><th>kwestia</th><th>oryginał</th><th>Edge</th><th>energia</th><th>krzywa</th></tr>")
+    for r in json.load(open(it / "report.json")):
+        i = r["id"]
+        cells = "".join(f"<td><audio style='width:190px' controls preload=none src='intonacja/{i:03d}-{n}.wav'></audio></td>"
+                        for n in ("0-oryginal", "1-edge", "2-energia", "3-krzywa"))
+        h.append(f"<tr><td>{html.escape(r['say'])}<br><small>wysokość {r['level_st']:+} półtonu, rozpiętość "
+                 f"×{r['range_x']}, głośność {r['gain_db']:+} dB</small></td>{cells}</tr>")
+    h.append("</table>")
+
 v2 = listen / "voices2"
 if v2.exists():
     lab = {"edge": "Edge TTS (online, Microsoft)", "supertonic3": "Supertonic 3 (lokalnie, CPU)", "piper": "Piper (obecny)"}

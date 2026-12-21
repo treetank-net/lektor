@@ -60,3 +60,27 @@ Caveat: with 10 lines these are rough. The pitch-level correlation of "perline" 
 inherits its speaker's voice (Johnny low, Barbra high), not line-by-line intonation; pitch range (0.78) is the more
 telling number. The resemble-perth watermarker needs `pkg_resources` (setuptools < 81); the bench scripts fall back
 to perth's DummyWatermarker.
+
+## Chatterbox Multilingual on the laptop, 2026-12-21 23:20–23:43 (measured)
+
+RTF = synthesis seconds per second of audio, lower is better (1.0 = real time). Same 3 Polish sentences, default
+voice, `nice -n 19`. Noisy: an Android emulator from another session was using ~165% CPU at the same time.
+
+| Variant | load | RTF per sentence | RTF w/o 1st | peak RAM |
+|---|---|---|---|---|
+| PyTorch CPU (`bench_chatterbox.py --device cpu`) | 47 s | 33, 36, 36 | 36 | 6.6 GB |
+| ONNX Runtime CPU, LM q4 (`cbx_onnx_bench.py --ep cpu`) | in 1st | 69, 37, 14 | 24 | n/m |
+| ONNX "OpenVINO GPU", LM q4: **fell back to CPU** | 171 s decoder | 58, 27, 18 | 22 | n/m |
+
+For comparison: GTX 970 (jmpc) RTF 1.3.
+
+- **The Iris Xe was not used.** OpenVINO said "Device GPU is not available": the laptop has no working OpenCL
+  driver for Gen12. Only `intel-opencl-icd-legacy1` 24.35 is installed, which covers older generations; the main
+  `intel-opencl-icd` is removed (only its .icd file remains, and the library is missing). clGetPlatformIDs returns -1001.
+  To try the iGPU, install the current Intel compute-runtime (intel-opencl-icd + intel-igc-core-2 + libigdgmm12).
+- **The onnx-community ONNX export cannot speak Polish.** Its text embedding has 2352 rows, but the multilingual
+  tokenizer (same ids in ResembleAI's `grapheme_mtl_merged_expanded_v1.json`, 2454 tokens) maps ą ę ś ż ź ć ń to
+  2360–2366, so the Gather crashes. For the timing above the bench strips those diacritics (same token count).
+  Fix: copy the 2454-row `text_emb` from the PyTorch checkpoint into embed_tokens.onnx (not done).
+- Estimate: per-line dub of the 2:00–8:00 scene (~2.5 min of speech) at RTF 25–35 ≈ 1–1.5 h on the laptop CPU,
+  vs ~4 min on the GTX 970.

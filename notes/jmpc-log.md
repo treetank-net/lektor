@@ -17,3 +17,11 @@ Owner: no overnight benchmarks on jmpc; run something short now. Stopped `lektor
 Started `lektor-quick1` (35 min deadline, bench/jmpc-jobs-quick.json: Chatterbox per-line 10 cues, Demucs GPU on 5 min,
 Chatterbox default 10 sentences) + safety resume timer `lektor-quick1-resume` (+45 min).
 22:50:52 paused encode task 8ec9653e (API: paused=true, state queued; its ffmpeg process in state T).
+Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
+
+## 2026-12-21 23:06 dub demo attempts (owner-approved short runs)
+
+`bench/run_dub_lineref.sh`: Chatterbox tts_server on cuda via `jmpc_night.py --now`, safety resume unit `lektor-dub-resume`.
+- 23:06:25 paused encode 8ec9653e, 23:07:16 resumed: laptop tunnel port 8797 was taken, run aborted.
+- 23:07:37 paused, 23:08:30 resumed: server answered HTTP 500 during calibration (no traceback logged then; logging added).
+  A leftover `lektor-dub-resume.timer` fires once later; resume is idempotent.

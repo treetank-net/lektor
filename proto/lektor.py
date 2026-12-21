@@ -151,7 +151,28 @@ def number_pl(n):
     return " ".join(out)
 
 
+NAME_SAY = []  # (regex, spoken form) from the context pass, e.g. Johnny -> Dżoni
+
+
+def set_name_say(context):
+    """Names the context pass gave a spoken Polish form ("say") are respelled deterministically, so a later LLM
+    step (shortening) cannot bring the English spelling back. "Johnny'ego" -> "Dżoniego"."""
+    NAME_SAY.clear()
+    for c in (context or {}).get("characters", []):
+        name, said = c.get("name", ""), c.get("say", "")
+        if not name or not said or name == said:
+            continue
+        pairs = [(name, said)]
+        nw, sw = name.split(), said.split()
+        if len(nw) == len(sw) > 1:
+            pairs += [(a, b) for a, b in zip(nw, sw) if a != b]
+        for a, b in pairs:
+            NAME_SAY.append((re.compile(rf"\b{re.escape(a)}(?:['’](?=\w)|\b)"), b))
+
+
 def normalise_rules(text):
+    for rx, said in NAME_SAY:
+        text = rx.sub(said, text)
     text = re.sub(r"(\d+):(\d\d)", lambda m: f"{number_pl(int(m[1]))} {number_pl(int(m[2]))}"
                   if m[2] != "00" else number_pl(int(m[1])), text)
     text = re.sub(r"\d+", lambda m: number_pl(int(m[0])) if len(m[0]) < 10 else m[0], text)
@@ -770,6 +791,7 @@ def main():
     elif args.context not in ("auto", "none"):
         context = json.load(open(args.context))
     (work / "context.json").write_text(json.dumps(context, ensure_ascii=False, indent=1), encoding="utf-8")
+    set_name_say(context)
     voiceover = bool(args.voice_f)
     cast = voiceover and args.speakers and not args.speaker_voice
     script_stage(units, llm, cps, cache, gender=voiceover, context=context, src=args.src, sounds=sounds)

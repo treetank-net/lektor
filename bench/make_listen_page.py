@@ -59,14 +59,20 @@ if (it / "report.json").exists():
     h.append("<h2>Intonacja: Edge TTS + prozodia aktora (eksperyment)</h2><p><small>Dla każdej kwestii: oryginał (głos "
              "aktora wyciągnięty z filmu), surowy Edge TTS, <b>energia</b> (polska melodia z TTS, ale wysokość "
              "względem normy aktora, rozpiętość i głośność z oryginału) i <b>krzywa</b> (cały kontur wysokości "
-             "aktora rozciągnięty na polskie zdanie). Przetworzone metodą PSOLA (Praat).</small></p>"
-             "<table><tr><th>kwestia</th><th>oryginał</th><th>Edge</th><th>energia</th><th>krzywa</th></tr>")
+             "aktora rozciągnięty na polskie zdanie), <b>nacisk</b> (energia + akcent na 1–2 słowach: wysokość +3 półtony, "
+             "+4 dB, 15 % dłużej; słowa wybrał LLM na podstawie słów zaakcentowanych przez aktora, zmierzonych z "
+             "wysokości i głośności). Przetworzone metodą PSOLA (Praat).</small></p>"
+             "<table><tr><th>kwestia</th><th>oryginał</th><th>Edge</th><th>energia</th><th>krzywa</th><th>nacisk</th></tr>")
+    emph = {r["id"]: r for r in json.load(open(it / "emphasis.json"))} if (it / "emphasis.json").exists() else {}
     for r in json.load(open(it / "report.json")):
         i = r["id"]
-        cells = "".join(f"<td><audio style='width:190px' controls preload=none src='intonacja/{i:03d}-{n}.wav'></audio></td>"
-                        for n in ("0-oryginal", "1-edge", "2-energia", "3-krzywa"))
+        cells = "".join(f"<td><audio style='width:160px' controls preload=none src='intonacja/{i:03d}-{n}.wav'></audio></td>"
+                        for n in ("0-oryginal", "1-edge", "2-energia", "3-krzywa", "4-nacisk"))
+        e = emph.get(i)
+        note = (f"<br><small>aktor: {html.escape(e['en_marked'])} → nacisk: {html.escape(', '.join(e['pl_stress']))}"
+                f"</small>") if e else ""
         h.append(f"<tr><td>{html.escape(r['say'])}<br><small>wysokość {r['level_st']:+} półtonu, rozpiętość "
-                 f"×{r['range_x']}, głośność {r['gain_db']:+} dB</small></td>{cells}</tr>")
+                 f"×{r['range_x']}, głośność {r['gain_db']:+} dB</small>{note}</td>{cells}</tr>")
     h.append("</table>")
 
 v2 = listen / "voices2"

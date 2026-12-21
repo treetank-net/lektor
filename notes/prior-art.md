@@ -53,3 +53,20 @@ Reinvented here and available there: diarization (ours: ECAPA + clustering; thei
 split; theirs: classifier), voice-per-speaker casting, OpenAI/CLI TTS codecs, film context pass, an editable
 per-line metadata file. Still unclaimed: existing subtitles as input, LLM translation with film context for
 voice-over, the lektor mix (duck, keep the original), shortening the text after measuring the synthesised audio.
+
+### Diarization without a token: sherpa-onnx (measured 2026-12-21, laptop CPU, nice 19)
+
+Scene 2:00–8:00 of the DVD clip (Demucs vocals, 360 s; 57 subtitle lines: Johnny, Barbra, a radio announcer).
+sherpa-onnx 2.0.4, pyannote segmentation 3.0 (ONNX, 6 MB, GitHub release, no token) + 3D-Speaker ERes2Net
+embeddings (26 MB). Each subtitle line gets the speaker with the largest overlap; errors counted by hand.
+
+| method | clusters | wrong lines (of 57, lower better) | notes |
+|---|---|---|---|
+| sherpa, threshold 0.5 (default-ish) | 25 | n/a (over-split) | every few lines a new speaker |
+| **sherpa, threshold 0.9** | 4 | **2** (Barbra's "He'll hear you…", "Johnny!" put with Johnny's spooky voice) | radio its own speaker; Johnny's "They're coming to get you" voice its own cluster |
+| sherpa, 3 speakers given | 2 used | 2 (same lines) | radio merged into Johnny |
+| ours, ECAPA + clustering 0.3, min 15 s | 3 | about 8 | short shouts misassigned |
+
+Time: about 2 minutes for 6 minutes of audio (RTF ≈ 0.33). Two final screams got no speaker (no speech segment).
+Conclusion: use sherpa-onnx (threshold ~0.9) as the token-free diarizer, both in lektor and as a patch for
+open-dubbing's pyannote step; retire proto/diarize.py's clustering.

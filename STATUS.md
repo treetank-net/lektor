@@ -69,6 +69,12 @@ as an optional external tool.
       (3) voice conversion: fast Piper (keeps timing) → ChatterboxVC to the target timbre; compare with direct
       cloning. Research note `notes/voice-cloning.md` (Seed-VC, OpenVoice v2, RVC, kNN-VC, Chatterbox VC: licence,
       CPU/GPU, Polish, real time) + listening page section. Ethics/licence: actors' voices only for personal use.
+- [ ] M. Owner's ask 20:45: follow the actor's delivery (shout ≠ whisper); flat lektor stays the low-end default.
+      Routes: (1) measure each original line (Demucs vocals: loudness, pitch, range) → drive gain/tempo/ducking and
+      Chatterbox `exaggeration`, plus LLM emotion tags; (2) the actor's own line as the cloning reference (per-line);
+      (3) expressive speech-to-speech (SeamlessExpressive: check Polish/licence, note only). Metric: `bench/prosody.py
+      score` = correlation original↔Polish of loudness / median pitch / pitch range (1 follows, 0 monotone).
+      Night 1: `jmpc-perline` (flat / mapped / perline, 24 cues of the first 5 min) if prep_film_refs.sh finishes.
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)
@@ -79,3 +85,4 @@ as an optional external tool.
 - 2026-12-21 20:16 D done (subagent, notes/tts-landscape.md). Candidates to bench next: Piper (done), Pocket TTS Polish (shefowl/pocket-tts-polish-6l, CPU cloning), Chatterbox via devnen/Chatterbox-TTS-Server on jmpc (torch 2.14.1+cu126 = last with Maxwell), XTTS-v2 reference only. Piper voices downloaded today (should be the retrained clean ones; verify date on HF). Moved to its own session (CLAUDE.md); old-session cron deleted. The ASR check of Piper outputs (bench/asr_check.py, medium, laptop) was still running in the old session: re-run it if out/laptop-piper-*/asr.json is missing.
 - 2026-12-21 20:35 new session: ASR check of Piper outputs re-run (background, laptop, Whisper medium); proto/lektor.py written and smoke-tested; bench/make_test_subs.py written (runs after ASR).
 - 2026-12-21 20:31 read the MagneticPlayer session (owner's intent → STATUS); jmpc venvs + weights installed; night-1 timers set on jmpc (self-running, no wake-up needed at 01:00); laptop queue running: ASR Piper → Whisper subs for clip → Pocket fp32/int8 → ASR Pocket.
+- 2026-12-21 20:50 owner online: listening page (~/.cache/lektor-bench/listen), interchangeable TTS codecs + tts_server.py; Pocket pl laptop 1 thread: RTF 0.68 fp32 / 0.44 int8 (re-run with 4 threads pending); items L (cloning/VC) and M (expressiveness) added; prep_film_refs.sh running (transcribe → translate → demucs → cues → jmpc).

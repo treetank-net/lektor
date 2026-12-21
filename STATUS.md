@@ -110,3 +110,8 @@ as an optional external tool.
   1:1 timbre matching is a separate topic. Done: cast mode (--speakers + --voice-m/--voice-f pools; Piper darkman and
   mc_speech are both male ~110 Hz, gosia ~203 Hz and the Pocket card voice ~239 Hz female), units = sentences (run-on
   cues merged), prompt asks for natural pace. Speakers demo 0.3/15 s: 3 voices (Johnny, Barbra, radio), "Co?" read.
+- 2026-12-21 22:10 owner 22:05: the goal is to integrate existing tools and write as little as possible ourselves
+  (write only where others do it badly); 22:07: Whisper input is fine (cheap, no subtitle copyright issues).
+  Direction: lektor = add-on to open-dubbing (Softcatalà): its ASR/pyannote/gender/casting/TTS/utterance JSON +
+  --update; ours: LLM translation with context (VideoLingo prompts), lektor mix (duck), text-side fitting.
+  Installing venv/od; pyannote 3.1 needs the owner's HF token (gated model), asked.

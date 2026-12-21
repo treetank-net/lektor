@@ -16,7 +16,7 @@ PICK = [4, 9, 14, 21, 22, 26]  # plain, time "7:45", foreign name, long, very lo
 runs = sorted(d for d in (base / "out").iterdir() if d.is_dir() and (d / "000.wav").exists())
 rows = []
 for d in runs:
-    s = json.load(open(d / "result.json"))["summary"] if (d / "result.json").exists() else {}
+    s = json.load(open(d / "result.json")).get("summary", {}) if (d / "result.json").exists() else {}
     a = json.load(open(d / "asr.json"))["summary"] if (d / "asr.json").exists() else {}
     rows.append((d, s, a))
 

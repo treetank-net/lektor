@@ -72,7 +72,14 @@ class Chatterbox:
         if voice != "default" and voice != self.cur:
             self.m.prepare_conditionals(str(Path(self.a.voices) / f"{voice}.wav"))
             self.cur = voice
-        return wav_bytes(self.m.generate(text, language_id="pl").cpu().numpy(), self.m.sr)
+        # Chatterbox's alignment analyser crashes on very short text ("Co?", "Nie."): it slices off the last
+        # 5 text positions and takes max() of an empty tensor. Pad with a trailing pause and retry.
+        for pad in ("", " …", " … …"):
+            try:
+                return wav_bytes(self.m.generate(text + pad, language_id="pl").cpu().numpy(), self.m.sr)
+            except IndexError:
+                if pad == " … …":
+                    raise
 
 
 class Piper:

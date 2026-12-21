@@ -178,9 +178,11 @@ Rules:
   and the addressee to choose grammatical gender ("bałaś" vs "bałeś").
 - Write every number, date, time and abbreviation out in words as spoken ("3" -> "trzy", "dr" -> "doktor").
 - Names: use the "say" spelling from the context when given.
-- At most max_chars characters per item (the narrator must finish before the next line); keep what matters.
-- Set "drop": true for pure interjections or exclamations that are clear from the original sound ("Oh!", "Hey!",
-  a name shouted alone, a scream). Never drop real information.
+- Aim for at most max_chars characters per item (the narrator must finish before the next line). Shorten only by
+  removing what is redundant; every result must be a complete, natural Polish sentence that a viewer who does not
+  understand the original fully understands. Never cut a sentence in the middle; meaning beats length.
+- Set "drop": true ONLY for sounds without words ("Oh!", "Ah!", "Aaa!", a scream, laughter) and a name shouted
+  alone. Any line with real words is read, however short ("What?" -> "Co?", "Yes." -> "Tak.").
 - "sounds" and "speaker" fields are context only: never read them out.
 Lines just before this batch (context only): {before}
 Input JSON (id, t = time, text, max_chars, speaker?, sounds?):
@@ -191,8 +193,10 @@ GENDER_RULE = """
 - Also guess the speaker's gender: "gender": "m", "f" or "u" (unknown). Use Polish verb and adjective forms
   ("bałam" -> f, "byłem" -> m), who is addressed by name in neighbouring lines, and context. Say "u" when unsure."""
 
-SHORTEN_PROMPT = """Shorten each Polish line so a narrator can read it in less time. Keep the essential meaning,
-plain spoken Polish, numbers in words. Each result must have at most max_chars characters.
+SHORTEN_PROMPT = """Shorten each Polish voice-over line so a narrator can read it in less time. Keep the essential
+meaning; each result must be a complete, natural Polish sentence (never cut mid-sentence, never drop the verb or the
+point of the line), numbers in words. Aim for at most max_chars characters; if that is impossible without losing the
+meaning, return the shortest version that keeps it.
 Input JSON (id, text, max_chars):
 {items}
 Reply with only a JSON array of objects {{"id": int, "say": str}}."""
@@ -220,7 +224,7 @@ def context_stage(all_cues, llm, cache_dir, about=""):
 
 def script_stage(units, llm, cps, cache_dir, batch=40, gender=False, context=None, src="English", sounds=()):
     for u in units:
-        u["max_chars"] = max(8, int(u["slot"] * cps * 0.95))
+        u["max_chars"] = max(8, int(u["slot"] * cps * 1.05))
     if not llm:
         for u in units:
             u["say"], u["drop"] = normalise_rules(u["text"]), False
@@ -612,7 +616,7 @@ def main():
     r.add_argument("--audio-only")
     r.add_argument("--duck", type=float, default=-14.0, help="dB applied to the original under the narrator")
     r.add_argument("--voice-gain", type=float, default=0.0)
-    r.add_argument("--max-speed", type=float, default=1.15)
+    r.add_argument("--max-speed", type=float, default=1.2)
     r.add_argument("--hard-max-speed", type=float, default=1.3)
     r.add_argument("--cps", type=float, default=0, help="voice chars/second at speed 1 (0 = calibrate)")
     r.add_argument("--work", default="lektor-work")

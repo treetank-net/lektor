@@ -53,7 +53,9 @@ as an optional external tool.
       OpenAI-compatible servers → `notes/tts-landscape.md`
 - [ ] E. Benchmarks laptop CPU (i7-1265U): Piper, Chatterbox CPU, XTTS CPU, Kokoro(en), Demucs → `bench/` +
       `notes/bench.md` (RTF, time to first audio, RAM, samples)
-- [ ] F. Benchmarks jmpc (GTX 970 4 GB, i7-6700) at night: Chatterbox/XTTS/F5 GPU, Demucs GPU
+- [~] F. Benchmarks jmpc (GTX 970 4 GB, i7-6700) at night: Chatterbox/XTTS/F5 GPU, Demucs GPU.
+      Night 1 scheduled (timer 01:05, jobs: Chatterbox GPU default + cloned, Pocket CPU fp32/int8, Demucs GPU/CPU
+      5 min); see notes/jmpc-log.md. Next morning: fetch out/, ASR-check wavs on the laptop, write notes/bench.md
 - [ ] G. Real-time feasibility: per-cue latency vs subtitle lookahead, streaming TTS → `notes/realtime.md`
 - [~] H. Chrome extension (research note done 20:12; prototype pending): subtitle access (YT, Netflix, Prime, Disney+, generic <track>), in-browser TTS (Web
       Speech/chrome.tts, Piper/sherpa WASM, Kokoro.js WebGPU), local `lektor serve`, ducking, built-in Translator
@@ -70,3 +72,4 @@ as an optional external tool.
 - 2026-12-21 20:14 C done; H research done (subagent); design draft; Piper laptop bench done (RTF 0.05-0.12); ASR intelligibility check running; PD clip ~/.cache/lektor-bench/clips/notld-15min.mp4 (Night of the Living Dead 1968, archive.org).
 - 2026-12-21 20:16 D done (subagent, notes/tts-landscape.md). Candidates to bench next: Piper (done), Pocket TTS Polish (shefowl/pocket-tts-polish-6l, CPU cloning), Chatterbox via devnen/Chatterbox-TTS-Server on jmpc (torch 2.14.1+cu126 = last with Maxwell), XTTS-v2 reference only. Piper voices downloaded today (should be the retrained clean ones; verify date on HF). Moved to its own session (CLAUDE.md); old-session cron deleted. The ASR check of Piper outputs (bench/asr_check.py, medium, laptop) was still running in the old session: re-run it if out/laptop-piper-*/asr.json is missing.
 - 2026-12-21 20:35 new session: ASR check of Piper outputs re-run (background, laptop, Whisper medium); proto/lektor.py written and smoke-tested; bench/make_test_subs.py written (runs after ASR).
+- 2026-12-21 20:31 read the MagneticPlayer session (owner's intent → STATUS); jmpc venvs + weights installed; night-1 timers set on jmpc (self-running, no wake-up needed at 01:00); laptop queue running: ASR Piper → Whisper subs for clip → Pocket fp32/int8 → ASR Pocket.

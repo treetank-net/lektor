@@ -127,3 +127,11 @@ default ports (probe `/v1/audio/speech` or `/v1/models`), `claude`/`codex` on PA
 See `notes/chrome-extension.md` and `notes/realtime.md`. The extension reads subtitles from the page, and either
 speaks with in-browser TTS or calls `lektor serve` on localhost (`POST /say {text, voice, max_s}` → WAV), which
 reuses the same script and fit logic per cue with a lookahead window.
+
+## Cast (owner, 2026-12-21)
+
+- Natural text first: the narrator reads whole sentences in the film's own pace; no squeezing lines into telegraphic
+  fragments to win half a second. Run-on subtitle cues become one unit.
+- Lektor mode may use a small cast instead of one voice: each speaker (diarization or SDH label) gets a narrator of
+  their gender, and two speakers of the same gender get different voices, so back-and-forth dialogue stays readable.
+  This is not cloning: matching the actor's timbre 1:1 is the dub mode.

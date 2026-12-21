@@ -105,3 +105,8 @@ as an optional external tool.
 - 2026-12-21 21:55 script rules fixed after owner feedback; diarization 0.45 gave 28 clusters for 2 people + radio →
   --min-seconds (dissolve small clusters) + SDH labels as speakers; at 0.3/15 s Johnny and Barbra separate, errors on
   short shouted lines. Re-running the speakers demo and the 15-min demo from en.srt with context.
+- 2026-12-21 22:05 owner 21:53: no micro-optimising of lines, natural text and the old film's pace; two narrators per
+  scene help with back-and-forth; narrator gender per speaker, two men → two different timbres, also in lektor mode;
+  1:1 timbre matching is a separate topic. Done: cast mode (--speakers + --voice-m/--voice-f pools; Piper darkman and
+  mc_speech are both male ~110 Hz, gosia ~203 Hz and the Pocket card voice ~239 Hz female), units = sentences (run-on
+  cues merged), prompt asks for natural pace. Speakers demo 0.3/15 s: 3 voices (Johnny, Barbra, radio), "Co?" read.

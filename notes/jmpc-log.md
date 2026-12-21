@@ -25,3 +25,6 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 23:06:25 paused encode 8ec9653e, 23:07:16 resumed: laptop tunnel port 8797 was taken, run aborted.
 - 23:07:37 paused, 23:08:30 resumed: server answered HTTP 500 during calibration (no traceback logged then; logging added).
   A leftover `lektor-dub-resume.timer` fires once later; resume is idempotent.
+- 23:51 third attempt: calibration OK, HTTP 500 on a very short line (Chatterbox alignment analyser IndexError);
+  encode 8ec9653e resumed 23:54:20. Fixed in tts_server (retry with a trailing pause).
+- 23:55 fourth attempt: complete, lektor run 9:07 for 55 cues; server ran 573 s; encode resumed 2026-12-22 00:04:40.

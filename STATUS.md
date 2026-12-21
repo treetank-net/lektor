@@ -123,3 +123,11 @@ as an optional external tool.
   pass, energy+accent post-processing as a pipeline option (word timings from Edge or Whisper), compare with
   Chatterbox per-line reference from night 1. Also next: open-dubbing + sherpa run (integrations/od_sherpa.py,
   clips/notld-dvd/scene-2m-8m.mp4, src/od-piper-pl.json), Supertonic/Edge in cast mode.
+
+### 2026-12-22 00:10
+- Laptop Chatterbox: PyTorch CPU RTF ~36, ONNX CPU ~24; OpenVINO iGPU unavailable (no Gen12 OpenCL driver installed);
+  the onnx-community export lacks Polish diacritic embeddings (notes/bench.md). Owner: run on jmpc, keep CPU as the
+  compatibility path (`tts_server --device auto`, design.md).
+- Per-line-reference dub of 2:00–8:00 done on jmpc (9 min). The 500 was Chatterbox crashing on very short text; fixed
+  with a retry. Dialogue-dash split works (candy / "Nie." from two references). Names respelled deterministically from
+  the context pass (one line still had "Johnny" in this render).

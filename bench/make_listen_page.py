@@ -47,6 +47,13 @@ for d, s, a in rows:
     h.append("</tr>")
 h.append("</table>")
 
+ref = base / "src" / "pocket-pl" / "reference.wav"
+if ref.exists():
+    h.append("<h2>Próbka, z której Pocket TTS sklonował głos (reference.wav z karty modelu)</h2>"
+             "<p><audio controls preload=none src='../src/pocket-pl/reference.wav'></audio> "
+             "<small>Każdy plik WAV może być takim głosem; tę samą próbkę dostaną Chatterbox i konwersja barwy "
+             "w nocy na jmpc.</small></p>")
+
 card = listen / "pocket-card"
 if card.exists():
     h.append("<h2>Pocket TTS po polsku: próbki z karty modelu (opublikowane przez autora, nie nasz pomiar)</h2><table>")

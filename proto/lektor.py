@@ -387,7 +387,7 @@ def fit_stage(units, tts_default, llm, args, cache_dir, voices=None):
     """Synthesise each unit and make it fit its slot: TTS speed, then LLM shortening, then hard speed.
     voices: {"m": tts, "f": tts} in voiceover mode; units with unknown gender use tts_default."""
     voices = voices or {}
-    tts_of = lambda u: voices.get(u.get("gender"), tts_default)
+    tts_of = lambda u: voices.get(u.get("voice_key"), tts_default)
     stats = {"fit": 0, "sped": 0, "shortened": 0, "tight": 0, "dropped": 0}
     pending_short = []
     for n, u in enumerate(units):
@@ -537,6 +537,9 @@ def main():
                         "| cmd:'TEMPLATE with {text_file} {out} {speed}'")
     r.add_argument("--voice-m", help="voiceover mode: codec for male lines (default: --voice)")
     r.add_argument("--voice-f", help="voiceover mode: codec for female lines; enables gender detection")
+    r.add_argument("--speakers", help="dub-style: speakers.json from diarize.py (cue id -> speaker)")
+    r.add_argument("--speaker-voice", help="codec template with {speaker}, e.g. "
+                   "'openai:http://127.0.0.1:8794/v1?model=pocket&voice={speaker}&speed=0'")
     r.add_argument("--llm", default="none", help='command reading a prompt on stdin, or "none"')
     r.add_argument("--out")
     r.add_argument("--audio-only")
@@ -581,6 +584,16 @@ def main():
     if voiceover:
         gender_stage(units, args.video, args.start)
         voices = {"f": make_tts(args.voice_f), "m": make_tts(args.voice_m) if args.voice_m else tts}
+        for u in units:
+            u["voice_key"] = u["gender"]
+    elif args.speakers:
+        spk = json.load(open(args.speakers))["cues"]
+        voices = {}
+        for u in units:
+            u["voice_key"] = spk.get(str(u["id"]))
+            if u["voice_key"] and u["voice_key"] not in voices:
+                voices[u["voice_key"]] = make_tts(args.speaker_voice.format(speaker=u["voice_key"]))
+        progress(stage="speakers", voices=sorted(voices), unassigned=sum(1 for u in units if not u["voice_key"]))
     stats = fit_stage(units, tts, llm, args, cache, voices)
     voice_wav = work / "voice.wav"
     intervals = place_stage(units, RATE, end - args.start, voice_wav)

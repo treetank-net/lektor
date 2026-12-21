@@ -11,6 +11,22 @@ OpenAI-style HTTP or a command template), own logic = lektor text, duration-fit 
 shortens by X%), placement in actors' pauses, ffmpeg ducking mix, cache, `--progress json`. MagneticPlayer calls it
 as an optional external tool.
 
+## Where the owner wants to get (from the MagneticPlayer session, 2026-12-21 18:19–19:15)
+
+- Starting question: narration audio instead of subtitles, and which AI runs on **his machines and on typical
+  people's PCs** (no GPU, Windows, old laptops). The report must answer this first, with measured numbers.
+- Reuse the subtitle-translation thinking from MagneticPlayer (`docs/plan-subtitle-generation.md` there: batches with
+  context, validators, the "check and shorten to N chars" step); lektor text = same mechanism with a time limit.
+- Separate project; **the CLI is the integration** (agent stays light: it installs on family PCs/Windows). Agent
+  passes aligned subs, Whisper word timings (`--timings`) and its chosen LLM backend; reads `--progress json`.
+- ffmpeg-like: no bundled models, external "codecs" (OpenAI-style HTTP or a command template). Owner's hunch:
+  FastDub would gain from being a thin wrapper like that; maybe show lektor to its author later.
+- Value we add (gap found in prior art): measure real audio → LLM shortens by X% → re-synthesise; Polish lektor
+  style (one voice, skip interjections, read in actors' pauses using Whisper word timings); cache; progress.
+- Market signal: ALLPlayer sells a paid "AI lektor" from .srt in Poland.
+- Open decisions for the owner (ask in the report, don't decide): public repo location (gitlab.com/treetank?) and
+  final name (lektor vs narrate).
+
 ## Rules for this week (re-read every wake-up)
 
 - Write only in `~/projects/personal/lektor/`, the scratchpad, `jmpc:~/.cache/lektor-bench/`,

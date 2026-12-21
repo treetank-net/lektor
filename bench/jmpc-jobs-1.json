@@ -1,14 +1,47 @@
 [
- {"name": "jmpc-cbx-gpu-default", "timeout_s": 2400,
-  "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-cbx-gpu-default --device cuda"},
- {"name": "jmpc-cbx-gpu-ref", "timeout_s": 1200,
-  "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-cbx-gpu-ref --device cuda --ref src/reference.wav --limit 10"},
- {"name": "jmpc-pocket-cpu", "timeout_s": 1800,
-  "cmd": "venv/pocket/bin/python bench/bench_pocket.py src/reference.wav src/corpus-pl.txt out/jmpc-pocket-cpu --threads 4"},
- {"name": "jmpc-pocket-cpu-int8", "timeout_s": 1800,
-  "cmd": "venv/pocket/bin/python bench/bench_pocket.py src/reference.wav src/corpus-pl.txt out/jmpc-pocket-cpu-int8 --int8 --threads 4"},
- {"name": "jmpc-demucs-gpu", "timeout_s": 1800,
-  "cmd": "/usr/bin/time -v venv/cbx/bin/python -m demucs -n htdemucs --two-stems vocals -d cuda -o out/jmpc-demucs-gpu src/notld-5min.wav"},
- {"name": "jmpc-demucs-cpu", "timeout_s": 2400,
-  "cmd": "/usr/bin/time -v venv/cbx/bin/python -m demucs -n htdemucs --two-stems vocals -d cpu -j 4 -o out/jmpc-demucs-cpu src/notld-5min.wav"}
+ {
+  "name": "jmpc-cbx-gpu-default",
+  "timeout_s": 2400,
+  "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-cbx-gpu-default --device cuda"
+ },
+ {
+  "name": "jmpc-cbx-gpu-ref",
+  "timeout_s": 1200,
+  "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-cbx-gpu-ref --device cuda --ref src/reference.wav --limit 10"
+ },
+ {
+  "name": "jmpc-vc-gpu-gosia-to-ref",
+  "timeout_s": 1200,
+  "cmd": "nice -n 5 venv/cbx/bin/python bench/bench_vc.py src/piper-gosia src/reference.wav out/jmpc-vc-gpu-gosia-to-ref --device cuda"
+ },
+ {
+  "name": "jmpc-vc-gpu-gosia-to-film",
+  "timeout_s": 1800,
+  "cmd": "for r in src/refs/*.wav; do [ -e \"$r\" ] || continue; n=$(basename $r .wav); nice -n 5 venv/cbx/bin/python bench/bench_vc.py src/piper-gosia $r out/jmpc-vc-gpu-gosia-to-$n --device cuda --limit 12; done"
+ },
+ {
+  "name": "jmpc-cbx-gpu-film-refs",
+  "timeout_s": 2400,
+  "cmd": "for r in src/refs/*.wav; do [ -e \"$r\" ] || continue; n=$(basename $r .wav); nice -n 5 venv/cbx/bin/python bench/bench_chatterbox.py src/corpus-pl.txt out/jmpc-cbx-gpu-$n --device cuda --ref $r --limit 12; done"
+ },
+ {
+  "name": "jmpc-pocket-cpu",
+  "timeout_s": 1800,
+  "cmd": "venv/pocket/bin/python bench/bench_pocket.py src/reference.wav src/corpus-pl.txt out/jmpc-pocket-cpu --threads 4"
+ },
+ {
+  "name": "jmpc-pocket-cpu-int8",
+  "timeout_s": 1800,
+  "cmd": "venv/pocket/bin/python bench/bench_pocket.py src/reference.wav src/corpus-pl.txt out/jmpc-pocket-cpu-int8 --int8 --threads 4"
+ },
+ {
+  "name": "jmpc-demucs-gpu",
+  "timeout_s": 1800,
+  "cmd": "/usr/bin/time -v venv/cbx/bin/python -m demucs -n htdemucs --two-stems vocals -d cuda -o out/jmpc-demucs-gpu src/notld-5min.wav"
+ },
+ {
+  "name": "jmpc-demucs-cpu",
+  "timeout_s": 2400,
+  "cmd": "/usr/bin/time -v venv/cbx/bin/python -m demucs -n htdemucs --two-stems vocals -d cpu -j 4 -o out/jmpc-demucs-cpu src/notld-5min.wav"
+ }
 ]

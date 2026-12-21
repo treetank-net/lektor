@@ -63,6 +63,12 @@ as an optional external tool.
 - [~] I. Design doc (draft written) `docs/design.md` (CLI, codecs, fit loop, mix, cache, MP integration, extension mode)
 - [~] J. Prototype `proto/lektor.py` works end-to-end on a 15 s smoke test (rules and `claude -p --model haiku`);
       next: Polish test subs for the clip (`bench/make_test_subs.py`: Whisper medium en → LLM pl), full 15-min run
+- [ ] L. Owner's ask 20:42: voices "so-so" → (1) voice library / picker: any reference WAV as a voice (cloning TTS:
+      Pocket pl CPU, Chatterbox GPU; tts_server.py `voices/<name>.wav`); (2) take a voice from the film itself:
+      Demucs vocals + Whisper segments → clean 6–12 s refs per actor (refs in jmpc:src/refs/ before 01:05);
+      (3) voice conversion: fast Piper (keeps timing) → ChatterboxVC to the target timbre; compare with direct
+      cloning. Research note `notes/voice-cloning.md` (Seed-VC, OpenVoice v2, RVC, kNN-VC, Chatterbox VC: licence,
+      CPU/GPU, Polish, real time) + listening page section. Ethics/licence: actors' voices only for personal use.
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)

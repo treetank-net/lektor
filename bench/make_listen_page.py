@@ -54,6 +54,17 @@ if mixes:
         h += [card(m) for m in old]
         h.append("</details>")
 
+v2 = listen / "voices2"
+if v2.exists():
+    lab = {"edge": "Edge TTS (online, Microsoft)", "supertonic3": "Supertonic 3 (lokalnie, CPU)", "piper": "Piper (obecny)"}
+    h.append("<h2>Bardziej naturalne głosy: to samo zdanie</h2><p><small>„Zmianę czasu powinni zrobić pierwszego dnia "
+             "lata. Jest ósma, a wciąż jest jasno. Matka chce pamiętać, a my jedziemy dwieście mil.” "
+             "Supertonic: głosy 0–4 żeńskie, 5–9 męskie (z wysokości głosu).</small></p><table>")
+    for f in sorted(v2.iterdir(), key=lambda f: (not f.name.startswith("edge"), f.name)):
+        h.append(f"<tr><td>{lab.get(f.stem.split('-')[0], '')}</td><td>{html.escape(f.stem)}</td>"
+                 f"<td style='width:60%'><audio class=wide controls preload=none src='voices2/{f.name}'></audio></td></tr>")
+    h.append("</table>")
+
 h.append("<h2>Te same zdania, różne głosy</h2><table><tr><th>głos</th><th>RTF</th><th>WER</th>")
 h += [f"<th>{html.escape(corpus[i])}</th>" for i in PICK]
 h.append("</tr>")

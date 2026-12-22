@@ -90,6 +90,13 @@ as an optional external tool.
       context; he prefers context reaching the translator over line-by-line notes. Done: drop only wordless sounds,
       shorten only to complete sentences, looser char budget (1.05 × slot × cps, max speed 1.2), "Radio:" labels
       kept as speaker. Old run had "Co?" dropped, "Zmianę czasu przenieść na początek lata.", radio "Eee… Wracamy".
+- [ ] L. Prosody "score" from a corpus (owner 2026-12-22/23). Target design: classify the English line's tone ->
+      search a Polish sample of matching tone -> fit melody + tempo curves to the original under an audio-quality cost
+      (stretch 0.67-1.5x, +-8 st, VC flattening x0.61-0.72). LLM may drive the search / pick from readable comparison
+      plots, or stay out of the loop if rules do as well (test running: bench/llm_pick.py, notes/learning/pick.md).
+      Owner 00:09: the target device will NOT hold the corpus, only a compact digest that works best for our method:
+      measure accuracy vs. size (full bank -> per-utterance descriptors -> clustered templates per syllable count /
+      accent position / end type / emotion), no audio needed; check what the CC BY-NC-SA licence allows for a digest.
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)

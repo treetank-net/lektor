@@ -1,5 +1,5 @@
 """The actor's clip of each line for the listening page ("oryginał"): from the line's own words (word_prosody.own_words:
-no neighbour cue's words, no other speaker's voice at the edges), 0.15 s before the first word, and to the end of the
+no neighbour cue's words, no other speaker's voice at the edges), 0.06 s before the first word, and to the end of the
 voice's decay rather than a fixed 0.1 s after the last word (owner, 21:27: "all clips have their endings cut"; 5 of
 14 originals ended above -25 dB of their loudest 50 ms). The end: the first frame 35 dB under the loudest within 0.35 s
 after the last word, else the quietest frame there (the valley before the next voice); never past another voice
@@ -42,7 +42,8 @@ for i in ids:
     ln = lines[i]
     hz = plan["profiles"][ln["spk"]]["hz"]
     words = wpm.own_words(vocals, ln, [tuple(x) for x in enw[i]], hz)
-    s0, e0 = max(0.0, words[0][1] - 0.15), words[-1][2]
+    # 0.06 s before the first word, faded in (0.15 s caught Johnny's breath before Barbra's line 6, owner 21:57)
+    s0, e0 = max(0.0, words[0][1] - 0.06), words[-1][2]
     x = load(s0, e0 - s0 + 0.4)
     snd = parselmouth.Sound(x, SR)
     it = snd.to_intensity(time_step=0.01, minimum_pitch=75)
@@ -68,5 +69,7 @@ for i in ids:
     y = x[:n]
     k = min(len(y), int(0.03 * SR))
     y[len(y) - k:] *= np.linspace(1, 0, k)
+    k = min(len(y), int(0.02 * SR))
+    y[:k] *= np.linspace(0, 1, k)
     parselmouth.Sound(y, SR).save(str(out / f"{int(i):04d}-0-oryginal.wav"), "WAV")
     print(i, f"words end +{end - (e0 - s0):.2f} s")

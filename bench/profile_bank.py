@@ -73,7 +73,10 @@ for i in ids:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", str(p)],
                        input=np.concatenate([x, np.zeros(int(0.15 * SR), np.float32), x]).tobytes(), check=True)
     shutil.copy(p, out / f"{i:04d}-pool.wav")
-    shutil.copy(src / f"{i:04d}-{variant}.wav", out / f"{i:04d}-{variant}.wav")
+    # 0.3 s of silence after the line: at the very end of its input the voice swap kept the last vowel loud (6, 20,
+    # 38 ended above -25 dB of their loudest; owner 21:57: "the final o is cut a little")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src / f"{i:04d}-{variant}.wav"), "-af", "apad=pad_dur=0.3",
+                    str(out / f"{i:04d}-{variant}.wav")], check=True)
     chosen[i] = p.stem
 json.dump([{"id": i} for i in ids], open(out / "lines.json", "w"))
 print(json.dumps({"bins": report, "chosen": chosen}, indent=1))

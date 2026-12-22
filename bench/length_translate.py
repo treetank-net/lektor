@@ -3,9 +3,12 @@ vs "W domu będziemy po północy." is 2x shorter; stretching it drew out the "w
 
 Every line gets a syllable budget: the actor's speech time (forced-aligned words, pauses over 0.3 s left out) times
 the Polish voice's own rate (syllables per second of speech, measured on the current Edge renderings of that voice).
-An LLM rewrites the Polish line to that budget, seeing the whole scene in order (who speaks to whom, the lines
-around it). Then a fit loop: each new line is spoken by Edge, its speech time measured against the actor's, and
-lines still more than 15 % off go back once with that feedback.
+An LLM translates the English line afresh for dubbing (the old voice-over Polish is not shown: it was shortened for
+a lektor), seeing the whole scene in order, and gives four candidates around the budget. Each candidate is spoken
+by Edge (with the trailing " tak" the build uses) and its speech time measured against the actor's; the one closest
+to x1.0 wins. Lines still more than 15 % off go back once with all tried candidates and their times.
+Known limit (22:10 run): choosing by length alone can drop content (38 lost "Barb" and the tag "nie?", 57 "jeden"),
+because Edge speaks slower than the actor; the faithful candidates came out x1.2-1.6.
 
 Usage (venv/edge): length_translate.py VOCALS PLAN.json WP_DIR OUT_DIR [--llm CMD] [--ids 5,6,...]
   WP_DIR: word-prosody output (en_words_fa.json, NNNN-edge.json of the current translation)
@@ -26,30 +29,31 @@ from melody_translate import syll_en, syll_pl  # noqa: E402
 
 PROMPT = """You are writing the Polish DUB of an old American film (Night of the Living Dead, 1968, opening scene:
 siblings Johnny and Barbra drive to their father's grave in a cemetery; Johnny is bored and sarcastic, teases her
-because she was scared there as a child; the scene ends when a ghoul attacks). The Polish lines are spoken over the
-actors' mouths, so each must take about as long to say as the English line: a SYLLABLE BUDGET is given per line.
+because she was scared there as a child; the scene ends when a ghoul attacks). This is dubbing, not a voice-over:
+the Polish lines are acted over the actors' mouths, so each must take about as long to say as the English line, and
+sound like something a Polish person would really say in that moment. A SYLLABLE BUDGET is given per line.
 
 Rules:
-- same meaning and attitude as the English in this situation (not the old Polish line's wording if it is off);
-  natural spoken Polish a dubbing actor would say, colloquial where the English is, no calques, no bookish words;
-- hit the budget: within 1 syllable of it (count Polish syllables = vowels; "i" before a vowel is not one);
-  fill a long budget with what the English actually says (it is usually longer than the old Polish line), never
-  with filler words that add nothing; shorten a too-long line by dropping what the English does not say;
+- translate from the English, for the situation: same meaning, attitude and register (colloquial where the English
+  is, "Well," / "Oh, look," carry tone: render the tone, not the word); no calques, no bookish words;
+- give FOUR candidates per line, all natural, of different lengths around the budget: about budget-2, budget,
+  budget+1, budget+2 syllables (count Polish syllables = vowels; "i" before a vowel is not one); fill length with
+  what the English actually says, never with filler that adds nothing;
 - keep a pause where the English has one (marked "| pause |"): split the Polish there too (comma, full stop);
 - speaker's gender in Polish verb forms: Barbra female, Johnny male; Johnny is "Dżoni" when addressed, Barbra is
   "Barbara" (vocative "Barbaro");
-- line ending: a question stays a question, an exclamation stays one; a tag question ("huh?", "right?",
-  "all right?") stays a question in Polish ("co?", "nie?", "dobra?").
+- line ending: a question stays a question, an exclamation stays one; a tag question ("huh?", "right?") stays a
+  question in Polish ("co?", "nie?", "dobra?") unless in context it is not really asking.
 
-The scene (all lines in order; the ones to rewrite are marked >>, with their budget):
+The scene (all lines in order; the ones to translate are marked >>, with their budget):
 {scene}
 
-Reply with only a JSON array of objects {{"id": int, "say": str, "syllables": int}}."""
+Reply with only a JSON array of objects {{"id": int, "candidates": [str, str, str, str]}}."""
 
-FEEDBACK = """Some lines did not fit when spoken (Polish voice, measured). Rewrite only these, same rules, using the
-measured result: a line that came out too long needs fewer syllables, too short needs more.
+FEEDBACK = """None of these candidates fitted when spoken (Polish voice, measured against the actor). Give four new
+candidates for each, same rules, using the measurements: too long needs fewer syllables, too short needs more.
 {items}
-Reply with only a JSON array of objects {{"id": int, "say": str, "syllables": int}}."""
+Reply with only a JSON array of objects {{"id": int, "candidates": [str, str, str, str]}}."""
 
 
 def speech_time(words, gap=0.3):
@@ -76,8 +80,14 @@ def ask(llm, prompt):
 
 
 def edge_time(text, voice, mp3):
+    """Speech time as the build measures it: Edge says the line with a trailing " tak" (so its last word is not
+    sentence-final), word edges up to that word."""
     from word_prosody import edge_words
-    ws = asyncio.run(edge_words(text, voice, mp3))
+    ws = asyncio.run(edge_words(text.rstrip(" .!?") + " tak", voice, mp3))
+    if len(ws) >= 2 and ws[-1][0].strip(".,") == "tak":
+        cut = ws[-1][1]
+        ws = ws[:-1]
+        ws[-1] = (ws[-1][0], ws[-1][1], min(ws[-1][2], cut))
     return speech_time([tuple(w) for w in ws]) if ws else 0.0
 
 
@@ -122,10 +132,10 @@ def main():
     for ln in sorted(plan["lines"], key=lambda l_: l_["start"]):
         i = str(ln["id"])
         if i in info:
-            scene.append(f">> id {i} {who(ln)}: EN \"{pauses(enw[i])}\" (actor speaks {info[i]['en_s']} s) | PL "
-                         f"now: \"{ln['say']}\" ({info[i]['syll_old']} syll) | BUDGET {info[i]['budget']} syllables")
+            scene.append(f">> id {i} {who(ln)}: \"{pauses(enw[i])}\" (actor speaks {info[i]['en_s']} s) | BUDGET "
+                         f"{info[i]['budget']} syllables")
         else:
-            scene.append(f"   {who(ln)}: EN \"{ln.get('text', '')}\" | PL: \"{ln['say']}\"")
+            scene.append(f"   {who(ln)}: \"{ln.get('text', '')}\"")
     new = ask(a.llm, PROMPT.format(scene="\n".join(scene)))
 
     for rnd in (1, 2):
@@ -133,20 +143,23 @@ def main():
         for i in ids:
             if i not in new:
                 continue
-            info[i].setdefault("rounds", []).append(new[i]["say"])
-            pl_t = edge_time(new[i]["say"], lines[i]["voice"], out / "fit" / f"{int(i):04d}-r{rnd}.mp3")
-            info[i].update(say=new[i]["say"], syll=syll_pl(new[i]["say"]), pl_s=round(pl_t, 2),
-                           ratio=round(pl_t / max(info[i]["en_s"], 0.1), 2))
-            if abs(info[i]["ratio"] - 1) > 0.15:
+            tried = []
+            for c, txt in enumerate(new[i].get("candidates") or []):
+                pl_t = edge_time(txt, lines[i]["voice"], out / "fit" / f"{int(i):04d}-r{rnd}c{c}.mp3")
+                tried.append({"say": txt, "syll": syll_pl(txt), "pl_s": round(pl_t, 2),
+                              "ratio": round(pl_t / max(info[i]["en_s"], 0.1), 2)})
+            info[i].setdefault("candidates", []).extend(tried)
+            best = min(info[i]["candidates"], key=lambda x: abs(x["ratio"] - 1))
+            info[i].update(say=best["say"], syll=best["syll"], pl_s=best["pl_s"], ratio=best["ratio"])
+            if abs(best["ratio"] - 1) > 0.15:
                 bad.append(i)
         print(f"round {rnd}: {len(ids) - len(bad)} of {len(ids)} within 15 %", file=sys.stderr)
         if not bad or rnd == 2:
             break
-        items = "\n".join(f"id {i}: EN \"{pauses(enw[i])}\" actor {info[i]['en_s']} s | yours: \"{info[i]['say']}\" "
-                          f"spoken {info[i]['pl_s']} s ({'too long' if info[i]['ratio'] > 1 else 'too short'}, "
-                          f"x{info[i]['ratio']}), {info[i]['syll']} syll; aim ~"
-                          f"{round(info[i]['syll'] / info[i]['ratio'])} syll" for i in bad)
-        new.update(ask(a.llm, FEEDBACK.format(items=items)))
+        items = "\n".join(f"id {i}: EN \"{pauses(enw[i])}\" actor {info[i]['en_s']} s | tried: "
+                          + "; ".join(f"\"{x['say']}\" {x['pl_s']} s ({x['syll']} syll)" for x in info[i]["candidates"])
+                          for i in bad)
+        new = ask(a.llm, FEEDBACK.format(items=items))
 
     for i in ids:
         if "say" in info[i]:
@@ -158,8 +171,9 @@ def main():
     (out / "length.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
     for i in ids:
         m = info[i]
-        print(f"{i:>3} actor {m['en_s']}s budget {m['budget']} | {m['say_old']} ({m['syll_old']}) -> {m.get('say')} "
-              f"({m.get('syll')}, x{m.get('ratio')})")
+        print(f"{i:>3} actor {m['en_s']}s budget {m['budget']} | {m['say_old']} -> {m.get('say')} "
+              f"({m.get('syll')}, x{m.get('ratio')})  others: "
+              + " / ".join(f"{x['say']} x{x['ratio']}" for x in m.get("candidates", []) if x["say"] != m.get("say")))
 
 
 if __name__ == "__main__":

@@ -21,21 +21,33 @@ for d in runs:
     a = json.load(open(d / "asr.json"))["summary"] if (d / "asr.json").exists() else {}
     rows.append((d, s, a))
 
-h = ["<!DOCTYPE html><meta charset=utf-8><title>lektor: odsłuch głosów</title>",
-     "<style>body{font:15px system-ui;max-width:1100px;margin:2em auto;padding:0 1em}"
-     "td,th{padding:4px 8px;border-bottom:1px solid #ddd;vertical-align:top}audio{width:220px;height:32px}"
-     ".lines{margin:0 -200px}.line{border-top:1px solid #ccc;padding:10px 0}.pl{font-size:17px;font-weight:600}"
-     ".en{color:#555;font-style:italic;margin:2px 0}.plan{margin:4px 0 8px}.chip{display:inline-block;background:#eef;"
-     "border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0;font-size:13px}"
-     ".grid{display:grid;grid-template-columns:repeat(var(--n,6),minmax(150px,1fr));gap:6px 10px}.cell audio{width:100%}"
-     ".ch{font-size:12px;color:#444;min-height:2.6em}.end{font-size:12px;padding:0 4px;border-radius:4px}.end.ok{background:#d7f5d7}"
-     ".end.bad{background:#f8d4d4}"
-     "small{color:#666}.mix{padding:10px 0;border-bottom:1px solid #ddd}audio.wide{width:100%;height:40px;margin-top:4px}"
-     "</style>",
-     "<h1>lektor: odsłuch głosów</h1>",
-     "<p><small>RTF = czas syntezy ÷ długość nagrania (mniej = szybciej; poniżej 1 = szybciej niż czas rzeczywisty). "
-     "WER = odsetek słów, których Whisper medium nie rozpoznał (mniej = wyraźniej). Wszystko zmierzone na laptopie "
-     "(i7-1265U), chyba że nazwa zaczyna się od jmpc.</small></p>"]
+CSS = ("<style>body{font:15px/1.45 system-ui;max-width:1100px;margin:2em auto;padding:0 1em;color:#222}"
+       "h1{margin:0 0 .2em}h2{margin:1.6em 0 .4em;padding-top:.4em;border-top:2px solid #333}"
+       "h3{margin:1.2em 0 .3em}.lead{color:#444;margin:.2em 0 .8em}"
+       ".toc{background:#f4f4f6;border-radius:6px;padding:6px 12px;margin:0 0 1em}.toc a{margin-right:1.2em}"
+       "td,th{padding:4px 8px;border-bottom:1px solid #ddd;vertical-align:top}audio{width:220px;height:32px}"
+       ".lines{margin:0 -200px}.line{border-top:1px solid #ccc;padding:10px 0}.pl{font-size:17px;font-weight:600}"
+       ".en{color:#555;font-style:italic;margin:2px 0}.plan{margin:4px 0 8px}.chip{display:inline-block;background:#eef;"
+       "border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0;font-size:13px}"
+       ".grid{display:grid;grid-template-columns:repeat(var(--n,6),minmax(150px,1fr));gap:6px 10px}.cell audio{width:100%}"
+       ".ch{font-size:12px;color:#444;min-height:2.6em}.end{font-size:12px;padding:0 4px;border-radius:4px}.end.ok{background:#d7f5d7}"
+       ".end.bad{background:#f8d4d4}.legend{margin:.3em 0;padding-left:1.2em}.legend li{margin:1px 0}"
+       "small{color:#666}.mix{padding:8px 0;border-bottom:1px solid #ddd}audio.wide{width:100%;height:36px;margin-top:4px}"
+       "details{margin:.4em 0}details>summary{cursor:pointer}details.arch{margin:.5em 0}details.arch>summary{"
+       "font-weight:600;background:#f4f4f6;border-radius:6px;padding:5px 10px}details.arch>summary small{font-weight:400}"
+       "details.arch[open]>summary{margin-bottom:.5em}"
+       "</style>")
+SECTIONS = []  # (page, anchor, title, sub, body); page = "index" or "arch"
+h = []
+
+
+def begin(page, anchor, title, sub="", order=50):
+    """Start a page section; the code below appends its HTML to the global h. Sections are laid out by order
+    (stable), so the code order need not match the page order."""
+    global h
+    h = []
+    SECTIONS.append((order, page, anchor, title, sub, h))
+
 
 # newest first; optional listen/mix/notes.json: {"FILE": {"desc": "...", "old": true}} (old = earlier pipeline)
 mixes = sorted((listen / "mix").glob("*.m4a"), key=lambda m: m.stat().st_mtime, reverse=True) \
@@ -43,8 +55,9 @@ mixes = sorted((listen / "mix").glob("*.m4a"), key=lambda m: m.stat().st_mtime, 
 notes = json.load(open(listen / "mix" / "notes.json")) if (listen / "mix" / "notes.json").exists() else {}
 if mixes:
     import time as _t
-    h.append("<h2>Lektor na filmie (Noc żywych trupów, 1968, domena publiczna)</h2>"
-             "<p><small>Od najnowszego. Starsze wersje (wcześniejszy pipeline) są zwinięte na dole.</small></p>")
+    begin("index", "sciezki", "Pełne ścieżki na filmie", order=20)
+    h.append("<p class=lead><small>Całe sceny z lektorem lub dubbingiem, od najnowszej. Widoczne są trzy "
+             "najnowsze, reszta jest zwinięta.</small></p>")
     cur = [m for m in mixes if not notes.get(m.name, {}).get("old")]
     old = [m for m in mixes if notes.get(m.name, {}).get("old")]
 
@@ -55,15 +68,21 @@ if mixes:
         return (f"<div class=mix><div><b>{html.escape(m.stem)}</b>{badge} <small>{when}</small></div>"
                 f"<div><small>{html.escape(n.get('desc', ''))}</small></div>"
                 f"<audio class=wide controls preload=none src='mix/{m.name}'></audio></div>")
-    h += [card(m, i == 0) for i, m in enumerate(cur)]
+    SHOW = 3
+    h += [card(m, i == 0) for i, m in enumerate(cur[:SHOW])]
+    if cur[SHOW:]:
+        h.append(f"<details><summary>Starsze ścieżki ({len(cur[SHOW:])})</summary>")
+        h += [card(m) for m in cur[SHOW:]]
+        h.append("</details>")
     if old:
-        h.append("<details><summary>Starsze wersje</summary>")
+        h.append(f"<details><summary>Pierwsze próby, wcześniejszy pipeline ({len(old)})</summary>")
         h += [card(m) for m in old]
         h.append("</details>")
 
 ak = listen / "akcent"
 if (ak / "rows.json").exists():
-    h.append("<h2>Akcent w dubbingu (najnowsze, 2026-12-22)</h2><p><small>Chatterbox z angielską kwestią aktora jako "
+    begin("arch", "akcent", "Akcent w dubbingu", "22.12", order=60)
+    h.append("<p><small>Chatterbox z angielską kwestią aktora jako "
              "wzorcem mówi po polsku z obcym akcentem. <b>a</b>: jak w dubbingu (cfg_weight 0,5); <b>b</b>: cfg_weight 0 "
              "(rada producenta, gdy wzorzec jest w innym języku); <b>c</b>: polski Edge TTS, potem Chatterbox VC podmienia "
              "tylko barwę na aktora (wymowa polska, intonacja z Edge). <b>z puli</b>: wzorzec ~10 s (ta kwestia + sąsiednie "
@@ -77,7 +96,8 @@ if (ak / "rows.json").exists():
     h.append("</table>")
 
 if (ak / "0003-c-st.wav").exists():
-    h.append("<h3>Barwa aktora na polskim głosie: porównanie źródeł (najnowsze)</h3><p><small>Polski TTS mówi kwestię, "
+    begin("arch", "barwa", "Barwa aktora na polskim głosie: porównanie źródeł", "22.12", order=61)
+    h.append("<p><small>Polski TTS mówi kwestię, "
              "Chatterbox VC podmienia barwę na aktora (wzorzec ~10 s tej samej osoby). Supertonic: głos 7 (m) / 0 (k); "
              "Piper: darkman / gosia.</small></p><table><tr><th>kwestia</th><th>oryginał</th><th>Edge → aktor</th>"
              "<th>Supertonic</th><th>Supertonic → aktor</th><th>Piper</th><th>Piper → aktor</th></tr>")
@@ -88,10 +108,11 @@ if (ak / "0003-c-st.wav").exists():
         h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
     h.append("</table>")
 
-def table(title, note, cols, d=ak):
+def table(title, note, cols, d=ak, anchor="", sub="22.12", order=50):
     """One block per line (same layout as the director table): the line's text full width (text variants such as
     "stare: ... · Sonnet: ... ⟶ ..." split into separate small lines), then the players in a grid."""
-    h.append(f"<h3>{title}</h3><p><small>{note}</small></p><div class=lines>")
+    begin("arch", anchor or d.name, title, sub, order)
+    h.append(f"<p><small>{note}</small></p><div class=lines>")
     for r in json.load(open(d / "rows.json")):
         i = r["id"]
         parts = list(dict.fromkeys(x.strip() for x in re.split(r" · |\s+⟶\s+", r["say"]) if x.strip()))
@@ -110,7 +131,7 @@ def table(title, note, cols, d=ak):
 
 sl = listen / "slowa"
 if (sl / "rows.json").exists():
-    table("Intonacja słowo w słowo z angielskiego (2026-12-22)",
+    table("Intonacja słowo w słowo z angielskiego",
           "LLM paruje polskie słowa z angielskimi („Dżoni” ↔ „John”), Whisper daje czasy angielskich słów w oryginale, "
           "Edge czasy polskich. Każde polskie słowo dostaje wysokość i głośność swojego angielskiego odpowiednika "
           "(względem reszty kwestii), ruch wewnątrz słowa zostaje z Edge'a. „poziom”: tylko wysokość całej kwestii "
@@ -118,7 +139,7 @@ if (sl / "rows.json").exists():
           [("oryginał", "0-oryginal"), ("Edge surowy → aktor", "c-raw"), ("poziom → aktor", "c-level"),
            ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
            ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
-           ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+           ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl, order=55)
 _fitp = base / "out/film/word-prosody-fit/length.json"
 FIT = json.load(open(_fitp)) if _fitp.exists() else {}  # the length-budget translation per line (length_translate.py)
 
@@ -126,7 +147,7 @@ FIT = json.load(open(_fitp)) if _fitp.exists() else {}  # the length-budget tran
 def table_lines(title, intro, cols, d, legend=""):
     """One block per line: the Polish text full width, English and the director's plan under it, then a grid of
     players with the measured end movement under each (green = agrees with the plan, red = against it)."""
-    h.append(f"<h3>{title}</h3>{intro}{legend}")
+    h.append(f"{title}{intro}{legend}")
     h.append("<div class=lines>")
     cj = json.load(open(d / "contours.json")) if (d / "contours.json").exists() else {}
 
@@ -179,47 +200,41 @@ def table_lines(title, intro, cols, d, legend=""):
 
 rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
+    begin("index", "rezyser", "Reżyser intonacji: 14 kwestii", order=10)
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
+    RZ_COLS = [("oryginał", "0-oryginal", "głos aktora z filmu, przycięty wg słów."),
+               ("rytm + wzorzec", "c-bank", "dotychczasowy faworyt: melodia Edge'a, akcenty i rytm aktora."),
+               ("reżyser na 25 %", "c-dirn25", "melodia z planu reżysera (etykiety pod tekstem) na spokojnej bazie."),
+               ("melodia wg wytycznych agenta", "c-dirg",
+                "agent opisuje melodię aktora słowami i pisze partyturę na polskie sylaby; końce fraz wg reżysera."),
+               ("głos Edge'a", "dirgpre", "to samo co „wg wytycznych”, przed podmianą głosu na aktora."),
+               ("nowe tłumaczenie na długość aktora", "c-dirgfit",
+                "ta sama ścieżka na tekście tłumaczonym w budżecie sylab = czas mowy aktora; tekst pod wykresem.")]
+    score = ", ".join(f"{c} {sc[n]}" for c, n, _ in RZ_COLS if n in sc)
     table_lines(
-        "Reżyser intonacji (2026-12-22 21:20, najnowsze)",
-        "<p>Pod każdym odtwarzaczem <b>melodia</b>: linia = wysokość głosu w czasie (w górę = wyżej, szara linia = "
-        "średnia wysokość tej kwestii, przerwy = cisza lub głoski bezdźwięczne); im ciemniejsza, tym głośniej. Pasek "
-        "pod spodem = głośność (ciemno = głośno, biało = cisza). Czas w wierszu na wspólnej "
-        "skali, więc dłuższa kwestia zajmuje szerzej.</p>"
-        "<ul><li><b>rytm + wzorzec</b>: dotychczasowy faworyt (melodia Edge'a, akcenty i rytm aktora).</li>"
-        "<li><b>reżyser na 25 %</b>: melodia z planu reżysera (etykiety pod tekstem) na spokojnej bazie.</li>"
-        "<li><b>melodia wg wytycznych agenta</b> (17:40, teraz we wszystkich kwestiach): agent dostaje melodię "
-        "aktora (ten sam pomiar co wykresik), pisze jej wytyczne słowami, potem partyturę na polskie sylaby "
-        "(wysokość na początku i końcu sylaby, jej długość). W 52 i 54 (reżyser: celowa melodia) trzyma się kształtu "
-        "aktora; w pozostałych bierze jego energię, ale końce fraz wg reżysera (polskie pytanie, stwierdzenie). "
-        "Każda fraza trwa tyle, co u aktora (bez jego długich pauz, najwyżej 1,6× dłużej niż Edge); z 4 podejść "
-        "podmiany głosu wybrane to, którego melodia jest najbliższa zamierzonej. Klipy oryginału przycięte wg słów "
-        "(wcześniej 9 z 14 zaczynało się za późno, np. 54 bez „They're”). Od 21:20: ostatnia samogłoska "
-        "dźwięczna (Edge szeptał „północ(y)”, „Barbar(o)”, więc końcowy ton nie miał na czym siedzieć), "
-        "załamanie głosu aktora w 7 pominięte, „w”/„z” bez samogłoski doklejone do następnej sylaby, "
-        "59 z własnym (szeptanym) nagraniem aktora jako wzorcem barwy.</li>"
-        "<li><b>głos Edge'a</b>: to samo przed podmianą głosu na głos aktora (Chatterbox).</li>"
-        "<li><b>nowe tłumaczenie na długość aktora</b> (21:45): ta sama ścieżka (reżyser, partytura agenta, podmiana "
-        "głosu), ale na nowym tekście: LLM tłumaczy z budżetem sylab = czas mowy aktora (bez pauz > 0,3 s) × tempo "
-        "polskiego głosu, widząc całą scenę; potem Edge mówi kwestię, mierzę czas i kwestie odstające o ponad 15 % "
-        "wracają do poprawki. Pod wykresikiem: nowy tekst i jego czas mowy względem aktora (przed rozciąganiem). "
-        "38 wybrane ręcznie (LLM dał „Barb, msza rano, no!”).</li></ul>"
-        + "<details><summary>Wytyczne agenta dla każdej kwestii</summary>" + "".join(
+        "",
+        "<p class=lead>Każda kwestia: tekst, angielski oryginał, plan reżysera (etykiety), potem kolumny:</p>"
+        "<ul class=legend>" + "".join(f"<li><b>{c}</b>: {html.escape(t)}</li>" for c, _, t in RZ_COLS) + "</ul>"
+        "<p><small><b>Wykres</b> pod odtwarzaczem: linia = wysokość głosu w czasie (szara = średnia kwestii), "
+        "ciemniej = głośniej; pasek = głośność. Kolumny jednej kwestii mają wspólną skalę czasu.<br>"
+        "<b>Koniec ±x st</b>: zmierzony ruch wysokości na ostatnich 0,12 s w półtonach (+ rośnie, − opada; +4 to "
+        "wyraźne pytanie). <span class='end ok'>zielony</span> = zgodnie z planem reżysera, "
+        "<span class='end bad'>czerwony</span> = wbrew."
+        + (f" Zgodnych na 14: {score}." if score else "") + "</small></p>"
+        "<details><summary>Wytyczne agenta dla każdej kwestii</summary>" + "".join(
             f"<p><small><b>{int(f.stem[6:])}:</b> " + " ".join(html.escape(g) for g in json.load(open(f))["guidelines"])
-            + "</small></p>" for f in sorted(rz.glob("score-*.json"))) + "</details>",
-        [("oryginał", "0-oryginal"), ("rytm + wzorzec", "c-bank"),
-         ("reżyser na 25 %", "c-dirn25"),
-         ("melodia wg wytycznych agenta", "c-dirg"), ("to samo, głos Edge'a (przed podmianą głosu)", "dirgpre"),
-         ("to samo, nowe tłumaczenie na długość aktora", "c-dirgfit")], rz,
-        "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
-        "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
-        "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "
-        "= zgodnie z planem (dla mono: płasko), <span class='end bad'>czerwony</span> = wbrew. Mierzy tylko sam koniec. "
-        f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, "
-        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, wg wytycznych {sc.get('c-dirg', '?')}.</small></p>")
+            + "</small></p>" for f in sorted(rz.glob("score-*.json"))) + "</details>"
+        "<details><summary>Historia zmian</summary><ul class=legend style='font-size:13px;color:#555'>"
+        "<li>17:40: melodia wg wytycznych agenta (partytura na sylaby, z 4 podejść podmiany głosu wybrane "
+        "najbliższe zamierzonej); klipy oryginału przycięte wg słów (wcześniej 9 z 14 zaczynało się za późno).</li>"
+        "<li>21:20: ostatnia samogłoska dźwięczna (Edge szeptał końcówki); załamanie głosu aktora w 7 pominięte; "
+        "„w”/„z” bez samogłoski doklejone do następnej sylaby; 59 z własnym nagraniem aktora jako wzorcem barwy.</li>"
+        "<li>21:45: nowe tłumaczenie na długość aktora (LLM widzi całą scenę, kwestie odstające o ponad 15 % wracają "
+        "do poprawki); 38 wybrane ręcznie.</li></ul></details>",
+        [(c, n) for c, n, _ in RZ_COLS], rz)
 mo = listen / "mono"
 if (mo / "rows.json").exists():
-    table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",
+    table("Monotonny lektor + intonacja aktora",
           "Baza: Edge spłaszczony do monotonu (styl reportażowy; zostają tylko drgania głosu krótsze niż ~40 ms), "
           "więc jego własne opadanie na końcu („Barbaro”) znika: pomiar na kwestii 52, ostatni kawałek słowa: aktor "
           "−0,6 półtonu, dotychczasowy rytm+wzorzec −3,6, nowe −1,2 / −0,7. Rytm jak w „rytm + wzorzec wg emocji” "
@@ -229,10 +244,10 @@ if (mo / "rows.json").exists():
           "teraz na dokładnych granicach słów (wav2vec2). Dwa tłumaczenia: stare i Sonnet pod melodię (tekst Sonnet po strzałce).",
           [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza v1", "c-phr1-old"),
            ("mono + słowa", "c-mword-old"), ("mono + fraza", "c-mphrase-old"),
-           ("Sonnet, mono + słowa", "c-mword-sonnet"), ("Sonnet, mono + fraza", "c-mphrase-sonnet")], mo)
+           ("Sonnet, mono + słowa", "c-mword-sonnet"), ("Sonnet, mono + fraza", "c-mphrase-sonnet")], mo, sub="22.12 12:05", order=51)
 sy = listen / "sylaby"
 if (sy / "rows.json").exists():
-    table("Aktorstwo sylaba w sylabę (2026-12-22 11:45)",
+    table("Aktorstwo sylaba w sylabę",
           "Nowe podejście. (1) Granice angielskich słów z wymuszonego wyrównania wav2vec2 zamiast z Whispera (Whisper "
           "mylił się o 0,2–0,3 s: „Barbara” zaczynała się u niego na „bra”; <a href='granice/index.html'>spektrogramy "
           "z trzema podziałami</a>), sylaby z pików głośności. (2) To samo angielskie zdanie czyta neutralny Edge EN; "
@@ -243,10 +258,10 @@ if (sy / "rows.json").exists():
           "odpowiadającego jej kawałka aktora wprost. „sylaby Δ”: polski Edge + tylko to, co aktor zagrał ponad neutralny "
           "Edge EN w tym miejscu słowa. Tempo stałe w obrębie sylaby. Tłumaczenie stare.",
           [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
-           ("stare + fraza v1", "c-phr1-old"), ("sylaby → aktor", "c-syll"), ("sylaby Δ → aktor", "c-sylld")], sy)
+           ("stare + fraza v1", "c-phr1-old"), ("sylaby → aktor", "c-syll"), ("sylaby Δ → aktor", "c-sylld")], sy, sub="22.12 11:45", order=52)
 fz = listen / "fraza"
 if (fz / "rows.json").exists():
-    table("Melodia całej frazy + rytm aktora (2026-12-22 10:10)",
+    table("Melodia całej frazy + rytm aktora",
           "Punkt wyjścia: „+ rytm, wzorzec wg emocji” (najlepsze dotąd). „fraza”: melodia całej kwestii idzie za "
           "aktorem w czasie (wygładzona), sparowane słowa są tylko kotwicami, więc słowa bez pary (np. „Już”) dostają "
           "melodię miejsca, w którym stoją, a nie Edge'a; v1: odcinki między kotwicami trwały tyle co u aktora "
@@ -255,32 +270,33 @@ if (fz / "rows.json").exists():
           "długości napisu, nigdy spowolniona. Trzy tłumaczenia: stare, pod melodię od Claude Sonnet i od Codex (gpt-6-luna).",
           [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
            ("stare + fraza v1 (skoki tempa)", "c-phr1-old"), ("stare + fraza v2", "c-phr-old"),
-           ("Sonnet + fraza v2", "c-phr-sonnet"), ("Codex + fraza v2", "c-phr-codex")], fz)
+           ("Sonnet + fraza v2", "c-phr-sonnet"), ("Codex + fraza v2", "c-phr-codex")], fz, sub="22.12 10:10", order=53)
 ml = listen / "melodia"
 if (ml / "rows.json").exists():
-    table("Tłumaczenie pod melodię (2026-12-22)",
+    table("Tłumaczenie pod melodię",
           "Tłumacz (Claude Sonnet) dostaje melodię oryginału słowo po słowie: sylaby, wysokość (low/mid/high/PEAK), "
           "ruch (rising/falling), pauzy, i pisze polską kwestię o podobnej liczbie sylab, z odpowiednikiem szczytu w tym "
           "samym miejscu frazy. Dalej to samo co w „+ rytm, wzorzec wg emocji”. Porównanie: stare tłumaczenie tą samą "
           "drogą.", [("oryginał", "0-oryginal"), ("stare tłumaczenie → aktor", "c-old"),
-                     ("pod melodię → aktor", "c-melody"), ("pod melodię (bez barwy)", "melody")], ml)
+                     ("pod melodię → aktor", "c-melody"), ("pod melodię (bez barwy)", "melody")], ml, order=56)
 if (ak / "0003-c-canora.wav").exists():
-    table("Nowe polskie źródła + barwa aktora (2026-12-22, najnowsze)",
+    table("Nowe polskie źródła + barwa aktora",
           "Canora: polski fine-tune Kokoro-82M (Apache-2.0, lokalnie na CPU, 2× szybciej niż czas rzeczywisty), głosy "
           "jakub / zofia. Edge Multilingual: Andrew/Brian (m), Ava/Emma (k) mówiące po polsku. „→ aktor”: Chatterbox VC, "
           "wzorzec ~10 s tej samej osoby.",
           [("oryginał", "0-oryginal"), ("Canora", "canora"), ("Canora → aktor", "c-canora"), ("Andrew/Ava", "ml0"),
-           ("→ aktor", "c-ml0"), ("Brian/Emma", "ml1"), ("→ aktor", "c-ml1")])
+           ("→ aktor", "c-ml0"), ("Brian/Emma", "ml1"), ("→ aktor", "c-ml1")], anchor="zrodla", order=62)
 if (ak / "0003-ctx.wav").exists():
-    table("Kwestia czytana w kontekście (2026-12-22, najnowsze)",
+    table("Kwestia czytana w kontekście",
           "Edge dostaje poprzednią kwestię + tę + następną jako jeden tekst, a z wyniku wycinamy tylko tę kwestię "
           "(czasy słów z Edge). Pytanie: czy otoczenie poprawia intonację?",
           [("oryginał", "0-oryginal"), ("Edge sama kwestia", "edge"), ("Edge w kontekście", "ctx"),
-           ("sama → aktor", "c-pool"), ("w kontekście → aktor", "c-ctx")])
+           ("sama → aktor", "c-pool"), ("w kontekście → aktor", "c-ctx")], anchor="kontekst", order=63)
 
 cb = listen / "chatterbox"
 if (cb / "rows.json").exists():
-    h.append("<h2>Chatterbox Multilingual na GTX 970 (jmpc): emocja z oryginału</h2><p><small>"
+    begin("arch", "chatterbox", "Chatterbox Multilingual na GTX 970 (jmpc): emocja z oryginału", "21/22.12", order=70)
+    h.append("<p><small>"
              "<b>płasko</b>: wbudowany głos; <b>z głośności</b>: głos aktora, poziom emocji (exaggeration) ustawiony z "
              "głośności oryginału; <b>z kwestii</b>: próbką głosu jest ta sama kwestia aktora (styl i emocja z niej). "
              "Szybkość: 1,3–2,5 × czas nagrania (wolniej niż czas rzeczywisty), 3,3 GB pamięci karty.</small></p>"
@@ -294,7 +310,8 @@ if (cb / "rows.json").exists():
 
 it = listen / "intonacja"
 if (it / "report.json").exists():
-    h.append("<h2>Intonacja: Edge TTS + prozodia aktora (eksperyment)</h2><p><small>Dla każdej kwestii: oryginał (głos "
+    begin("arch", "intonacja", "Intonacja: Edge TTS + prozodia aktora", "21/22.12", order=71)
+    h.append("<p><small>Dla każdej kwestii: oryginał (głos "
              "aktora wyciągnięty z filmu), surowy Edge TTS, <b>energia</b> (polska melodia z TTS, ale wysokość "
              "względem normy aktora, rozpiętość i głośność z oryginału) i <b>krzywa</b> (cały kontur wysokości "
              "aktora rozciągnięty na polskie zdanie), <b>nacisk</b> (energia + akcent na 1–2 słowach: wysokość +3 półtony, "
@@ -316,7 +333,8 @@ if (it / "report.json").exists():
 v2 = listen / "voices2"
 if v2.exists():
     lab = {"edge": "Edge TTS (online, Microsoft)", "supertonic3": "Supertonic 3 (lokalnie, CPU)", "piper": "Piper (obecny)"}
-    h.append("<h2>Bardziej naturalne głosy: to samo zdanie</h2><p><small>„Zmianę czasu powinni zrobić pierwszego dnia "
+    begin("arch", "voices2", "Bardziej naturalne głosy: to samo zdanie", "21.12", order=72)
+    h.append("<p><small>„Zmianę czasu powinni zrobić pierwszego dnia "
              "lata. Jest ósma, a wciąż jest jasno. Matka chce pamiętać, a my jedziemy dwieście mil.” "
              "Supertonic: głosy 0–4 żeńskie, 5–9 męskie (z wysokości głosu).</small></p><table>")
     for f in sorted(v2.iterdir(), key=lambda f: (not f.name.startswith("edge"), f.name)):
@@ -324,7 +342,11 @@ if v2.exists():
                  f"<td style='width:60%'><audio class=wide controls preload=none src='voices2/{f.name}'></audio></td></tr>")
     h.append("</table>")
 
-h.append("<h2>Te same zdania, różne głosy</h2><table><tr><th>głos</th><th>RTF</th><th>WER</th>")
+begin("arch", "glosy", "Te same zdania, różne głosy (RTF, WER)", "21.12", order=73)
+h.append("<p><small>RTF = czas syntezy ÷ długość nagrania (mniej = szybciej; poniżej 1 = szybciej niż czas "
+         "rzeczywisty). WER = odsetek słów, których Whisper medium nie rozpoznał (mniej = wyraźniej). Wszystko "
+         "zmierzone na laptopie (i7-1265U), chyba że nazwa zaczyna się od jmpc.</small></p>"
+         "<table><tr><th>głos</th><th>RTF</th><th>WER</th>")
 h += [f"<th>{html.escape(corpus[i])}</th>" for i in PICK]
 h.append("</tr>")
 for d, s, a in rows:
@@ -337,14 +359,17 @@ h.append("</table>")
 
 ref = base / "src" / "pocket-pl" / "reference.wav"
 if ref.exists():
-    h.append("<h2>Próbka, z której Pocket TTS sklonował głos (reference.wav z karty modelu)</h2>"
-             "<p><audio controls preload=none src='../src/pocket-pl/reference.wav'></audio> "
+    begin("arch", "pocket-ref", "Próbka, z której Pocket TTS sklonował głos (reference.wav z karty modelu)", "21.12",
+          order=74)
+    h.append("<p><audio controls preload=none src='../src/pocket-pl/reference.wav'></audio> "
              "<small>Każdy plik WAV może być takim głosem; tę samą próbkę dostaną Chatterbox i konwersja barwy "
              "w nocy na jmpc.</small></p>")
 
 card = listen / "pocket-card"
 if card.exists():
-    h.append("<h2>Pocket TTS po polsku: próbki z karty modelu (opublikowane przez autora, nie nasz pomiar)</h2><table>")
+    begin("arch", "pocket-card", "Pocket TTS po polsku: próbki z karty modelu (autora, nie nasz pomiar)", "21.12",
+          order=75)
+    h.append("<table>")
     texts = {}
     if (card / "texts.txt").exists():
         texts = dict(l.split("\t", 1) for l in (card / "texts.txt").read_text(encoding="utf-8").splitlines() if "\t" in l)
@@ -353,17 +378,32 @@ if card.exists():
                  f"<td><audio controls preload=none src='pocket-card/{w.name}'></audio></td></tr>")
     h.append("</table>")
 
-# owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
-ACTIVE = ("Lektor na filmie", "Reżyser intonacji", "Monotonny lektor")
-page = "\n".join(h)
-parts = re.split(r"(?=<h[23]>)", page)
-out = [parts[0]]
-for blk in parts[1:]:
-    m = re.match(r"<(h[23])>(.*?)</\1>", blk, re.S)
-    if not m or any(a in m[2] for a in ACTIVE):
-        out.append(blk)
-        continue
-    tag, title = m[1], re.sub(r"\s*\(najnowsze\)|,? najnowsze,?|najnowsze, ", "", m[2]).replace("()", "")
-    out.append(f"<details><summary><{tag} style='display:inline'>{title}</{tag}></summary>{blk[m.end():]}</details>")
-(listen / "index.html").write_text("\n".join(out), encoding="utf-8")
-print(listen / "index.html")
+# owner, 2026-12-22: index.html = current work (director table, then full-length tracks); every older experiment goes
+# to archiwum.html, one collapsed block each, newest first. Nothing linked before may drop off both pages.
+SECTIONS.sort(key=lambda x: x[0])
+TITLE = "lektor: odsłuch"
+idx = [x for x in SECTIONS if x[1] == "index"]
+arc = [x for x in SECTIONS if x[1] == "arch"]
+head = lambda t: f"<!DOCTYPE html><html lang=pl><meta charset=utf-8><title>{t}</title>{CSS}"
+
+page = [head(TITLE), f"<h1>{TITLE}</h1>",
+        "<p class=lead>Polski lektor i dubbing na filmie z domeny publicznej (<i>Noc żywych trupów</i>, 1968). "
+        "Na górze bieżąca praca: intonacja 14 kwestii w kilku wariantach. Niżej całe sceny. "
+        "Starsze eksperymenty (akcent, barwa, głosy TTS) są w archiwum.</p>",
+        "<nav class=toc>" + "".join(f"<a href='#{a}'>{html.escape(t)}</a>" for _, _, a, t, _, _ in idx)
+        + f"<a href='archiwum.html'>Archiwum ({len(arc)} eksperymentów) →</a></nav>"]
+for _, _, a, t, sub, body in idx:
+    page.append(f"<h2 id={a}>{html.escape(t)}</h2>")
+    page += body
+page.append(f"<h2 id=archiwum>Archiwum</h2><p><a href='archiwum.html'>Starsze eksperymenty ({len(arc)}) →</a></p>")
+(listen / "index.html").write_text("\n".join(page), encoding="utf-8")
+
+page = [head(TITLE + ": archiwum"), f"<h1>{TITLE}: archiwum</h1>",
+        "<p class=lead><a href='index.html'>← bieżąca praca</a>. Eksperymenty, których już nie rozwijamy, od "
+        "najnowszego. Każdy jest zwinięty: kliknij tytuł, żeby rozwinąć.</p>"]
+for _, _, a, t, sub, body in arc:
+    page.append(f"<details class=arch id={a}><summary>{html.escape(t)} <small>{html.escape(sub)}</small></summary>")
+    page += body
+    page.append("</details>")
+(listen / "archiwum.html").write_text("\n".join(page), encoding="utf-8")
+print(listen / "index.html", listen / "archiwum.html")

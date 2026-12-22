@@ -302,12 +302,22 @@ def en_fa(a):
     plan = {str(ln["id"]): ln for ln in json.load(open(a.plan))["lines"]}
     out = Path(a.out)
     enw = json.load(open(out / "en_words.json"))
+    # the neighbours' words are aligned too and then dropped (owner, 21:57: line 5's clip began with "drive back",
+    # the end of line 4, and the alignment stretched "We're" over it: 0.6 s, "x4.8", which the agent then
+    # carried onto "W domu"); the window reaches 1.2 s into the neighbours so their words have audio to sit on
+    order = sorted(plan.values(), key=lambda l_: l_["start"])
+    nb = {str(l_["id"]): ((order[k - 1].get("text") or "").split()[-3:] if k else [],
+                          (order[k + 1].get("text") or "").split()[:3] if k + 1 < len(order) else [])
+          for k, l_ in enumerate(order)}
     res = {}
     for i, words in enw.items():
         ln = plan[i]
+        pre, post = nb.get(i, ([], []))
+        n_pre = len(pre)
         s0 = max(0.0, ln["start"] - 0.3)
-        s0 = min(s0, words[0][1] - 0.2) if words else s0
-        dur = max(ln["end"] + 0.3, words[-1][2] + 0.4) - s0
+        s0 = max(0.0, (min(s0, words[0][1] - 0.2) if words else s0) - 1.2)
+        dur = max(ln["end"] + 0.3, words[-1][2] + 0.4) + 1.2 - s0
+        words = [(w, None, None) for w in pre] + list(words) + [(w, None, None) for w in post]
         raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(s0), "-t", str(dur), "-i", a.vocals, "-ac", "1",
                               "-ar", str(BUNDLE.sample_rate), "-f", "f32le", "-"], capture_output=True, check=True).stdout
         wav = torch.from_numpy(np.frombuffer(raw, np.float32).copy())[None]
@@ -340,6 +350,7 @@ def en_fa(a):
                 out_w.append((w, round(s0 + seg[0][0] * fr, 3), round(s0 + (seg[-1][1] + 1) * fr, 3)))
             else:
                 out_w.append((w, ws, we))
+        out_w = out_w[n_pre:len(out_w) - len(post)]
         res[i] = out_w
         print(i, [(w, round(ws_ - s0, 2), round(we_ - s0, 2)) for w, ws_, we_ in out_w], flush=True)
     (out / "en_words_fa.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
@@ -1413,8 +1424,19 @@ def build(a):
                                           [(round(w_[1], 2), round(w_[2], 2)) for w_ in words2][-3:], file=sys.stderr)
                                 gy = [float(np.clip(p_[1], -10, min(10.0, med_s + 5) if k_ >= len(pts) - 4 else 10.0))
                                       for k_, p_ in enumerate(pts)]  # 2 points per syllable: the last 4 = 2 syllables
-                                fac0 = lambda t: next((float(np.clip(ff, 0.7, 2.0)) for (k, t_, b0, b1), (_, _, ff)
-                                                       in zip(sylls, score) if b0 <= t < b1), 1.0)
+                                # syllable lengths: no longer the LLM's factors (owner, 21:57: "some syllables drawn
+                                # out, some cut short, I don't get it": "niedzieeele"); Polish rhythm instead: even,
+                                # the stressed (penultimate) syllable of a word x1.1, a phrase's last syllable x1.25;
+                                # the phrase as a whole is then scaled to the actor's length below
+                                pe_ = {min(max(int(ph["words"][1]), 0), len(words2) - 1) for ph in dplan.get("phrases") or []}
+                                pe_.add(len(words2) - 1)
+                                sf_ = []
+                                for n_, (k, t_, b0, b1) in enumerate(sylls):
+                                    last_ = n_ + 1 == len(sylls) or sylls[n_ + 1][0] != k
+                                    pen_ = n_ + 1 < len(sylls) and sylls[n_ + 1][0] == k and (
+                                        n_ + 2 == len(sylls) or sylls[n_ + 2][0] != k)
+                                    sf_.append(1.25 if last_ and k in pe_ else 1.1 if pen_ else 1.0)
+                                fac0 = lambda t: next((f_ for (k, t_, b0, b1), f_ in zip(sylls, sf_) if b0 <= t < b1), 1.0)
                                 # each phrase as long as the actor's (owner, 17:11: "Idą po ciebie" too quick: the
                                 # actor's "They're coming to get you" 1.45 s, ours 0.90 s; the LLM had read it as
                                 # "fast and light"); the LLM's factors only share the time out inside the phrase:

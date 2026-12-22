@@ -150,3 +150,20 @@ the line there, and only then writes the melody score. The actor's melody is a r
 what serves the situation, change what in Polish would mean something else (a rise that sounds like a question; a
 taunt that sounds like help). Goal: neither stiff ("drętwo") nor pushy ("nachalnie"). Case that showed it: line 54
 cut before "They're" reads "Coming for you, Barbra" = "I'm coming for you (to help)", the opposite of the taunt.
+
+## Dub translation needs a length budget (owner, 2026-12-22 18:46)
+
+Line 42: "Do you remember one time when we were small, we were out here?" (13 words, ~2.8 s of speech) became
+"Pamiętasz, jak byliśmy tu mali?" (9 syllables). No melody adaptation can fit a long rambling English line onto a
+short Polish one: the shape has to be squeezed (wide jumps per syllable) or the Polish stretched (drawl). A dub
+translation (unlike lektor) should aim at roughly the original's syllable count and keep its phrase breaks
+(isochrony), e.g. "Pamiętasz, jak kiedyś, jako dzieci, przyjeżdżaliśmy tutaj?". The translator prompt should get the
+actor's syllable count and phrase lengths per line.
+
+## Input hygiene found by listening (owner, 2026-12-22 17:49-18:46)
+
+ASR cues from archive.org are off: 9 of 14 started after the first word, one held the next line's first words (42),
+one a sound effect (42), one another speaker's shout missing from the cues (59, "John!"), one a noise after the last
+word (38). Fixed in bench: clip = the aligned words (not the cue), words spelling the neighbouring cue dropped, another
+speaker cut by pitch (> 12 st over the speaker's median), last word ends with its voice, pitch frames without harmonics
+(HNR < 2 dB) dropped. Full fix: our own ASR + diarization + speaker-embedding check per segment.

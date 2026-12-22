@@ -98,10 +98,19 @@ if (sl / "rows.json").exists():
           "LLM paruje polskie słowa z angielskimi („Dżoni” ↔ „John”), Whisper daje czasy angielskich słów w oryginale, "
           "Edge czasy polskich. Każde polskie słowo dostaje wysokość i głośność swojego angielskiego odpowiednika "
           "(względem reszty kwestii), ruch wewnątrz słowa zostaje z Edge'a. „poziom”: tylko wysokość całej kwestii "
-          "(jak w dubbingu ze stałym profilem). „słowa + kształt” (nowe): w sparowanym słowie także ruch wysokości angielskiego słowa (wznoszenie, opadanie), 30 % ruchu Edge'a zostaje dla polskich sylab. Wszystkie „→ aktor”: Chatterbox VC ze stałym profilem postaci.",
+          "(jak w dubbingu ze stałym profilem). „słowa + kształt” (nowe): w sparowanym słowie także ruch wysokości angielskiego słowa (wznoszenie, opadanie), 30 % ruchu Edge'a zostaje dla polskich sylab. „szczyt na akcent”: szczyt angielskiego słowa trafia w polską akcentowaną (przedostatnią) sylabę. „rytm i pauzy”: pauzy między słowami jak cisze aktora, słowa, które aktor przeciąga, też przeciągnięte. „wzorzec wg emocji”: zamiast jednego wzorca postać ma trzy (spokój / podniesiony / krzyk) z własnych kwestii, kwestia dostaje najbliższy. Wszystkie „→ aktor”: Chatterbox VC ze stałym profilem postaci.",
           [("oryginał", "0-oryginal"), ("Edge surowy → aktor", "c-raw"), ("poziom → aktor", "c-level"),
-           ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"), ("słowa (bez barwy)", "words"),
-           ("słowa + kształt (bez barwy)", "shape")], sl)
+           ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
+           ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
+           ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+ml = listen / "melodia"
+if (ml / "rows.json").exists():
+    table("Tłumaczenie pod melodię (2026-12-22, najnowsze)",
+          "Tłumacz (Claude Sonnet) dostaje melodię oryginału słowo po słowie: sylaby, wysokość (low/mid/high/PEAK), "
+          "ruch (rising/falling), pauzy, i pisze polską kwestię o podobnej liczbie sylab, z odpowiednikiem szczytu w tym "
+          "samym miejscu frazy. Dalej to samo co w „+ rytm, wzorzec wg emocji”. Porównanie: stare tłumaczenie tą samą "
+          "drogą.", [("oryginał", "0-oryginal"), ("stare tłumaczenie → aktor", "c-old"),
+                     ("pod melodię → aktor", "c-melody"), ("pod melodię (bez barwy)", "melody")], ml)
 if (ak / "0003-c-canora.wav").exists():
     table("Nowe polskie źródła + barwa aktora (2026-12-22, najnowsze)",
           "Canora: polski fine-tune Kokoro-82M (Apache-2.0, lokalnie na CPU, 2× szybciej niż czas rzeczywisty), głosy "
@@ -192,7 +201,7 @@ if card.exists():
     h.append("</table>")
 
 # owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
-ACTIVE = ("Lektor na filmie", "Intonacja słowo w słowo")
+ACTIVE = ("Lektor na filmie", "Intonacja słowo w słowo", "Tłumaczenie pod melodię")
 import re
 page = "\n".join(h)
 parts = re.split(r"(?=<h[23]>)", page)

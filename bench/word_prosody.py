@@ -26,6 +26,39 @@ a name for a name, a verb for its verb), or null when it has no English counterp
 Reply with only a JSON object {{"<line id>": [en index or null for each Polish word, in order], ...}}."""
 
 
+VOWELS = "aeiouyąęó"
+
+
+def stress_pos(word):
+    """Where in a Polish word (0..1, by letters) the stressed syllable's vowel sits: the penultimate syllable, or the
+    only one. "i" before a vowel is a glide (ciebie = cie-bie)."""
+    w = re.sub(r"[^\wąćęłńóśźż]", "", word.lower())
+    nuc = [k for k, c in enumerate(w) if c in VOWELS and not (c == "i" and k + 1 < len(w) and w[k + 1] in VOWELS)]
+    if not nuc:
+        return 0.5
+    k = nuc[-2] if len(nuc) >= 2 else nuc[0]
+    return (k + 0.5) / len(w)
+
+
+def resynth_full(snd, f0_fn, dur_points):
+    """PSOLA with a new pitch tier and a duration tier [(t, factor)] (both in the input's time)."""
+    from parselmouth.praat import call
+    m = call(snd, "To Manipulation", 0.01, 70, 500)
+    old = call(m, "Extract pitch tier")
+    n = call(old, "Get number of points")
+    new = call("Create PitchTier", "new", snd.xmin, snd.xmax)
+    for k in range(1, n + 1):
+        t = call(old, "Get time from index", k)
+        call(new, "Add point", t, float(f0_fn(t, call(old, "Get value at index", k))))
+    call([m, new], "Replace pitch tier")
+    if dur_points:
+        dt = call("Create DurationTier", "dur", snd.xmin, snd.xmax)
+        for t, f in dur_points:
+            call(dt, "Add point", float(t), float(f))
+        call([m, dt], "Replace duration tier")
+    return call(m, "Get resynthesis (overlap-add)")
+
+
 def en(a):
     from faster_whisper import WhisperModel
     m = WhisperModel("medium", device="cpu", compute_type="int8")
@@ -172,6 +205,92 @@ def build(a):
             snd = parselmouth.Sound(snd.values[0] * 10 ** (a.amount * np.interp(tt, cent, ddb) / 20),
                                     snd.sampling_frequency)
         save(snd, out / f"{int(i):04d}-shape.wav", gain)
+
+        # "stress" (idea 1): as "shape", but the English word's pitch peak lands on the Polish stressed syllable
+        # (time warp through [0, peak] -> [0, stressed vowel]) instead of a linear stretch over the word
+        peaks = [float(pos[int(np.argmax(val))]) if val.max() - val.min() >= 2 else None
+                 for pos, val in (sh if sh is not None else (np.zeros(1), np.zeros(1)) for sh in shapes)]
+
+        def make_spans(words_pl):
+            sp = []
+            for k, (w, s_, e_) in enumerate(words_pl):
+                j = al[k] if k < len(al) else None
+                if j is not None and j < len(shapes) and shapes[j] is not None and lev_t[k][0] is not None:
+                    sp.append((s_, e_, shapes[j], lev_t[k][0], peaks[j], stress_pos(w)))
+            return sp
+
+        def stress_fn(sp, offset_fn):
+            def f(t, hz):
+                st = 12 * np.log2(hz)
+                for s_, e_, (pos, val), wmed, pk, q in sp:
+                    if s_ <= t <= e_:
+                        x = (t - s_) / max(e_ - s_, 1e-3)
+                        if pk is not None and 0.05 < q < 0.95:
+                            x = float(np.interp(x, [0, q, 1], [0, pk, 1]))
+                        en_rel = float(np.interp(x, pos, val))
+                        return 2 ** ((stt["med"] + shift + a.amount * en_rel + 0.3 * (st - wmed)) / 12)
+                return 2 ** ((st + shift + a.amount * offset_fn(t)) / 12)
+            return f
+
+        def loud(snd_, cent_):
+            if not cent_:
+                return snd_
+            tt = np.arange(len(snd_.values[0])) / snd_.sampling_frequency
+            return parselmouth.Sound(snd_.values[0] * 10 ** (a.amount * np.interp(tt, cent_, ddb) / 20),
+                                     snd_.sampling_frequency)
+        save(loud(resynth(tts, stress_fn(make_spans(plw[i]), off)), cent), out / f"{int(i):04d}-stress.wav", gain)
+
+        # "timing" (idea 2): pauses between words as long as the actor's silences between their English words, and
+        # words the actor stretches (relative to the line) stretched too, half-way, 0.8-1.3x; then "stress" on top
+        sr = tts.sampling_frequency
+        x = tts.values[0].copy()
+        thr = so["db"] - 25
+        hop = int(0.01 * orig.sampling_frequency)
+        ox = orig.values[0]
+
+        def silence(t0, t1):  # seconds of near-silence in the original between t0 and t1
+            if t1 <= t0:
+                return 0.0
+            seg = ox[int(t0 * orig.sampling_frequency):int(t1 * orig.sampling_frequency)]
+            fr = [seg[k:k + hop] for k in range(0, len(seg) - hop, hop)]
+            return 0.01 * sum(1 for f_ in fr if db_of(f_) < thr)
+        words2, shift_t, pieces, last = [], 0.0, [], 0
+        for k, (w, s_, e_) in enumerate(plw[i]):
+            if k:
+                pe = plw[i][k - 1][2]
+                g_pl = max(s_ - pe, 0.0)
+                jp, jc = (al[k - 1] if k - 1 < len(al) else None), (al[k] if k < len(al) else None)
+                if jp is not None and jc is not None and jc > jp and jc < len(orig_words):
+                    target = min(silence(orig_words[jp][2], orig_words[jc][1]), 0.8)
+                    cut = int((pe + g_pl / 2) * sr)
+                    if target > g_pl + 0.08:
+                        pieces += [x[last:cut], np.zeros(int((target - g_pl) * sr))]
+                        last = cut
+                        shift_t += target - g_pl
+                    elif target < g_pl - 0.1 and g_pl > 0.15:
+                        rm = g_pl - max(target, 0.05)
+                        pieces.append(x[last:cut - int(rm * sr / 2)])
+                        last = cut + int(rm * sr / 2)
+                        shift_t -= rm
+            words2.append((w, s_ + shift_t, e_ + shift_t))
+        pieces.append(x[last:])
+        tts2 = parselmouth.Sound(np.concatenate(pieces), sr)
+        en_speech = sum(e_ - s_ for _, s_, e_ in orig_words) or 1.0
+        pl_speech = sum(e_ - s_ for _, s_, e_ in words2) or 1.0
+        durs = []
+        for k, (w, s_, e_) in enumerate(words2):
+            j = al[k] if k < len(al) else None
+            if j is None or j >= len(orig_words) or e_ - s_ < 0.05:
+                continue
+            ratio = ((orig_words[j][2] - orig_words[j][1]) / en_speech) / ((e_ - s_) / pl_speech)
+            f_ = float(np.clip(ratio ** 0.5, 0.8, 1.3))
+            durs += [(s_ + 0.005, f_), (e_ - 0.005, f_)]
+        cent2 = [c + (words2[k][1] - plw[i][k][1]) for c, k in zip(cent, [k for k in range(len(plw[i]))
+                 if (al[k] if k < len(al) else None) is not None and al[k] < len(lev_o) and lev_o[al[k]][0]
+                 is not None and lev_t[k][0] is not None])]
+        off2 = (lambda t: float(np.interp(t, cent2, dst))) if cent2 else (lambda t: 0.0)
+        snd = resynth_full(tts2, stress_fn(make_spans(words2), off2), durs)
+        save(loud(snd, cent2), out / f"{int(i):04d}-timing.wav", gain)
         pairs = [(plw[i][k][0], enw[i][al[k]][0] if k < len(al) and al[k] is not None and al[k] < len(enw[i])
                   else None) for k in range(len(plw[i]))]
         report.append({"id": int(i), "say": ln["say"], "pairs": pairs, "pitch_offsets_st": [round(float(x), 1)

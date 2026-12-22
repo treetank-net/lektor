@@ -138,3 +138,14 @@ $B/venv/mos/bin/python bench/naturalness_formants.py REF_BANK REF_WAVDIR CLIPS_B
 ```
 Data: `$B/learn/mos/` (scores_small.json, scores_edgecut.json, aligned/bank.jsonl, aligned_scores.json,
 spectral_scores.json, prosody_ref_nemo.json).
+
+## UTMOS vs the owner's ear (blind A/B, 2026-12-23 00:34, `bench/blind_page.py`, 14 pairs of the same nEMO sentence, one listener)
+
+- Overall agreement 7 of 13 decided pairs (1 tie): chance level.
+- UTMOS gap >= 0.5: 5 of 6 agree. Gap < 0.5: 2 of 7. (Split made after seeing the data; small n.)
+- Human vs Edge/VC: owner chose the human in 4 of 4 decided pairs, UTMOS in 1 of 4.
+- Edge + human melody and tempo, before vs after VC: owner chose after-VC 3 of 3, UTMOS too.
+- Human vs after-VC: 1 tie, 1 human (borderline). Edge vs after-VC: 1 each. Edge vs Edge + human melody without VC: Edge 2 of 2.
+  Human melody vs flat melody: human melody 2 of 2.
+- Use: UTMOS only flags large processing damage between versions of one sentence. It must not judge how human or how well
+  acted a clip is, nor rank small differences. Those go to a blind A/B page.

@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import parselmouth
 
+from pitch_track import track
+
 d = Path(sys.argv[1])
 ids, cols = sys.argv[2].split(","), sys.argv[3].split(",")
 out = {}
@@ -18,27 +20,19 @@ for i in ids:
         if not f.exists():
             continue
         snd = parselmouth.Sound(str(f))
-        # (owner, 16:37: the quieter second half of line 57 drew no line) Praat's default voicing threshold 0.45 found
-        # pitch in 55 % of its frames, 0.25 in 90 %; frames over 30 dB under the loudest are not counted (noise)
-        p = snd.to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=500, voicing_threshold=0.25,
-                            silence_threshold=0.02)
-        t, hz = p.xs(), p.selected_array["frequency"]
-        it = snd.to_intensity(minimum_pitch=100, time_step=0.01)
-        db = np.array([it.get_value(x) or -100 for x in t])
-        v = (hz > 0) & (db > np.nanmax(db) - 30)
-        hz = np.where(v, hz, 0)
-        if v.sum() < 5:
+        # the same tracker the score LLM reads (bench/pitch_track.py: fills loud holes, folds octave errors)
+        t, hz, db = track(snd)
+        if (hz > 0).sum() < 5:
             continue
-        st = np.full_like(hz, np.nan)
-        st[v] = 12 * np.log2(hz[v])
+        st = np.where(hz > 0, 12 * np.log2(np.where(hz > 0, hz, 1.0)), np.nan)
         med = float(np.nanmedian(st))
         st -= med
-        st[np.abs(st) > 9] = np.nan  # octave jumps / hiss
         sm = st.copy()  # 5-frame median, gaps kept
         for k in range(len(st)):
             w = st[max(k - 2, 0):k + 3]
             sm[k] = np.nanmedian(w) if np.isfinite(st[k]) and np.isfinite(w).sum() >= 2 else np.nan
-        out.setdefault(str(int(i)), {})[c] = [[round(float(a), 2), None if not np.isfinite(b) else round(float(b), 1)]
-                                              for a, b in zip(t, sm)]
+        # [time, semitones or None, loudness in dB under the clip's loudest (0 = loudest)]
+        out.setdefault(str(int(i)), {})[c] = [[round(float(a), 2), None if not np.isfinite(b) else round(float(b), 1),
+                                               round(float(max(x, -60)), 0)] for a, b, x in zip(t, sm, db)]
 (d / "contours.json").write_text(json.dumps(out))
 print(len(out), "lines")

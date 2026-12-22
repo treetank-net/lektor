@@ -74,24 +74,11 @@ def pl_vowel_pos(word):
 
 
 def f0_sensitive(snd):
-    """Pitch for the ACTOR's track (owner, 16:37: quiet stretches drew no melody): voicing threshold 0.25 instead of
-    Praat's 0.45 (line 57: 55 % -> 90 % of frames), frames over 30 dB under the loudest dropped (noise)."""
-    p = snd.to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=500, voicing_threshold=0.25,
-                        silence_threshold=0.02)
-    t, f = p.xs(), p.selected_array["frequency"]
-    it = snd.to_intensity(minimum_pitch=100, time_step=0.01)
-    db = np.array([it.get_value(x) or -100 for x in t])
-    db = np.nan_to_num(db, nan=-100.0)
-    f = np.where(db > np.max(db) - 30, f, 0.0)
-    # octave errors: a frame more than 7 st off the median of its voiced neighbours (+-0.15 s) is dropped
-    st = np.where(f > 0, 12 * np.log2(np.where(f > 0, f, 1.0)), np.nan)
-    out = f.copy()
-    for k in range(len(f)):
-        if f[k] > 0:
-            w = st[max(k - 15, 0):k + 16]
-            if np.isfinite(w).sum() >= 5 and abs(st[k] - np.nanmedian(w)) > 7:
-                out[k] = 0.0
-    return t, out
+    """Pitch for the ACTOR's track, from bench/pitch_track.py, the same tracker the melody sketches on the listening
+    page use (owner, 16:59: the LLM infers the target melody from these numbers, so they must match what he sees)."""
+    from pitch_track import track
+    t, hz, _ = track(snd)
+    return t, hz
 
 
 def pl_syllables(word):

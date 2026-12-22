@@ -127,24 +127,23 @@ def table_lines(title, intro, cols, d, legend=""):
     cj = json.load(open(d / "contours.json")) if (d / "contours.json").exists() else {}
 
     def sketch(pts, dur):
-        """The melody as a line (semitones against the clip's median, -8..+8), time on a scale shared by the row."""
-        W, H = 300, 60
+        """The melody as a line (semitones against the clip's median, -8..+8), darker = louder; under it a loudness
+        strip (darker = louder, white = silence); time on a scale shared by the row."""
+        W, H, S = 300, 60, 8
         X = lambda t: t / dur * W
-        Y = lambda v: H / 2 - max(min(v, 8), -8) / 8 * (H / 2 - 3)
-        segs, cur = [], []
-        for t, v in pts:
-            if v is None:
-                if len(cur) > 1:
-                    segs.append(cur)
-                cur = []
-            else:
-                cur.append(f"{X(t):.1f},{Y(v):.1f}")
-        if len(cur) > 1:
-            segs.append(cur)
-        return (f"<svg viewBox='0 0 {W} {H}' preserveAspectRatio=none style='width:100%;height:60px;background:#fafafa'>"
-                f"<line x1=0 x2={W} y1={H / 2} y2={H / 2} stroke='#ddd' />"
-                + "".join(f"<polyline points='{' '.join(sg)}' fill=none stroke='#111' stroke-width=2.5 "
-                          f"stroke-linejoin=round vector-effect=non-scaling-stroke />" for sg in segs) + "</svg>")
+        Y = lambda v: (H - S) / 2 - max(min(v, 8), -8) / 8 * ((H - S) / 2 - 3)
+        ink = lambda db: max(0.08, min(1.0, (db + 30) / 30))
+        el = [f"<line x1=0 x2={W} y1={(H - S) / 2} y2={(H - S) / 2} stroke='#ddd' />"]
+        for p0, p1 in zip(pts[::2], pts[2::2]):
+            if p0[1] is not None and p1[1] is not None and p1[0] - p0[0] < 0.05:
+                el.append(f"<line x1={X(p0[0]):.1f} y1={Y(p0[1]):.1f} x2={X(p1[0]):.1f} y2={Y(p1[1]):.1f} "
+                          f"stroke='#000' stroke-opacity={ink(p0[2] if len(p0) > 2 else 0):.2f} stroke-width=3 "
+                          f"stroke-linecap=round vector-effect=non-scaling-stroke />")
+            if len(p0) > 2:
+                el.append(f"<rect x={X(p0[0]):.1f} y={H - S} width={X(p1[0]) - X(p0[0]) + 0.3:.1f} height={S} "
+                          f"fill='#000' fill-opacity={ink(p0[2]) * 0.7:.2f} />")
+        return (f"<svg viewBox='0 0 {W} {H}' preserveAspectRatio=none style='width:100%;height:64px;background:#fafafa'>"
+                + "".join(el) + "</svg>")
     for r in json.load(open(d / "rows2.json")):
         i = r["id"]
         cl = cj.get(str(i), {})
@@ -176,8 +175,9 @@ if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
         "Reżyser intonacji (2026-12-22 16:50, najnowsze)",
-        "<p>Pod każdym odtwarzaczem <b>melodia</b>: czarna linia = wysokość głosu w czasie (w górę = wyżej, szara "
-        "linia = średnia wysokość tej kwestii, przerwy = cisza lub głoski bezdźwięczne). Czas w wierszu na wspólnej "
+        "<p>Pod każdym odtwarzaczem <b>melodia</b>: linia = wysokość głosu w czasie (w górę = wyżej, szara linia = "
+        "średnia wysokość tej kwestii, przerwy = cisza lub głoski bezdźwięczne); im ciemniejsza, tym głośniej. Pasek "
+        "pod spodem = głośność (ciemno = głośno, biało = cisza). Czas w wierszu na wspólnej "
         "skali, więc dłuższa kwestia zajmuje szerzej.</p>"
         "<ul><li><b>rytm + wzorzec</b>: dotychczasowy faworyt (melodia Edge'a, akcenty i rytm aktora).</li>"
         "<li><b>reżyser na 25 %</b>: melodia z planu reżysera (etykiety pod tekstem) na spokojnej bazie.</li>"

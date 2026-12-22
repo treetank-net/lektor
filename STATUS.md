@@ -141,3 +141,8 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   fixed ~10 s profile per character -> Edge + PSOLA to the character's pitch/range/loudness -> Chatterbox VC (jmpc,
   122 s, Encode paused/resumed) -> mix. Finding: VC pulls pitch toward the profile; choose typical-pitch lines.
   Newest mix on the listening page; details in notes/morning-2026-12-22.md section 6.
+- 2026-12-22 22:20 Owner (22:01-22:18): corpus training loop, generalised to "for any corpus in a language and any
+  TTS engine, find the synth->target transform with the smallest difference, given the target sentence"; a
+  VMAF-like naturalness benchmark. nEMO extracted (4481 utt, 184 min; NO questions/exclamations). Five agents
+  (bank, mos, patterns, abs, teach) coordinate via notes/learning/board.md, shared focus set learn/focus.json;
+  coordinator alone runs jmpc VC. Meanwhile: rebuild W/F with neighbour FA + new translation, then VC.

@@ -447,7 +447,9 @@ async def edge_words(text, voice, mp3):
 
 
 def load_edge(out, i):
-    """The line's Edge audio, cut before the trailing word when it was spoken with one (15 ms fade-out)."""
+    """The line's Edge audio, cut before the trailing word when it was spoken with one, with a 90 ms fade-out: the
+    vowel runs at full level into the "t" closure, and a 15 ms fade sounded cut off after VC (22:30: fit lines 5, 7,
+    20, 27 fell from -17 to -45 dB within 40 ms; a spoken line's end decays over ~0.1 s)."""
     import parselmouth
     from prosody_transfer import load
     snd = load(out / f"{int(i):04d}-edge.mp3")
@@ -462,8 +464,8 @@ def load_edge(out, i):
         if cand:
             c0 = min(cand, key=lambda k: float(np.mean(v_[k:k + 2 * hop] ** 2))) / sr_ + 0.005
         x = v_[:int(c0 * sr_)].copy()
-        n = min(len(x), int(0.015 * snd.sampling_frequency))
-        x[len(x) - n:] *= np.linspace(1, 0, n)
+        n = min(len(x) // 3, int(0.09 * snd.sampling_frequency))
+        x[len(x) - n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
         snd = parselmouth.Sound(x, snd.sampling_frequency)
     return snd
 

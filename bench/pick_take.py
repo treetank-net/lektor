@@ -19,6 +19,19 @@ src, tk, name, out = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path(sys
 out.mkdir(parents=True, exist_ok=True)
 
 
+def clean_tail(src_f, dst_f, pad=0.3, keep=0.1):
+    """VC leaves a click in the silent padding at the very end (22:26: line 20 ends -32 dB after 0.25 s of silence).
+    The VC input carries `pad` s of silence (profile_bank.py); keep `keep` s of it for the decay, fade 30 ms, zero
+    the rest."""
+    s = parselmouth.Sound(str(src_f))
+    x, sr = s.values.copy(), int(s.sampling_frequency)
+    end = x.shape[1] - int((pad - keep) * sr)
+    f = int(0.03 * sr)
+    x[:, end - f:end] *= np.linspace(1, 0, f)
+    x[:, end:] = 0
+    parselmouth.Sound(x, sr).save(str(dst_f), "WAV")
+
+
 def st_of(f):
     t, hz, _ = track(parselmouth.Sound(str(f)))
     st = np.where(hz > 0, 12 * np.log2(np.where(hz > 0, hz, 1.0)), np.nan)
@@ -40,7 +53,7 @@ for f in sorted(src.glob(f"[0-9][0-9][0-9][0-9]-{name}.wav")):
         lost = 1 - both.sum() / max(np.isfinite(ss).sum(), 1)
         sc[c.name] = round(float(np.mean(np.abs(ss[both] - y[both])) + 30 * max(lost, 0)), 2) if both.any() else 99.0
     best = min(sc, key=sc.get)
-    shutil.copy(tk / best, out / f"{i}-c-{name}.wav")
+    clean_tail(tk / best, out / f"{i}-c-{name}.wav")
     res[i] = {"best": best, "dist": sc}
     print(i, best, sc)  # noqa
 (out / "takes.json").write_text(json.dumps(res, indent=1))

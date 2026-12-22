@@ -230,7 +230,12 @@ if (rz / "rows2.json").exists():
         "<li>21:20: ostatnia samogłoska dźwięczna (Edge szeptał końcówki); załamanie głosu aktora w 7 pominięte; "
         "„w”/„z” bez samogłoski doklejone do następnej sylaby; 59 z własnym nagraniem aktora jako wzorcem barwy.</li>"
         "<li>21:45: nowe tłumaczenie na długość aktora (LLM widzi całą scenę, kwestie odstające o ponad 15 % wracają "
-        "do poprawki); 38 wybrane ręcznie.</li></ul></details>",
+        "do poprawki); 38 wybrane ręcznie.</li>"
+        "<li>22:40: (1) wyrównanie słów aktora z sąsiednimi kwestiami, więc w 5 nie ma już „drive back”, a w 6 "
+        "sapania na początku; (2) długości sylab z polskiego rytmu (przedostatnia ×1,1, koniec frazy ×1,25), nie od "
+        "LLM; (3) końcówki: łagodne wygaszenie 90 ms zamiast 15 ms i 0,3 s ciszy na wejściu podmiany głosu "
+        "(wcześniej końce były ucięte); (4) nowe tłumaczenie: 4 warianty na kwestię prosto z angielskiego, każdy "
+        "zmierzony Edge, wybrany najbliższy czasowi aktora.</li></ul></details>",
         [(c, n) for c, n, _ in RZ_COLS], rz)
 mo = listen / "mono"
 if (mo / "rows.json").exists():

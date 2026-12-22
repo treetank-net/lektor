@@ -70,3 +70,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 21:10 dirg: line 7 without the actor's voice break, 5/57 "w"/"z" joined to the next syllable, 59 with its own whispered clip as the reference; 4 VC takes, ~2 min, Encode resumed 21:13:04 (safety timer stopped).
 - 21:18 dirg: Edge with a trailing "tak" (cut off), final syllable >= 0.18 s voiced, 59 own reference; 4 VC takes, ~2 min, Encode resumed 21:20:41 (safety timer stopped).
 - 21:40 dirg (endings: cut at the "t" closure) + dirg on the length-budget translation (word-prosody-fit), 4 VC takes each, ~4 min; no Encode task was running at 21:40 (queued since the 21:20 resume), so nothing was paused or resumed; safety timer stopped.
+- 22:22 dirg + dirgfit after neighbour-context FA, Polish rhythm factors, VC input padded 0.3 s, new candidate translation; 4 VC takes each, ~4 min, Encode resumed 22:25:55 (safety timer stopped).
+- 22:37 dirg + dirgfit with a 90 ms end fade on Edge; 4 VC takes each, ~4 min, Encode resumed 22:40:56 (safety timer stopped).

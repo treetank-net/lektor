@@ -175,27 +175,27 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 16:20, najnowsze)",
+        "Reżyser intonacji (2026-12-22 16:30, najnowsze)",
         "<p>Pod każdym odtwarzaczem <b>melodia</b>: czarna linia = wysokość głosu w czasie (w górę = wyżej, szara "
         "linia = średnia wysokość tej kwestii, przerwy = cisza lub głoski bezdźwięczne). Czas w wierszu na wspólnej "
         "skali, więc dłuższa kwestia zajmuje szerzej.</p>"
         "<ul><li><b>rytm + wzorzec</b>: dotychczasowy faworyt (melodia Edge'a, akcenty i rytm aktora).</li>"
         "<li><b>reżyser na 25 %</b>: melodia z planu reżysera (etykiety pod tekstem) na spokojnej bazie.</li>"
-        "<li><b>melodia adaptowana</b>: jak wyżej, ale w 52 i 54 (reżyser uznał melodię aktora za celowy efekt) "
-        "melodia aktora przeniesiona na polskie sylaby, końce też od aktora („Barbara” u niego równo). W pozostałych "
-        "kwestiach identyczna z „reżyser na 25 %”.</li>"
-        "<li><b>głos Edge'a</b>: ta sama melodia adaptowana przed podmianą głosu na głos aktora (Chatterbox). Jeśli "
-        "tu melodia jest dobra, a obok nie, to psuje ją podmiana głosu, nie przeniesienie melodii.</li>"
-        "</ul><p><small>Starsze kolumny (×1,8, końce wg reżysera, wersja zwolniona) zdjęte, żeby nie było za dużo.</small></p>",
+        "<li><b>melodia aktora uśredniona</b> (nowe, 16:30): w 52 i 54 (reżyser uznał melodię aktora za celowy efekt) "
+        "melodia aktora uproszczona do kilku prostych odcinków (rampa, spadek, równo) i podłożona ZAMIAST melodii "
+        "Edge'a, bez jego ruchów na każdym słowie; głoski dźwięczne przeciągnięte do długości kwestii u aktora, "
+        "przerwy między słowami w członie skrócone (legato zamiast szczekania). W pozostałych kwestiach identyczna z "
+        "„reżyser na 25 %”.</li>"
+        "<li><b>głos Edge'a</b>: to samo przed podmianą głosu na głos aktora (Chatterbox).</li></ul>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec", "c-bank"),
-         ("reżyser na 25 %", "c-dirn25"), ("melodia adaptowana", "c-dirm25v4"),
-         ("melodia adaptowana, głos Edge'a (przed podmianą na głos aktora)", "dirm25pre")], rz,
+         ("reżyser na 25 %", "c-dirn25"), ("melodia aktora uśredniona", "c-dirm5"),
+         ("to samo, głos Edge'a (przed podmianą na głos aktora)", "dirm5pre")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "
         "= zgodnie z planem (dla mono: płasko), <span class='end bad'>czerwony</span> = wbrew. Mierzy tylko sam koniec. "
         f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, "
-        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, z melodią adaptowaną {sc.get('c-dirm25v2', '?')} / {sc.get('c-dirm25', '?')}.</small></p>")
+        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, melodia aktora uśredniona {sc.get('c-dirm5', '?')}.</small></p>")
 mo = listen / "mono"
 if (mo / "rows.json").exists():
     table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",

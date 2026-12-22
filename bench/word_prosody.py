@@ -1058,7 +1058,69 @@ def build(a):
                         def dm25(t, hz, f=nk_, c=curve):
                             return 2 ** ((base + float(np.clip(np.interp(t, tg, c), -10, 12)) + f(t, hz)) / 12)
                         save(resynth_full(tts2, dm25, mdur_a), out / f"{int(i):04d}-dirm25.wav", gain)
+                # "dirm5" (owner, 16:23, drawing: the actor's line is ONE straight ramp up, a drop, then level; ours
+                # jerks per word, a hump on each, the words barked instead of drawn out). On adapted lines: the
+                # actor's melody SIMPLIFIED to a few straight segments (Ramer-Douglas-Peucker, 1.5 st tolerance on
+                # the 150 ms smoothed voiced contour), mapped onto the Polish line through the phrase edges, and it
+                # REPLACES Edge's melody (no per-word movement left); legato: voiced audio stretched towards the
+                # actor's length of the line (up to 1.6x), silences inside a phrase squeezed to a third.
+                if dplan and words2 and dplan.get("melody") == "adapt" and en_c is not None:
+                    vo_ = fo_ > 0
+                    e0_, e1_ = orig_words[0][1], orig_words[-1][2]
+                    mk = vo_ & (to_ >= e0_ - 0.05) & (to_ <= e1_ + 0.1)
+                    px, py = to_[mk], en_c[mk]
+
+                    def rdp(ix):
+                        a_, b_ = ix[0], ix[-1]
+                        if b_ - a_ < 2:
+                            return [a_, b_]
+                        line = py[a_] + (py[b_] - py[a_]) * (px[a_:b_ + 1] - px[a_]) / max(px[b_] - px[a_], 1e-3)
+                        dv = np.abs(py[a_:b_ + 1] - line)
+                        k = int(np.argmax(dv))
+                        if dv[k] < 1.5:
+                            return [a_, b_]
+                        return rdp(list(range(a_, a_ + k + 1)))[:-1] + rdp(list(range(a_ + k, b_ + 1)))
+                    if len(px) >= 4:
+                        kp = sorted(set(rdp(list(range(len(px))))))
+                        sx, sy = px[kp], py[kp]
+                        # Polish time -> English time through the phrase edges
+                        mp = []
+                        for ph in dplan.get("phrases") or []:
+                            k0, k1 = [min(max(int(x), 0), len(words2) - 1) for x in ph["words"]]
+                            js = [al[k] for k in range(k0, k1 + 1) if k < len(al) and al[k] is not None
+                                  and al[k] < len(orig_words)]
+                            if js:
+                                mp += [(words2[k0][1], orig_words[min(js)][1]), (words2[k1][2], orig_words[max(js)][2])]
+                        mp.sort()
+                        if len(mp) >= 2:
+                            mpx, mpy = np.array([a for a, _ in mp]), np.maximum.accumulate(np.array([b for _, b in mp]))
+                            tgt = lambda t: 0.85 * float(np.interp(np.interp(t, mpx, mpy), sx, sy))
+                            ti_p, iv_p = intensity(tts2)
+                            sil = lambda t: float(np.interp(t, ti_p, iv_p)) < float(np.max(iv_p)) - 25
+                            vv5 = lambda t: bool(np.interp(t, tp_, vv_.astype(float)) > 0.5)
+                            sp_pl = words2[-1][2] - words2[0][1]
+                            g5 = float(np.clip((e1_ - e0_) / max(sp_pl, 0.1), 1.0, 1.6))
+                            ends_ = [words2[min(max(int(ph["words"][1]), 0), len(words2) - 1)][2]
+                                     for ph in dplan.get("phrases") or []]
+                            d5 = []
+                            for t in np.arange(0.005, tts2.xmax, 0.01):
+                                inside = words2[0][1] < t < words2[-1][2] and not any(e - 0.02 < t < e + 0.25
+                                                                                     for e in ends_)
+                                if vv5(t):
+                                    d5.append((float(t), g5))
+                                elif sil(t) and inside:
+                                    d5.append((float(t), 0.35))
+                                else:
+                                    d5.append((float(t), 1.0))
+                            if os.environ.get("DIRM_DEBUG"):
+                                print("DIRM5", i, [(round(float(a), 2), round(float(b), 1)) for a, b in zip(sx, sy)],
+                                      "g5", round(g5, 2), file=sys.stderr)
+                            save(resynth_full(tts2, lambda t, hz: 2 ** ((base + tgt(t)) / 12), d5),
+                                 out / f"{int(i):04d}-dirm5.wav", gain)
                 elif dplan and words2:
+                    import shutil
+                    shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirm5.wav")
+                if dplan and words2 and dplan.get("melody") != "adapt":  # "dirm25" = "dirn25" off adapted lines
                     import shutil
                     shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirm25.wav")
 

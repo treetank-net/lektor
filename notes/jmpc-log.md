@@ -58,3 +58,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 15:52 dirm25 v2 (syllables from spelling, linear ramp, actor syllable tempo), VC ~41 s, Encode resumed 15:53:10 (safety timer stopped).
 - 15:58 dirm25 v3 (actor's tempo for the line, voiced only, up to 1.4x), VC ~41 s, Encode resumed 15:59:20 (safety timer stopped).
 - 16:16 dirm25 v4 (adapted lines keep the actor's ends; no actor-tempo stretch), VC ~41 s, Encode resumed 16:17:11 (safety timer stopped).
+- 16:25 dirm5 (actor melody simplified to straight segments, replaces Edge's; legato), VC ~41 s, Encode resumed 16:26:42 (safety timer stopped).

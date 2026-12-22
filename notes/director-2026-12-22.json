@@ -14,7 +14,8 @@
   "emph": [
    1
   ],
-  "why": "Oznajmienie, akcent na końcowym czasie (po północy), spadek na końcu."
+  "why": "Oznajmienie, akcent na końcowym czasie (po północy), spadek na końcu.",
+  "melody": "own"
  },
  "6": {
   "type": "statement",
@@ -40,7 +41,8 @@
   "emph": [
    6
   ],
-  "why": "Zdanie warunkowe przed przecinkiem unosi się lekko, część główna opada na robiłbyś."
+  "why": "Zdanie warunkowe przed przecinkiem unosi się lekko, część główna opada na robiłbyś.",
+  "melody": "own"
  },
  "7": {
   "type": "rhetorical",
@@ -65,7 +67,8 @@
   "emph": [
    2
   ],
-  "why": "Pytanie retoryczne z pretensją: opada, nie unosi się. Aktor mocno akcentuje „think”."
+  "why": "Pytanie retoryczne z pretensją: opada, nie unosi się. Aktor mocno akcentuje „think”.",
+  "melody": "own"
  },
  "10": {
   "type": "statement",
@@ -83,7 +86,8 @@
    0,
    2
   ],
-  "why": "Stanowcze oznajmienie, wyróżnione „Ona” i „nie da”, opadanie na podróży."
+  "why": "Stanowcze oznajmienie, wyróżnione „Ona” i „nie da”, opadanie na podróży.",
+  "melody": "own"
  },
  "20": {
   "type": "yesno",
@@ -118,7 +122,8 @@
   "emph": [
    1
   ],
-  "why": "Stwierdzenie, wołacz nisko i równo, a jednowyrazowe „Dobra?” rośnie jak pytanie rozstrzygnięcia."
+  "why": "Stwierdzenie, wołacz nisko i równo, a jednowyrazowe „Dobra?” rośnie jak pytanie rozstrzygnięcia.",
+  "melody": "own"
  },
  "27": {
   "type": "statement",
@@ -136,7 +141,8 @@
    0,
    2
   ],
-  "why": "Żalące się oznajmienie; „Już” i godzina snu wyróżnione, spadek na końcu."
+  "why": "Żalące się oznajmienie; „Już” i godzina snu wyróżnione, spadek na końcu.",
+  "melody": "own"
  },
  "32": {
   "type": "statement",
@@ -162,7 +168,8 @@
   "emph": [
    2
   ],
-  "why": "Pierwszy człon przed przecinkiem unosi się lekko, drugi opada na zniknął."
+  "why": "Pierwszy człon przed przecinkiem unosi się lekko, drugi opada na zniknął.",
+  "melody": "own"
  },
  "38": {
   "type": "call",
@@ -206,7 +213,8 @@
   "emph": [
    4
   ],
-  "why": "Zachęta z mocnym akcentem na spokój, wołacz nisko, na końcu pytanie rozstrzygnięcia „nie?” z nutą w górę. Aktor mocno akcentuje „huh?”."
+  "why": "Zachęta z mocnym akcentem na spokój, wołacz nisko, na końcu pytanie rozstrzygnięcia „nie?” z nutą w górę. Aktor mocno akcentuje „huh?”.",
+  "melody": "own"
  },
  "42": {
   "type": "yesno",
@@ -232,7 +240,8 @@
   "emph": [
    2
   ],
-  "why": "Pytanie rozstrzygnięcia niesie „Pamiętasz” w górę, a zdanie zależne opada na mali. [poprawka ręczna: pytanie tak/nie rośnie na końcu]"
+  "why": "Pytanie rozstrzygnięcia niesie „Pamiętasz” w górę, a zdanie zależne opada na mali. [poprawka ręczna: pytanie tak/nie rośnie na końcu]",
+  "melody": "own"
  },
  "48": {
   "type": "statement",
@@ -250,10 +259,12 @@
    0,
    2
   ],
-  "why": "Oznajmienie ze wspomnieniem, akcenty na „Kiedyś” i „naprawdę”, spadek na bałaś."
+  "why": "Oznajmienie ze wspomnieniem, akcenty na „Kiedyś” i „naprawdę”, spadek na bałaś.",
+  "melody": "own"
  },
  "52": {
   "type": "statement",
+  "melody": "adapt",
   "phrases": [
    {
     "words": [
@@ -261,7 +272,7 @@
      2
     ],
     "nucleus": 2,
-    "end": "fall",
+    "end": "cont",
     "pause_after": "short"
    },
    {
@@ -270,24 +281,23 @@
      3
     ],
     "nucleus": 3,
-    "end": "level"
+    "end": "fall"
    }
   ],
-  "emph": [
-   0
-  ],
-  "why": "Straszące ostrzeżenie: akcent na ciebie, wołacz nisko, równo."
+  "emph": [],
+  "why": "Złowieszcza przyśpiewka: narastanie do „ciebie”, potem spadek na przeciągniętym imieniu."
  },
  "54": {
   "type": "statement",
+  "melody": "adapt",
   "phrases": [
    {
     "words": [
      0,
      2
     ],
-    "nucleus": 0,
-    "end": "fall",
+    "nucleus": 1,
+    "end": "level",
     "pause_after": "short"
    },
    {
@@ -296,13 +306,13 @@
      3
     ],
     "nucleus": 3,
-    "end": "level"
+    "end": "fall"
    }
   ],
   "emph": [
    2
   ],
-  "why": "Aktor akcentuje „coming”, więc akcent na Idą, potem spadek; wołacz nisko, równo."
+  "why": "Ta sama drażniąca przyśpiewka: szczyt na „idą”, potem schodzenie aż do przeciągniętego „Barbaro”."
  },
  "57": {
   "type": "exclamation",
@@ -328,7 +338,8 @@
   "emph": [
    1
   ],
-  "why": "Rozkaz „Patrz!” opada ostro po wysokim akcencie; potem informacja z akcentem na idzie."
+  "why": "Rozkaz „Patrz!” opada ostro po wysokim akcencie; potem informacja z akcentem na idzie.",
+  "melody": "own"
  },
  "59": {
   "type": "exclamation",
@@ -354,6 +365,7 @@
   "emph": [
    1
   ],
-  "why": "Panika: krótkie „Idzie”, potem „Uciekam stąd” z mocnym akcentem na stąd (aktor +11.5 st) i spadkiem."
+  "why": "Panika: krótkie „Idzie”, potem „Uciekam stąd” z mocnym akcentem na stąd (aktor +11.5 st) i spadkiem.",
+  "melody": "own"
  }
 }

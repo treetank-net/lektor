@@ -151,34 +151,28 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 15:20, najnowsze)",
-        "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo i koniec każdego "
-        "członu; z aktora bierze tylko, które słowo jest najmocniejsze. Plan jest pod tekstem kwestii; poprawki słownie, "
+        "Reżyser intonacji (2026-12-22 15:40, najnowsze)",
+        "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo, koniec każdego "
+        "członu i pauzę między członami (brak / krótka ~0,04 s / normalna ~0,3 s / długa ~0,6 s); poprawki słownie, "
         "np. „20: Dobra? mocniej w górę” (42 już poprawiona ręcznie). Tłumaczenie stare. "
         "<b><a href='prozogram/index.html'>Prozogram: wysokość sylaba po sylabie</a></b>.</p>"
-        "<p><b>Nowe (15:20)</b>, po uwadze „reżyser daje mało modulacji, drętwo”:</p>"
-        "<ul><li><b>rytm + wzorzec, końce wg reżysera</b>: wszystko jak w „rytm + wzorzec wg emocji” (melodia Edge'a, "
-        "akcenty i rytm aktora), tylko ostatnie słowo każdego członu przejmuje ruch końca z planu reżysera, od wysokości, "
-        "na której „rytm + wzorzec” jest tuż przed nim.</li>"
-        "<li><b>reżyser ×1,8 na 25 %</b>: reżyser na neutralnej bazie 25 %, akcenty i końce 1,8 raza mocniejsze.</li>"
-        "<li><i>„+ korekta” zdjęta (15:21, brzmi źle): druga obróbka wysokości (PSOLA) na głosie już po podmianie "
-        "barwy psuje brzmienie.</i></li>"
-        "<li><b>Pauzy wg reżysera</b> (nowe, w obu nowych wersjach): reżyser mówi też, jaka przerwa między członami "
-        "(brak / krótka ~0,04 s / normalna ~0,3 s / długa ~0,6 s). W 52 i 54 sam dał krótką przed „Barbaro”: cisza "
-        "0,10 s → 0,04 s.</li>"
-        "<li>reżyser na 25 % z 15:05 dla porównania (bez pauz reżysera).</li></ul>"
-        "<p><small>Pomiar przed podmianą barwy, średnio na 14 kwestiach (zakres poziomów sylab / skoki między sylabami): "
-        "rytm + wzorzec 6,2 / 2,7 st, rytm + wzorzec z końcami reżysera 4,8 / 2,1, reżyser ×1,8 5,3 / 2,6, reżyser na "
-        "25 % 3,6 / 1,8; aktor (oryginał) 5,9 / 2,5.</small></p>",
+        "<p><b>Nowe (15:40): melodia aktora adaptowana, gdzie jest celowym efektem.</b> Reżyser dostał polecenie: jeśli "
+        "melodia aktora to zamierzony efekt (przyśpiewka, przedrzeźnianie, straszenie, schodki słowo po słowie), oznacz "
+        "„adaptuj”. Sam oznaczył tylko 52 i 54 („Idą po ciebie, Barbaro”: „złowieszcza przyśpiewka: narastanie do "
+        "«ciebie», potem spadek na przeciągniętym imieniu”). Tam w każdym członie n-ta z N polskich sylab bierze "
+        "wysokość aktora z miejsca (n + ½)/N odpowiadających angielskich słów: schodki po sylabach, nie rozciągnięta "
+        "krzywa, w 80 %; końce członów dalej wg reżysera; słowa przeciągnięte jak u aktora („Barbara” ×1,55 względem "
+        "neutralnego czytania). Baza: neutralna 25 %, jak w „reżyser na 25 %”, który podobał się najbardziej. "
+        "W pozostałych kwestiach obie kolumny reżysera są identyczne.</p>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
-         ("rytm + wzorzec, końce wg reżysera", "c-timdir"),
-         ("reżyser ×1,8 na 25 %", "c-dir25x"), ("reżyser na 25 % (15:05)", "c-dirn25")], rz,
+         ("reżyser na 25 %", "c-dirn25"), ("reżyser na 25 % + melodia adaptowana", "c-dirm25"),
+         ("rytm + wzorzec, końce wg reżysera (15:20)", "c-timdir"), ("reżyser ×1,8 na 25 % (15:20)", "c-dir25x")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "
         "= zgodnie z planem (dla mono: płasko), <span class='end bad'>czerwony</span> = wbrew. Mierzy tylko sam koniec. "
         f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, "
-        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser ×1,8 {sc.get('c-dir25x', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}.</small></p>")
+        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser ×1,8 {sc.get('c-dir25x', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, z melodią adaptowaną {sc.get('c-dirm25', '?')}.</small></p>")
 mo = listen / "mono"
 if (mo / "rows.json").exists():
     table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",

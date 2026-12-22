@@ -13,6 +13,7 @@ import argparse
 import asyncio
 import json
 import re
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,16 +35,20 @@ rising; an exclamation or command falls sharply after a high accent; a vocative 
 continues the tone of what precedes it at low level. Pauses: between phrases the pause is part of the tune; a name or
 vocative after a phrase ("Idą po ciebie, Barbaro") follows with a SHORT pause, as do tight run-on clauses; a full stop
 or a change of thought takes a normal or long pause; the actor's own pauses (shown as |0.4s|) are a hint, not a rule:
-Polish words differ. Use the actor's English delivery (pitch of each word relative to
+Polish words differ. Melody: normally use the actor's English delivery (pitch of each word relative to
 his line in semitones, length against a neutral reading, final movement) only for WHICH word carries the main accent
-and how intense the line is, not for the end tones: English tune is not Polish tune.
+and how intense the line is, not for the end tones: English tune is not Polish tune. BUT when the actor's melody is
+itself a deliberate effect (a taunting sing-song, mocking, a chant, a spooky drawl, imitating someone, steps climbing
+word by word), set "melody": "adapt": the actor's tune is then ADAPTED onto the Polish words (its shape over each
+phrase, step by step per syllable), so choose phrases and end tones that keep that shape where Polish allows it (a
+climb to a peak then a drop onto a drawn-out name stays; a yes/no question still rises). Otherwise "melody": "own".
 {items}
 For each line reply with phrases (split the Polish words at clause boundaries; indexes refer to the numbered Polish
 words), for each phrase the index of its nucleus (main accent) word and its end tone: "fall", "rise", "level" or
 "cont" (slight rise, continuation), and "pause_after": the pause before the next phrase, "none" (<0.05 s),
 "short" (~0.04 s, a link without a breath), "normal" (~0.3 s) or "long" (~0.6 s) (omit it on the line's last phrase); plus "type" (statement / yesno / wh / rhetorical / exclamation / call) and
-"emph" (indexes of other clearly stressed words, maybe empty), "why" (a few words, Polish).
-Reply with only JSON: {{"<line id>": {{"type": "...", "phrases": [{{"words": [first, last], "nucleus": i, "end": "...", "pause_after": "..."}}],
+"melody" ("own" / "adapt"), "emph" (indexes of other clearly stressed words, maybe empty), "why" (a few words, Polish).
+Reply with only JSON: {{"<line id>": {{"type": "...", "melody": "...", "phrases": [{{"words": [first, last], "nucleus": i, "end": "...", "pause_after": "..."}}],
 "emph": [...], "why": "..."}}, ...}}"""
 
 
@@ -265,7 +270,17 @@ def direct(a):
                        text=True, check=True).stdout
     d = json.loads(re.search(r"\{.*\}", r, re.S)[0])
     d = {re.sub(r"\D", "", k): v for k, v in d.items()}
-    if a.pauses_only and (out / "director.json").exists():
+    if a.melody_merge and (out / "director.json").exists():
+        # keep the existing (hand-corrected) plan; lines the new answer marks "melody": "adapt" take the whole new
+        # plan (its phrases and end tones are chosen to fit the adapted tune), the rest only get "melody": "own"
+        old = json.load(open(out / "director.json"))
+        for i, x in old.items():
+            if (d.get(i) or {}).get("melody") == "adapt":
+                old[i] = d[i]
+            else:
+                x["melody"] = "own"
+        d = old
+    elif a.pauses_only and (out / "director.json").exists():
         # keep the existing (hand-corrected) plan, take only the new pauses for phrases with the same words
         old = json.load(open(out / "director.json"))
         for i, x in old.items():
@@ -949,6 +964,77 @@ def build(a):
                             return 2 ** ((base + float(np.clip(1.8 * np.interp(t, tg, tmpl), -10, 12)) + f(t, hz)) / 12)
                         save(resynth_full(tts2, dx25, mdur), out / f"{int(i):04d}-dir25x.wav", gain)
 
+                # "dirm25" (owner, 15:30: "not reproduce, ADAPT to the target language"): where the director marks
+                # the actor's melody as a deliberate effect ("melody": "adapt", e.g. the taunting "They're coming to
+                # get you, Barbara"), the actor's tune is adapted onto the Polish syllables: per director phrase, the
+                # n-th of N Polish syllables takes the actor's (150 ms smoothed) pitch at (n + 0.5) / N of the
+                # matching English words' span, as one level per syllable (a staircase, not a time-warped curve),
+                # at 80 %; the director's accents are dropped there (the tune carries them), its end tones stay
+                # (from the level the tune reaches). Words may be longer as the actor drew them out (up to 1.5x).
+                # Other lines: identical to "dirn25".
+                if dplan and words2 and dplan.get("melody") == "adapt" and en_c is not None and sy_:
+                    cen_ = [((x0_ + x1_) / 2, x0_, x1_) for x0_, x1_, *_ in sy_]
+                    kt2, kv2 = [], []
+                    for ph in dplan.get("phrases") or []:
+                        k0, k1 = [min(max(int(x), 0), len(words2) - 1) for x in ph["words"]]
+                        js = [al[k] for k in range(k0, k1 + 1) if k < len(al) and al[k] is not None
+                              and al[k] < len(orig_words)]
+                        if not js:
+                            continue
+                        ea_, eb_ = orig_words[min(js)][1], orig_words[max(js)][2]
+                        t0p, t1p = words2[k0][1], words2[k1][2]
+                        ss_ = [c for c in cen_ if t0p - 0.02 <= c[0] <= t1p + 0.05]
+                        for n_, (c_, x0_, x1_) in enumerate(ss_):
+                            et = ea_ + (n_ + 0.5) / len(ss_) * (eb_ - ea_)
+                            mm = (to_ >= et - 0.05) & (to_ <= et + 0.05)
+                            lv = float(np.median(en_c[mm])) if mm.any() else float(np.interp(et, to_, en_c))
+                            kt2 += [x0_, x1_ + 1e-3]
+                            kv2 += [0.8 * lv, 0.8 * lv]
+                    if os.environ.get("DIRM_DEBUG"):
+                        print("DIRM", i, [(ph["words"]) for ph in dplan["phrases"]], al, [w for w, *_ in words2],
+                              [round(v, 1) for v in kv2[::2]], file=sys.stderr)
+                    if kt2:
+                        o_ = np.argsort(kt2)
+                        mel = np.interp(tg, np.array(kt2)[o_], np.array(kv2)[o_])
+                        mel = np.convolve(np.pad(mel, 3, mode="edge"), np.ones(7) / 7, mode="valid")
+                        mel -= float(np.median(mel))
+                        curve = mel.copy()
+                        k_ = 0
+                        while k_ < len(own):  # each phrase-final word: the director's end movement from the tune
+                            if own[k_] > 0.5:
+                                e2 = k_
+                                while e2 < len(own) and own[e2] > 0.5:
+                                    e2 += 1
+                                # the tune stays (its peak may sit on that word: "ciebie"), the director's end
+                                # movement is added on top
+                                curve[k_:e2] = mel[k_:e2] + tmpl[k_:e2] - tmpl[k_]
+                                k_ = e2
+                            else:
+                                k_ += 1
+                        curve = np.convolve(np.pad(curve, 4, mode="edge"), np.ones(9) / 9, mode="valid")
+                        # longer words as the actor drew them out: timing factors with a stronger exponent
+                        mdur_a, prev_e = [], 0.0
+                        for k, (w, s_, e_) in enumerate(words2):
+                            j = al[k] if k < len(al) else None
+                            fw = g
+                            if j is not None and j < len(orig_words) and e_ - s_ >= 0.05:
+                                # how much the actor drew the word out against a neutral English reading (relative
+                                # to his tempo in the line): "Barbara" x1.6
+                                fw = float(np.clip(rho[j], 0.85, 1.5)) * g
+                            if s_ - prev_e > 0.04:
+                                mdur_a += [(prev_e + 0.01, g), (s_ - 0.01, g)]
+                            mdur_a += [(s_ + 0.005, fw), (e_ - 0.005, fw)]
+                            prev_e = e_
+                        mdur_a += [(prev_e + 0.01, g), (tts2.xmax, g)]
+                        mdur_a.sort()
+
+                        def dm25(t, hz, f=nk_, c=curve):
+                            return 2 ** ((base + float(np.clip(np.interp(t, tg, c), -10, 12)) + f(t, hz)) / 12)
+                        save(resynth_full(tts2, dm25, mdur_a), out / f"{int(i):04d}-dirm25.wav", gain)
+                elif dplan and words2:
+                    import shutil
+                    shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirm25.wav")
+
                 # "timdir" (owner, 15:09): keep "rytm + wzorzec" (= "timing": Edge's melody, the actor's word
                 # accents and rhythm) everywhere except each phrase's last word, where the director's end tone takes
                 # over: from the pitch "timing" has just before that word, the template's movement (relative to its
@@ -1014,6 +1100,7 @@ def main():
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p.add_argument("--llm", default="claude -p --model sonnet")
     p.add_argument("--pauses-only", action="store_true", help="keep director.json, add only the pauses")
+    p.add_argument("--melody-merge", action="store_true", help="keep director.json except lines marked melody: adapt")
     p = sub.add_parser("build")
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p.add_argument("--llm", default="claude -p --model haiku")

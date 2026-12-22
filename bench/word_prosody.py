@@ -138,6 +138,40 @@ def build(a):
             env = 10 ** (a.amount * np.interp(tt, cent, ddb) / 20)
             snd = parselmouth.Sound(snd.values[0] * env, snd.sampling_frequency)
         save(snd, out / f"{int(i):04d}-words.wav", gain)
+
+        # "shape" (owner: the sing-song "They're coming to get you, Barbara" was lost by word averages): inside a
+        # paired word the English word's own pitch movement (time-normalised over the word) replaces Edge's, and
+        # 30 % of Edge's movement stays for the Polish syllables; unpaired words keep the word-level offsets
+        to, fo = f0_track(orig)
+        shapes = []
+        for j, (w, s, e) in enumerate(orig_words):
+            nxt = orig_words[j + 1][1] if j + 1 < len(orig_words) else orig.xmax
+            e = e if nxt - e > 0.5 else nxt  # Whisper ends words early; the voice runs until the next word
+            m = (to >= s) & (to <= e) & (fo > 0)
+            if m.sum() >= 4:
+                v = np.convolve(12 * np.log2(fo[m]) - so["med"], np.ones(3) / 3, mode="same")
+                shapes.append(((to[m] - s) / max(e - s, 1e-3), np.clip(v, -8, 10)))
+            else:
+                shapes.append(None)
+        spans = []
+        for k, (w, s, e) in enumerate(plw[i]):
+            j = al[k] if k < len(al) else None
+            if j is not None and j < len(shapes) and shapes[j] is not None and lev_t[k][0] is not None:
+                spans.append((s, e, shapes[j], lev_t[k][0]))
+
+        def shape(t, hz):
+            st = 12 * np.log2(hz)
+            for s, e, (pos, val), wmed in spans:
+                if s <= t <= e:
+                    en_rel = float(np.interp((t - s) / max(e - s, 1e-3), pos, val))
+                    return 2 ** ((stt["med"] + shift + a.amount * en_rel + 0.3 * (st - wmed)) / 12)
+            return 2 ** ((st + shift + a.amount * off(t)) / 12)
+        snd = resynth(tts, shape)
+        if cent:
+            tt = np.arange(len(snd.values[0])) / snd.sampling_frequency
+            snd = parselmouth.Sound(snd.values[0] * 10 ** (a.amount * np.interp(tt, cent, ddb) / 20),
+                                    snd.sampling_frequency)
+        save(snd, out / f"{int(i):04d}-shape.wav", gain)
         pairs = [(plw[i][k][0], enw[i][al[k]][0] if k < len(al) and al[k] is not None and al[k] < len(enw[i])
                   else None) for k in range(len(plw[i]))]
         report.append({"id": int(i), "say": ln["say"], "pairs": pairs, "pitch_offsets_st": [round(float(x), 1)

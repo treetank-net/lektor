@@ -98,9 +98,10 @@ if (sl / "rows.json").exists():
           "LLM paruje polskie słowa z angielskimi („Dżoni” ↔ „John”), Whisper daje czasy angielskich słów w oryginale, "
           "Edge czasy polskich. Każde polskie słowo dostaje wysokość i głośność swojego angielskiego odpowiednika "
           "(względem reszty kwestii), ruch wewnątrz słowa zostaje z Edge'a. „poziom”: tylko wysokość całej kwestii "
-          "(jak w dubbingu ze stałym profilem). Wszystkie „→ aktor”: Chatterbox VC ze stałym profilem postaci.",
+          "(jak w dubbingu ze stałym profilem). „słowa + kształt” (nowe): w sparowanym słowie także ruch wysokości angielskiego słowa (wznoszenie, opadanie), 30 % ruchu Edge'a zostaje dla polskich sylab. Wszystkie „→ aktor”: Chatterbox VC ze stałym profilem postaci.",
           [("oryginał", "0-oryginal"), ("Edge surowy → aktor", "c-raw"), ("poziom → aktor", "c-level"),
-           ("słowa → aktor", "c-words"), ("słowa (bez barwy)", "words")], sl)
+           ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"), ("słowa (bez barwy)", "words"),
+           ("słowa + kształt (bez barwy)", "shape")], sl)
 if (ak / "0003-c-canora.wav").exists():
     table("Nowe polskie źródła + barwa aktora (2026-12-22, najnowsze)",
           "Canora: polski fine-tune Kokoro-82M (Apache-2.0, lokalnie na CPU, 2× szybciej niż czas rzeczywisty), głosy "
@@ -190,5 +191,18 @@ if card.exists():
                  f"<td><audio controls preload=none src='pocket-card/{w.name}'></audio></td></tr>")
     h.append("</table>")
 
-(listen / "index.html").write_text("\n".join(h), encoding="utf-8")
+# owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
+ACTIVE = ("Lektor na filmie", "Intonacja słowo w słowo")
+import re
+page = "\n".join(h)
+parts = re.split(r"(?=<h[23]>)", page)
+out = [parts[0]]
+for blk in parts[1:]:
+    m = re.match(r"<(h[23])>(.*?)</\1>", blk, re.S)
+    if not m or any(a in m[2] for a in ACTIVE):
+        out.append(blk)
+        continue
+    tag, title = m[1], re.sub(r"\s*\(najnowsze\)|,? najnowsze,?|najnowsze, ", "", m[2]).replace("()", "")
+    out.append(f"<details><summary><{tag} style='display:inline'>{title}</{tag}></summary>{blk[m.end():]}</details>")
+(listen / "index.html").write_text("\n".join(out), encoding="utf-8")
 print(listen / "index.html")

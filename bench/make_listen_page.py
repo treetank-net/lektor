@@ -27,8 +27,8 @@ h = ["<!DOCTYPE html><meta charset=utf-8><title>lektor: odsłuch głosów</title
      ".lines{margin:0 -200px}.line{border-top:1px solid #ccc;padding:10px 0}.pl{font-size:17px;font-weight:600}"
      ".en{color:#555;font-style:italic;margin:2px 0}.plan{margin:4px 0 8px}.chip{display:inline-block;background:#eef;"
      "border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0;font-size:13px}"
-     ".grid{display:grid;grid-template-columns:repeat(8,minmax(140px,1fr));gap:6px 10px}.cell audio{width:100%}"
-     ".ch{font-size:12px;color:#444}.end{font-size:12px;padding:0 4px;border-radius:4px}.end.ok{background:#d7f5d7}"
+     ".grid{display:grid;grid-template-columns:repeat(9,minmax(130px,1fr));gap:6px 10px}.cell audio{width:100%}"
+     ".ch{font-size:12px;color:#444;min-height:2.6em}.end{font-size:12px;padding:0 4px;border-radius:4px}.end.ok{background:#d7f5d7}"
      ".end.bad{background:#f8d4d4}"
      "small{color:#666}.mix{padding:10px 0;border-bottom:1px solid #ddd}audio.wide{width:100%;height:40px;margin-top:4px}"
      "</style>",
@@ -130,7 +130,9 @@ def table_lines(title, intro, cols, d, legend=""):
                         f"koniec <b>{p['end']}</b></span>" for p in r["phrases"])
         h.append(f"<div class=line><div class=pl>{i}. {html.escape(r['pl'])}</div>"
                  f"<div class=en>{html.escape(r['en'])}</div>"
-                 f"<div class=plan><span class=chip>{r['type']}</span>{plan} <small>{html.escape(r['why'])}</small></div>"
+                 f"<div class=plan><span class=chip>{r['type']}</span>{plan}"
+                 + (f"<span class=chip>też wyróżnione: <b>{html.escape(', '.join(r['emph']))}</b></span>" if r.get("emph") else "")
+                 + f" <small>{html.escape(r['why'])}</small></div>"
                  "<div class=grid>")
         for c, n in cols:
             e = r["ends"].get(n, {})
@@ -152,14 +154,16 @@ if (rz / "rows2.json").exists():
         "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo i koniec każdego "
         "członu; z aktora bierze tylko, które słowo jest najmocniejsze. Plan jest pod tekstem kwestii; poprawki słownie, "
         "np. „20: Dobra? mocniej w górę” (kwestia 42 już poprawiona ręcznie). Tłumaczenie stare.</p>"
-        "<ul><li><b>mono</b>: sam spłaszczony Edge, bez intonacji (baza).</li>"
+        "<ul><li><b>mono</b>: spłaszczony Edge po barwie; NIE jest płaski: barwa dokłada końcówki (6: +2,3), a zostawione "
+        "drgania Edge'a jego zapadnięcie głosu na końcu (5: −5,4). <b>mono + korekta</b>: po barwie wysokość wyrównana do "
+        "płaskiej (końcówki 0,0). Pod obiema kolumnami mono zielone = płasko (±0,5 półtonu).</li>"
         "<li><b>reżyser</b>: plan reżysera na monotonnej bazie.</li>"
         "<li><b>+ aktor</b>: do tego melodia słów aktora w 50 %, poza ostatnim słowem członu.</li>"
         "<li><b>+ korekta</b>: barwa (Chatterbox VC) sama przestawia końcówki, po barwie wysokość wraca do planu.</li></ul>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza v1", "c-phr1-old"),
-         ("mono (sama baza)", "c-mono"), ("reżyser", "c-dir"), ("reżyser + korekta", "c-dirf"),
+         ("mono (sama baza)", "c-mono"), ("mono + korekta (naprawdę płaskie)", "c-monof"), ("reżyser", "c-dir"), ("reżyser + korekta", "c-dirf"),
          ("reżyser + aktor", "c-dira"), ("reżyser + aktor + korekta", "c-diraf")], rz,
-        "<p><small>Pod odtwarzaczem: ruch wysokości na ostatnich 0,12 s głosu w półtonach (+ = koniec rośnie); "
+        "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. "
         "<span class='end ok'>zielony</span> = zgodnie z planem reżysera, <span class='end bad'>czerwony</span> = wbrew. "
         "Mierzy tylko sam koniec, nie zaśpiew w środku zdania. Zgodnych na 14: rytm+wzorzec 9, fraza v1 "
         + str(sum(1 for r in json.load(open(rz / "rows2.json")) if r["ends"].get("c-phr1-old", {}).get("ok")))

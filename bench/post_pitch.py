@@ -27,6 +27,7 @@ def smooth_rel(snd):
 
 def main():
     src, vc, var, out = sys.argv[1:5]
+    flat = "--flat" in sys.argv  # target = a flat line (the monotone base), not the pre-VC contour
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for p in sorted(Path(vc).glob(f"*-c-{var}.wav")):
@@ -34,9 +35,16 @@ def main():
         a, b = load(Path(src) / f"{i}-{var}.wav"), load(p)
         ta, ya, oka = smooth_rel(a)
         tb, yb, okb = smooth_rel(b)
-        corr = np.interp(tb, ta, ya) - yb
+        corr = (0.0 if flat else np.interp(tb, ta, ya)) - yb
         near = np.interp(tb, ta, oka.astype(float)) > 0.5  # only where the plan has voice
         corr = np.clip(np.where(near & okb, corr, 0.0), -6, 6)
+        if flat:  # also remove the fast end drops (creak) the 5-frame smoothing keeps
+            tt, ff = f0_track(b)
+            vv = ff > 0
+            st = 12 * np.log2(np.where(vv, ff, 1.0))
+            med = float(np.median(st[vv]))
+            raw = np.where(vv & (np.abs(st - med) <= 9), med - st, 0.0)
+            corr = np.clip(np.interp(tb, tt, raw), -8, 8)
 
         def fn(t, hz):
             return hz * 2 ** (float(np.interp(t, tb, corr)) / 12)

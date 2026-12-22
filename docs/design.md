@@ -167,3 +167,10 @@ one a sound effect (42), one another speaker's shout missing from the cues (59, 
 word (38). Fixed in bench: clip = the aligned words (not the cue), words spelling the neighbouring cue dropped, another
 speaker cut by pitch (> 12 st over the speaker's median), last word ends with its voice, pitch frames without harmonics
 (HNR < 2 dB) dropped. Full fix: our own ASR + diarization + speaker-embedding check per segment.
+
+**Edge whispers the last vowel (found 2026-12-22 21:00).** At the end of a sentence Edge's Polish voice drops into
+creak (~70 Hz) and then whispers the last vowel ("północ(y)", "Barbar(o)"): loud, but with no pitch, so no pitch
+re-synthesis can put a director's end tone on it (end tones right before voice swap: 10 of 14; "o" of "Barbaro"
+inaudible after the swap). Fix: ask Edge for the line with a trailing " i" and cut the audio at that word's
+boundary; the last word is then voiced to its end. End tones right after the voice swap: 6 of 14 -> 14 of 14 by
+sign (`ends.py`: last 0.12 s minus the 0.35 s before; 54 only -0.5 st).

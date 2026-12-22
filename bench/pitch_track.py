@@ -9,7 +9,10 @@ and the octave filter dropped those frames. Here:
   3. where A and B disagree by about an octave, the one nearer the neighbours wins;
   4. a frame ~12 st off the median of its voiced neighbours (+-0.15 s) is folded back an octave, other jumps over
      7 st are dropped;
-  5. frames over 30 dB under the loudest are dropped (noise, breath).
+  5. frames over 30 dB under the loudest are dropped (noise, breath);
+  6. frames without harmonics are dropped (owner, 18:46: line 38's "krzt" noise after "huh?" and line 42's sound
+     effect were drawn as voice): harmonics-to-noise ratio under 2 dB (speech 2-25 dB, the noise -3..+1 dB, undefined
+     in the effect), taken as the best of the frame and its two neighbours so voiced edges stay.
 """
 import numpy as np
 
@@ -49,5 +52,10 @@ def track(snd):
         if abs(dv) > 7:
             out[k] = st[k] - 12 * np.sign(dv) if abs(abs(dv) - 12) < 4 else np.nan
     out[db < -30] = np.nan
+    h = snd.to_harmonicity_cc(time_step=0.01, minimum_pitch=70)
+    hn = np.array([h.get_value(x) if h.get_value(x) is not None else -200.0 for x in t], dtype=float)
+    hn = np.nan_to_num(hn, nan=-200.0)
+    hn = np.maximum(hn, np.maximum(np.r_[hn[1:], -200.0], np.r_[-200.0, hn[:-1]]))
+    out[hn < 2] = np.nan
     hz = np.where(np.isfinite(out), 2 ** (out / 12), 0.0)
     return t, hz, db

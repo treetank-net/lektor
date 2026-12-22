@@ -65,3 +65,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 17:16 dirg v3, 4 VC takes per line (seeds 0-3) to pick the one closest to the source melody, VC ~3 min, Encode resumed 17:19:50 (safety timer stopped).
 - 17:36 dirg on all 14 lines (actor clips widened to the aligned words, phrase lengths without long pauses), 4 VC takes, ~3 min, Encode resumed 17:39:47 (safety timer stopped).
 - 17:53 dirg with line 59 cleaned of Barbra's "John!", 4 VC takes, ~3 min, Encode resumed 17:56:47 (safety timer stopped).
+- 18:55 dirg after input hygiene (clips from words, HNR gate, neighbour words dropped, pauses on real silence, score within the actor's range), 4 VC takes, ~3 min, Encode resumed 18:58:49 (safety timer stopped).
+- 20:57 dirg with Edge's last word kept voiced (spoken with a trailing " i", cut off), 4 VC takes, ~2 min, Encode resumed 20:59:17 (safety timer stopped).

@@ -84,9 +84,37 @@ def f0_sensitive(snd):
 def clip_span(ln, words):
     """The actor's audio for a line: the cue widened to the forced-aligned words, 0.3 s either side (owner, 17:29: 9 of
     14 ASR cues started after the first word; line 54 lost "They're" and read as "coming for you" = "I'm coming")."""
-    s0 = min(ln["start"], words[0][1] if words else 1e9) - 0.3
-    s1 = max(ln["end"], words[-1][2] if words else 0) + 0.3
-    return max(0.0, s0), s1
+    if not words:
+        return max(0.0, ln["start"] - 0.3), ln["end"] + 0.3
+    # the words only (owner, 18:46: line 42's cue end held a sound effect and the next line)
+    return max(0.0, words[0][1] - 0.3), words[-1][2] + 0.3
+
+
+NEIGHBOURS = {}  # id -> (previous cue text, next cue text), filled by the callers from the plan
+
+
+def _norm(w):
+    return re.sub(r"[^a-z0-9']", "", w.lower())
+
+
+def neighbour_free(ln, words):
+    """Words the recogniser took from the next or previous cue (line 42 ended in "It was from", the start of line 43;
+    its window runs 0.3 s past the cue): trailing words that spell the next cue's beginning, leading words that spell
+    the previous cue's end, are dropped."""
+    prev_t, next_t = NEIGHBOURS.get(str(ln["id"]), ("", ""))
+    nx, pv = [_norm(x) for x in next_t.split()], [_norm(x) for x in prev_t.split()]
+    w = list(words)
+    for k in range(len(w) - 1, 0, -1):
+        tail = [_norm(x[0]) for x in w[k:]]
+        if nx and tail == nx[:len(tail)]:
+            w = w[:k]
+            break
+    for k in range(len(w) - 1, 0, -1):
+        head = [_norm(x[0]) for x in w[:k]]
+        if pv and head == pv[-len(head):]:
+            w = w[k:]
+            break
+    return w
 
 
 def own_words(vocals, ln, words, med_hz):
@@ -99,6 +127,7 @@ def own_words(vocals, ln, words, med_hz):
     from pitch_track import track
     if not words:
         return words
+    words = neighbour_free(ln, words)
     s0, s1 = clip_span(ln, words)
     t, hz, _ = track(load(vocals, s0, s1 - s0))
     hi = (hz > 0) & (12 * np.log2(np.where(hz > 0, hz, 1.0) / med_hz) > 12)
@@ -118,6 +147,10 @@ def own_words(vocals, ln, words, med_hz):
         cut = min(tail) - 0.03
         w = [x for x in w if x[1] < cut]
         w[-1][2] = min(w[-1][2], cut)
+    # the last word ends with its voice (line 38: alignment stretched "huh?" over 0.8 s of silence and a noise)
+    vt_ = [s0 + t[k] for k in np.where(hz > 0)[0] if s0 + t[k] <= w[-1][2] and not hi[k]]
+    if vt_:
+        w[-1][2] = max(min(w[-1][2], max(vt_) + 0.08), w[-1][1] + 0.05)
     head = [b_ for a_, b_ in runs if b_ < w[0][2] - 0.05]
     if head:
         cut = max(head) + 0.03
@@ -334,6 +367,10 @@ def direct(a):
     from prosody_transfer import load, stats, f0_track
     out = Path(a.out)
     plan = json.load(open(a.plan))
+    _ord = sorted(plan["lines"], key=lambda l_: l_["start"])
+    NEIGHBOURS.update({str(l_["id"]): ((_ord[k - 1].get("text") or "") if k else "",
+                                       (_ord[k + 1].get("text") or "") if k + 1 < len(_ord) else "")
+                       for k, l_ in enumerate(_ord)})
     lines = {str(ln["id"]): ln for ln in plan["lines"]}
     enw = json.load(open(out / "en_words_fa.json"))
     items = []
@@ -398,6 +435,20 @@ async def edge_words(text, voice, mp3):
     return wb
 
 
+def load_edge(out, i):
+    """The line's Edge audio, cut before the trailing " i" when it was spoken with one (15 ms fade-out)."""
+    import parselmouth
+    from prosody_transfer import load
+    snd = load(out / f"{int(i):04d}-edge.mp3")
+    cf = out / f"{int(i):04d}-edge.cut"
+    if cf.exists():
+        x = snd.values[0][:int(float(cf.read_text()) * snd.sampling_frequency)].copy()
+        n = min(len(x), int(0.015 * snd.sampling_frequency))
+        x[len(x) - n:] *= np.linspace(1, 0, n)
+        snd = parselmouth.Sound(x, snd.sampling_frequency)
+    return snd
+
+
 def word_levels(snd, words, f0_track, db_of):
     """Median pitch (semitones) and loudness (dB) of every word span; None when unvoiced."""
     t, f = f0_track(snd)
@@ -415,6 +466,10 @@ def build(a):
     import parselmouth
     out = Path(a.out)
     plan = json.load(open(a.plan))
+    _ord = sorted(plan["lines"], key=lambda l_: l_["start"])
+    NEIGHBOURS.update({str(l_["id"]): ((_ord[k - 1].get("text") or "") if k else "",
+                                       (_ord[k + 1].get("text") or "") if k + 1 < len(_ord) else "")
+                       for k, l_ in enumerate(_ord)})
     prof, lines = plan["profiles"], {str(ln["id"]): ln for ln in plan["lines"]}
     enw = json.load(open(out / "en_words.json"))
     enw_fa = json.load(open(out / "en_words_fa.json")) if (out / "en_words_fa.json").exists() else {}
@@ -422,12 +477,23 @@ def build(a):
     db_of = lambda x: float(20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)) if len(x) else -90.0
 
     plw = {}
+    if os.environ.get("LINES"):  # debugging: rebuild only these lines
+        enw = {k: v for k, v in enw.items() if k in os.environ["LINES"].split(",")}
     for i in enw:
         ln = lines[i]
         mp3 = out / f"{int(i):04d}-edge.mp3"
         wb = out / f"{int(i):04d}-edge.json"
         if not wb.exists():
-            wb.write_text(json.dumps(asyncio.run(edge_words(ln["say"], ln["voice"], mp3)), ensure_ascii=False))
+            # Edge ends a sentence in creak and then whispers the last vowel ("północ(y)", "Barbar(o)": loud, but
+            # with no pitch to re-tune, so the director's end tone had nothing to sit on); spoken with a trailing
+            # " i" the last word stays fully voiced, and the "i" is cut off at its word boundary (load_edge)
+            ws = asyncio.run(edge_words(ln["say"].rstrip(" .!?") + " i", ln["voice"], mp3))
+            if len(ws) >= 2 and ws[-1][0] == "i":
+                cut = ws[-1][1]
+                ws = ws[:-1]
+                ws[-1] = (ws[-1][0], ws[-1][1], min(ws[-1][2], cut))
+                (out / f"{int(i):04d}-edge.cut").write_text(f"{cut:.3f}")
+            wb.write_text(json.dumps(ws, ensure_ascii=False))
         plw[i] = json.loads(wb.read_text())
 
     ene = {}  # neutral English Edge rendering of the actor's words: the baseline "acting" is measured against
@@ -460,7 +526,7 @@ def build(a):
         orig = load(a.vocals, o0, o1 - o0)
         # forced-aligned edges when there (Whisper's are off by 0.2-0.3 s); same words, same indices
         orig_words = [(w, s - o0, e - o0) for w, s, e in words_i]
-        tts = load(out / f"{int(i):04d}-edge.mp3")
+        tts = load_edge(out, i)
         so, stt = stats(orig), stats(tts)
         lev_o = word_levels(orig, orig_words, f0_track, db_of)
         lev_t = word_levels(tts, plw[i], f0_track, db_of)
@@ -626,21 +692,38 @@ def build(a):
                         last = cut + int(rm * sr / 2)
                         shift_t -= rm
                 elif paired:
-                    target = (dpause[k - 1] if (k - 1) in dpause
-                              else min(silence(orig_words[jp][2], orig_words[jc][1]), 0.8))
-                    cut = int((pe + g_pl / 2) * sr)
-                    if target > g_pl + 0.08:
-                        pieces += [x[last:cut], np.zeros(int((target - g_pl) * sr))]
+                    # the actor's pause, set on the REAL silence in Edge's audio (owner, 18:46, line 7: Edge's 0.25 s
+                    # comma pause after "Myślisz," stayed although the actor pauses 0.08 s: Edge's word edges said
+                    # 0.2 s and the old rule only cut gaps over 0.15 s down to the actor's +0.1)
+                    target = min(silence(orig_words[jp][2], orig_words[jc][1]), 0.8)
+                    q0, q1 = tts_silence(pe, s_)
+                    have = q1 - q0
+                    cut = int(((q0 + q1) / 2) * sr) if have > 0 else int((pe + g_pl / 2) * sr)
+                    if target > have + 0.08:
+                        pieces += [x[last:cut], np.zeros(int((target - have) * sr))]
                         last = cut
-                        shift_t += target - g_pl
-                    elif target < g_pl - 0.1 and g_pl > 0.15:
-                        rm = g_pl - max(target, 0.05)
+                        shift_t += target - have
+                    elif target < have - 0.05:
+                        rm = have - max(target, 0.03)
+                        pieces.append(x[last:cut - int(rm * sr / 2)])
+                        last = cut + int(rm * sr / 2)
+                        shift_t -= rm
+                else:
+                    # no director pause and no actor counterpart (line 7: "że" has no English word, so Edge's comma
+                    # pause after "Myślisz," stayed 0.25 s): no pause nobody asked for, at most 0.04 s
+                    q0, q1 = tts_silence(pe, s_)
+                    have = q1 - q0
+                    if have > 0.09:
+                        cut = int(((q0 + q1) / 2) * sr)
+                        rm = have - 0.04
                         pieces.append(x[last:cut - int(rm * sr / 2)])
                         last = cut + int(rm * sr / 2)
                         shift_t -= rm
             words2.append((w, s_ + shift_t, e_ + shift_t))
         pieces.append(x[last:])
         tts2 = parselmouth.Sound(np.concatenate(pieces), sr)
+        if os.environ.get("DIRM_DEBUG"):
+            tts2.save(str(out / f"{int(i):04d}-tts2.wav"), "WAV")
         en_speech = sum(e_ - s_ for _, s_, e_ in orig_words) or 1.0
         pl_speech = sum(e_ - s_ for _, s_, e_ in words2) or 1.0
         durs = []
@@ -1257,8 +1340,29 @@ def build(a):
                                 pts = []
                                 for (k, t_, b0, b1), (st0, st1, ff) in zip(sylls, score):
                                     pts += [(b0 + 0.2 * (b1 - b0), float(st0)), (b1 - 0.2 * (b1 - b0), float(st1))]
-                                gx, gy = [p_[0] for p_ in pts], [p_[1] for p_ in pts]
-                                gy = list(np.array(gy) - float(np.median(gy)))
+                                # limits (owner, 18:46: line 20's "Dobra?" went "absurdly high": the score's -7 .. +8
+                                # was then re-centred on its median, -2, so the end landed near +10; PSOLA and the
+                                # voice conversion also degrade past ~10 st): the score stays on the actor's scale (no
+                                # re-centring), within +-10 st, and the last two syllables at most 5 st over the
+                                # score's median (a Polish question rise, not a squeal). (Clipping to the actor's own
+                                # range flattened the ends: 38 "nie?" stayed level, 6 of 14 ends right.)
+                                med_s = float(np.median([v_ for p_ in score for v_ in p_[:2]]))
+                                # the last syllable's movement on Edge's real voice in it, not its word edges (6 of 14
+                                # ends right after the 18:55 build)
+                                # and spread over the whole voiced part of that syllable (a drawn-out "nieee?" rose
+                                # early, then held high 0.5 s: the end sounded and measured level)
+                                _, _, lb0, lb1 = sylls[-1]
+                                vl_ = [t_ for t_ in np.arange(lb0 - 0.05, tts2.xmax, 0.01) if vv5(t_)]  # Edge's word end can be early
+                                if len(vl_) >= 3 and len(pts) >= 2:
+                                    pts[-2] = (vl_[0] + 0.02, pts[-2][1])
+                                    pts[-1] = (vl_[-1] - 0.02, pts[-1][1])
+                                gx = [p_[0] for p_ in pts]
+                                if os.environ.get("DIRM_DEBUG"):
+                                    print("DIRGPTS", i, round(tts2.xmax, 2), [(t_, round(b0, 2), round(b1, 2))
+                                          for (k, t_, b0, b1) in sylls][-4:], [(round(a_, 2), b_) for a_, b_ in pts][-8:],
+                                          [(round(w_[1], 2), round(w_[2], 2)) for w_ in words2][-3:], file=sys.stderr)
+                                gy = [float(np.clip(p_[1], -10, min(10.0, med_s + 5) if k_ >= len(pts) - 4 else 10.0))
+                                      for k_, p_ in enumerate(pts)]  # 2 points per syllable: the last 4 = 2 syllables
                                 fac0 = lambda t: next((float(np.clip(ff, 0.7, 2.0)) for (k, t_, b0, b1), (_, _, ff)
                                                        in zip(sylls, score) if b0 <= t < b1), 1.0)
                                 # each phrase as long as the actor's (owner, 17:11: "Idą po ciebie" too quick: the

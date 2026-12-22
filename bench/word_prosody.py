@@ -841,6 +841,49 @@ def build(a):
                                       k_ * neu(t, 12 * np.log2(hz))) / 12)
                     save(resynth_full(tts2, dn, mdur), out / f"{int(i):04d}-dirn.wav", gain)
 
+                # (owner, 14:48: "neu" is not neutral enough.) Split what is left after the phrase trend into the
+                # syllable LEVEL (0.15 s moving average: high/low steps, the statement-final drop) and the movement
+                # INSIDE syllables (the rest, the life of the voice); the levels are squeezed to 50 % / 25 %, the
+                # inside movement stays whole. "dirn25": the director's template on the 25 % base.
+                res_ = yv - slow_
+                # level = the mean over each syllable nucleus (prosogram spans), constant inside the nucleus and
+                # bridged linearly across consonants (a 0.15 s moving average also ate the glides: 12 % -> 4 %)
+                from prosogram import stylize as _sty
+                sy_ = _sty(tts2)[0]
+                lvl_ = np.zeros_like(res_)
+                if sy_:
+                    kt, kv = [], []
+                    for x0_, x1_, *_ in sy_:
+                        mm = (tp_ >= x0_) & (tp_ <= x1_) & vv_
+                        if mm.any():
+                            mv = float(np.mean(res_[mm]))
+                            kt += [x0_, x1_ + 1e-3]
+                            kv += [mv, mv]
+                    if kt:
+                        lvl_ = np.interp(tp_, kt, kv)
+                        lvl_ = np.convolve(np.pad(lvl_, 2, mode="edge"), np.ones(5) / 5, mode="valid")
+                # ... except on the last syllable before a pause (> 0.15 s) or the end: Edge's statement-final drop
+                # lives INSIDE that syllable (pre-VC end tone still -4 st at 25 %), so there it is squeezed to 30 % too
+                fin_ = np.ones_like(res_)
+                if sy_:
+                    for q_, (x0_, x1_, *_) in enumerate(sy_):
+                        nxt_ = sy_[q_ + 1][0] if q_ + 1 < len(sy_) else tts2.xmax
+                        gap_ = (tp_ > x1_) & (tp_ < nxt_) & vv_
+                        if nxt_ - x1_ > 0.15 and not (gap_.sum() * 0.01 > nxt_ - x1_ - 0.15):
+                            fin_[(tp_ >= x0_ - 0.03) & (tp_ <= nxt_)] = 0.3
+                    fin_ = np.convolve(np.pad(fin_, 3, mode="edge"), np.ones(7) / 7, mode="valid")
+                for kk in (50, 25):
+                    def nk_(t, hz, kk=kk):
+                        r_ = 12 * np.log2(hz) - float(np.interp(t, tp_, slow_))
+                        l_ = float(np.interp(t, tp_, lvl_))
+                        return float(np.interp(t, tp_, fin_)) * (r_ - l_) + kk / 100 * l_
+                    save(resynth_full(tts2, lambda t, hz, f=nk_: 2 ** ((base + f(t, hz)) / 12), mdur),
+                         out / f"{int(i):04d}-neu{kk}.wav", gain)
+                    if kk == 25 and dplan and words2:
+                        def dn25(t, hz, f=nk_):
+                            return 2 ** ((base + float(np.clip(np.interp(t, tg, tmpl), -8, 10)) + f(t, hz)) / 12)
+                        save(resynth_full(tts2, dn25, mdur), out / f"{int(i):04d}-dirn25.wav", gain)
+
             # "mono": the flattened base alone, the reference for the claim that the base is flat
             save(resynth_full(tts2, lambda t, hz: 2 ** ((base + 0.5 * jit(t, 12 * np.log2(hz))) / 12), mdur),
                  out / f"{int(i):04d}-mono.wav", gain)

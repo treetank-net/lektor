@@ -27,7 +27,7 @@ h = ["<!DOCTYPE html><meta charset=utf-8><title>lektor: odsłuch głosów</title
      ".lines{margin:0 -200px}.line{border-top:1px solid #ccc;padding:10px 0}.pl{font-size:17px;font-weight:600}"
      ".en{color:#555;font-style:italic;margin:2px 0}.plan{margin:4px 0 8px}.chip{display:inline-block;background:#eef;"
      "border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0;font-size:13px}"
-     ".grid{display:grid;grid-template-columns:repeat(6,minmax(160px,1fr));gap:6px 10px}.cell audio{width:100%}"
+     ".grid{display:grid;grid-template-columns:repeat(var(--n,6),minmax(150px,1fr));gap:6px 10px}.cell audio{width:100%}"
      ".ch{font-size:12px;color:#444;min-height:2.6em}.end{font-size:12px;padding:0 4px;border-radius:4px}.end.ok{background:#d7f5d7}"
      ".end.bad{background:#f8d4d4}"
      "small{color:#666}.mix{padding:10px 0;border-bottom:1px solid #ddd}audio.wide{width:100%;height:40px;margin-top:4px}"
@@ -133,7 +133,7 @@ def table_lines(title, intro, cols, d, legend=""):
                  f"<div class=plan><span class=chip>{r['type']}</span>{plan}"
                  + (f"<span class=chip>też wyróżnione: <b>{html.escape(', '.join(r['emph']))}</b></span>" if r.get("emph") else "")
                  + f" <small>{html.escape(r['why'])}</small></div>"
-                 "<div class=grid>")
+                 f"<div class=grid style='--n:{len(cols)}'>")
         for c, n in cols:
             e = r["ends"].get(n, {})
             cls = {True: "ok", False: "bad"}.get(e.get("ok"), "")
@@ -151,27 +151,31 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 14:15, najnowsze)",
+        "Reżyser intonacji (2026-12-22 15:05, najnowsze)",
         "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo i koniec każdego "
         "członu; z aktora bierze tylko, które słowo jest najmocniejsze. Plan jest pod tekstem kwestii; poprawki słownie, "
         "np. „20: Dobra? mocniej w górę” (42 już poprawiona ręcznie). Tłumaczenie stare. "
-        "<b><a href='prozogram/index.html'>Prozogram: wysokość sylaba po sylabie</a></b> (aktor, neutralny Edge EN, "
-        "Edge PL i wyniki obok siebie).</p>"
-        "<ul><li><b>mono + korekta</b>: zupełnie płasko, brzmi robotycznie (usunięty też ruch wewnątrz sylab).</li>"
-        "<li><b>neutralna baza</b> (nowa): z Edge usunięty tylko ogólny trend każdego odcinka mowy (prosta między "
-        "pauzami), ruch sylab zostaje.</li>"
-        "<li><b>reżyser (robotyczna baza)</b>: plan reżysera na płaskiej bazie (poprzednia wersja).</li>"
-        "<li><b>reżyser na neutralnej</b> (nowe): plan reżysera na neutralnej bazie; na ostatnim słowie członu ruch "
-        "Edge'a ściszony do 30 %, bo tam koniec ustala reżyser.</li></ul>",
+        "<b><a href='prozogram/index.html'>Prozogram: wysokość sylaba po sylabie</a></b>.</p>"
+        "<p><b>Nowe (15:05): bardziej neutralna baza bez robota.</b> Ruch głosu Edge'a rozdzielony na dwie warstwy: "
+        "<i>poziomy sylab</i> (która sylaba wyżej, która niżej) i <i>ruch wewnątrz sylaby</i> (to, co daje życie; jego "
+        "brak = robot). Poziomy ściśnięte do 25 %, ruch wewnątrz zostaje, poza ostatnią sylabą przed pauzą: tam Edge "
+        "chowa swoje opadnięcie końca zdania, więc i ten ruch ściśnięty do 30 %. Po podmianie barwy Chatterbox dokłada "
+        "własne końcówki (np. 54 „Barbaro” −8,9 półtonu), stąd wersje <b>+ korekta</b>: wysokość po podmianie barwy "
+        "dociągnięta do bazy sprzed niej (nie spłaszczona jak robot).</p>"
+        "<p><small>Pomiar, średnio na 14 kwestiach, po podmianie barwy (zakres poziomów sylab / sylaby ze słyszalnym "
+        "ruchem; aktor 5,9 st / 21 %): neutralna 100 % 5,2 / 4 %, neutralna 25 % + korekta 2,0 / 5 %, reżyser na 25 % "
+        "4,3 / 8 %. Końce neutralnej 25 % + korekta: 12 z 14 w granicach ±2 półtonu (wyjątki 7 +2,0 i 57 −5,8). "
+        "Robotyczne mono i reżyser na robotycznej bazie zdjęte z tabeli (odrzucone 14:05).</small></p>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
-         ("mono + korekta (płasko, robot)", "c-monof"), ("neutralna baza", "c-neu"),
-         ("reżyser (robotyczna baza)", "c-dir"), ("reżyser na neutralnej", "c-dirn")], rz,
+         ("neutralna 100 % (14:15)", "c-neu"), ("neutralna 25 % + korekta", "c-neu25f"),
+         ("reżyser na neutralnej (14:15)", "c-dirn"), ("reżyser na 25 %", "c-dirn25"),
+         ("reżyser na 25 % + korekta", "c-dirn25f")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "
         "= zgodnie z planem (dla mono: płasko), <span class='end bad'>czerwony</span> = wbrew. Mierzy tylko sam koniec. "
-        f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, reżyser (robotyczna) {sc.get('c-dir', '?')}, "
-        f"reżyser na neutralnej {sc.get('c-dirn', '?')}.</small></p>")
+        f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, "
+        f"reżyser na neutralnej {sc.get('c-dirn', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, reżyser na 25 % + korekta {sc.get('c-dirn25f', '?')}.</small></p>")
 mo = listen / "mono"
 if (mo / "rows.json").exists():
     table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",

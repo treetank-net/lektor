@@ -30,7 +30,7 @@ for l in lines[1:]:
             return None
         if c in ("c-mono", "c-monof"):
             return abs(v) <= 0.5
-        if c == "c-neu":
+        if c.startswith("c-neu"):
             return None
         return {"fall": v < -0.5, "rise": v > 0.5, "level": -1.5 <= v <= 1.5, "cont": v > 0.5}[want]
     ends = {c: {"v": v, "ok": ok(c, v)} for c, v in zip(cols, vals)}

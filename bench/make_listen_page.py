@@ -23,6 +23,12 @@ for d in runs:
 h = ["<!DOCTYPE html><meta charset=utf-8><title>lektor: odsłuch głosów</title>",
      "<style>body{font:15px system-ui;max-width:1100px;margin:2em auto;padding:0 1em}"
      "td,th{padding:4px 8px;border-bottom:1px solid #ddd;vertical-align:top}audio{width:220px;height:32px}"
+     ".lines{margin:0 -200px}.line{border-top:1px solid #ccc;padding:10px 0}.pl{font-size:17px;font-weight:600}"
+     ".en{color:#555;font-style:italic;margin:2px 0}.plan{margin:4px 0 8px}.chip{display:inline-block;background:#eef;"
+     "border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0;font-size:13px}"
+     ".grid{display:grid;grid-template-columns:repeat(8,minmax(140px,1fr));gap:6px 10px}.cell audio{width:100%}"
+     ".ch{font-size:12px;color:#444}.end{font-size:12px;padding:0 4px;border-radius:4px}.end.ok{background:#d7f5d7}"
+     ".end.bad{background:#f8d4d4}"
      "small{color:#666}.mix{padding:10px 0;border-bottom:1px solid #ddd}audio.wide{width:100%;height:40px;margin-top:4px}"
      "</style>",
      "<h1>lektor: odsłuch głosów</h1>",
@@ -103,24 +109,51 @@ if (sl / "rows.json").exists():
            ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
            ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
            ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+def table_lines(title, intro, cols, d, legend=""):
+    """One block per line: the Polish text full width, English and the director's plan under it, then a grid of
+    players with the measured end movement under each (green = agrees with the plan, red = against it)."""
+    h.append(f"<h3 id=rezyser>{title}</h3>{intro}{legend}")
+    h.append("<div class=lines>")
+    for r in json.load(open(d / "rows2.json")):
+        i = r["id"]
+        plan = " ".join(f"<span class=chip>„{html.escape(p['text'])}”: akcent <b>{html.escape(p['accent'])}</b>, "
+                        f"koniec <b>{p['end']}</b></span>" for p in r["phrases"])
+        h.append(f"<div class=line><div class=pl>{i}. {html.escape(r['pl'])}</div>"
+                 f"<div class=en>{html.escape(r['en'])}</div>"
+                 f"<div class=plan><span class=chip>{r['type']}</span>{plan} <small>{html.escape(r['why'])}</small></div>"
+                 "<div class=grid>")
+        for c, n in cols:
+            e = r["ends"].get(n, {})
+            cls = {True: "ok", False: "bad"}.get(e.get("ok"), "")
+            v = e.get("v", "")
+            v = "" if v in ("", "-") else f"{float(v):+.1f}"
+            src = f"{d.name}/{i:04d}-{n}.wav"
+            h.append(f"<div class=cell><div class=ch>{c}</div>"
+                     + (f"<audio controls preload=none src='{src}'></audio>" if (d / f"{i:04d}-{n}.wav").exists() else "")
+                     + f"<div class='end {cls}'>{('koniec ' + v + ' st') if v else ''}</div></div>")
+        h.append("</div></div>")
+    h.append("</div>")
+
+
 rz = listen / "rezyser"
-if (rz / "rows.json").exists():
-    table("Reżyser intonacji (2026-12-22 13:40, najnowsze)",
-          "Kopiowanie angielskiej krzywej daje polskim zdaniom złe melodie (angielski koniec zdania znaczy co innego). "
-          "Reżyser (LLM z polskimi regułami: pytanie tak/nie rośnie na końcu, retoryczne i oznajmienie opadają, przed "
-          "przecinkiem lekko w górę lub równo, wołacz na końcu nisko; z aktora bierze tylko, które słowo jest najmocniejsze) "
-          "ustala dla każdej kwestii typ, akcent i koniec każdego członu; plan widać przy kwestii i można go poprawiać "
-          "słownie (np. „20: Dobra? mocniej w górę”). Kwestia 42 poprawiona ręcznie (pytanie rośnie na końcu). "
-          "„mono”: sam spłaszczony Edge, bez żadnej intonacji (żeby było słychać bazę). „reżyser”: szablon reżysera na "
-          "monotonnej bazie (akcent +3 półtony, koniec: spadek do −3, wzrost z −1 do +5, równo nisko −1, lekki wzrost +2). "
-          "„+ aktor”: do tego melodia słów aktora w 50 %, wyciszona na ostatnim słowie członu. Barwa Chatterbox VC sama "
-          "przestawia końcówki w stronę wzorca (czysty monoton po barwie: +2,3 półtonu na końcu kwestii 6), więc "
-          "„+ korekta”: po barwie PSOLA przywraca zaplanowaną wysokość, barwa zostaje. Liczby przy kwestii: ruch "
-          "wysokości na ostatnich 0,12 s głosu (dodatni = wznoszenie), mierzony tylko na samym końcu, nie w środku zdania. "
-          "Zgodność kierunku z planem reżysera: rytm+wzorzec 9/14, reżyser 12/14, z korektą 12/14, +aktor+korekta 12/14.",
-          [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza v1", "c-phr1-old"),
-           ("mono (sama baza)", "c-mono"), ("reżyser", "c-dir"), ("reżyser + korekta", "c-dirf"),
-           ("reżyser + aktor", "c-dira"), ("reżyser + aktor + korekta", "c-diraf")], rz)
+if (rz / "rows2.json").exists():
+    table_lines(
+        "Reżyser intonacji (2026-12-22 13:40, najnowsze)",
+        "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo i koniec każdego "
+        "członu; z aktora bierze tylko, które słowo jest najmocniejsze. Plan jest pod tekstem kwestii; poprawki słownie, "
+        "np. „20: Dobra? mocniej w górę” (kwestia 42 już poprawiona ręcznie). Tłumaczenie stare.</p>"
+        "<ul><li><b>mono</b>: sam spłaszczony Edge, bez intonacji (baza).</li>"
+        "<li><b>reżyser</b>: plan reżysera na monotonnej bazie.</li>"
+        "<li><b>+ aktor</b>: do tego melodia słów aktora w 50 %, poza ostatnim słowem członu.</li>"
+        "<li><b>+ korekta</b>: barwa (Chatterbox VC) sama przestawia końcówki, po barwie wysokość wraca do planu.</li></ul>",
+        [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza v1", "c-phr1-old"),
+         ("mono (sama baza)", "c-mono"), ("reżyser", "c-dir"), ("reżyser + korekta", "c-dirf"),
+         ("reżyser + aktor", "c-dira"), ("reżyser + aktor + korekta", "c-diraf")], rz,
+        "<p><small>Pod odtwarzaczem: ruch wysokości na ostatnich 0,12 s głosu w półtonach (+ = koniec rośnie); "
+        "<span class='end ok'>zielony</span> = zgodnie z planem reżysera, <span class='end bad'>czerwony</span> = wbrew. "
+        "Mierzy tylko sam koniec, nie zaśpiew w środku zdania. Zgodnych na 14: rytm+wzorzec 9, fraza v1 "
+        + str(sum(1 for r in json.load(open(rz / "rows2.json")) if r["ends"].get("c-phr1-old", {}).get("ok")))
+        + ", reżyser 12, z korektą 12, +aktor+korekta 12.</small></p>")
 mo = listen / "mono"
 if (mo / "rows.json").exists():
     table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",

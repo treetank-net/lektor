@@ -807,6 +807,40 @@ def build(a):
                                       0.5 * jit(t, 12 * np.log2(hz))) / 12)
                     save(resynth_full(tts2, dfn, mdur), out / f"{int(i):04d}-{name}.wav", gain)
 
+            # "neu" / "dirn" (owner, 14:05: the truly flat mono sounds robotic, "like a Mii"; it removed the life inside
+            # syllables too). Neutral base: only Edge's SLOW trend (declination, its final fall/rise; ~0.4 s window) is
+            # removed, the movement within and between syllables stays whole. "dirn": the director's template on it.
+            vv_ = fp_ > 0
+            if vv_.sum() > 10:
+                yv = np.interp(tp_, tp_[vv_], 12 * np.log2(fp_[vv_]))
+                # slow trend = a straight line per stretch of speech between pauses (> 0.15 s): removes declination
+                # and the overall level of each stretch only; a 0.4 s moving average also ate half of the movement
+                # inside syllables (prosogram: glides 12 % -> 6 %)
+                slow_ = np.empty_like(yv)
+                idx_v = np.where(vv_)[0]
+                cuts = np.where(np.diff(tp_[idx_v]) > 0.15)[0]
+                bounds = [0] + list(idx_v[cuts + 1]) + [len(tp_)]
+                for a_, b_ in zip(bounds, bounds[1:]):
+                    m_ = vv_[a_:b_]
+                    if m_.sum() >= 3:
+                        c_ = np.polyfit(tp_[a_:b_][m_], yv[a_:b_][m_], 1)
+                        slow_[a_:b_] = np.polyval(c_, tp_[a_:b_])
+                    else:
+                        slow_[a_:b_] = float(np.median(yv[vv_]))
+                neu = lambda t, st: st - float(np.interp(t, tp_, slow_))
+                save(resynth_full(tts2, lambda t, hz: 2 ** ((base + neu(t, 12 * np.log2(hz))) / 12), mdur),
+                     out / f"{int(i):04d}-neu.wav", gain)
+                if dplan and words2:
+                    # on each phrase's last word (where the director sets the end tone) Edge's own syllable movement
+                    # (its statement-final drop on the last syllable) is kept at 30 % only
+                    own_s = np.convolve(np.pad(own, 10, mode="edge"), np.ones(21) / 21, mode="valid")
+
+                    def dn(t, hz):
+                        k_ = 1 - 0.7 * float(np.interp(t, tg, own_s))
+                        return 2 ** ((base + float(np.clip(np.interp(t, tg, tmpl), -8, 10)) +
+                                      k_ * neu(t, 12 * np.log2(hz))) / 12)
+                    save(resynth_full(tts2, dn, mdur), out / f"{int(i):04d}-dirn.wav", gain)
+
             # "mono": the flattened base alone, the reference for the claim that the base is flat
             save(resynth_full(tts2, lambda t, hz: 2 ** ((base + 0.5 * jit(t, 12 * np.log2(hz))) / 12), mdur),
                  out / f"{int(i):04d}-mono.wav", gain)

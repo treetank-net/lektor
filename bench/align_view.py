@@ -61,11 +61,11 @@ def main():
                            f'stroke-dasharray="{4 if row == 0 else 1},3"/>')
         for k in pk:
             x = X(ti[k])
-            svg.append(f'<line x1={x:.1f} x2={x:.1f} y1={H + 20} y2={H + 60} stroke="#ff5" stroke-width=3/>')
+            svg.append(f'<line x1={x:.1f} x2={x:.1f} y1={H + 20} y2={H + 60} stroke="#ff5" stroke-width=3 />')
         pts = " ".join(f"{X(tt):.1f},{Y(hz) + 60:.1f}" if hz > 0 else "M" for tt, hz in zip(t, f))
         segs = [s.strip() for s in pts.split("M") if s.strip()]
         for sgm in segs:
-            svg.append(f'<polyline points="{sgm}" fill=none stroke="#5cf" stroke-width=2/>')
+            svg.append(f'<polyline points="{sgm}" fill=none stroke="#5cf" stroke-width=2 />')
         svg.append("</svg>")
         html.append(f"<h3>{i}: {ln.get('text', '')}</h3>" + "".join(svg))
     (out / "index.html").write_text("\n".join(html))

@@ -15,26 +15,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prosody_transfer import load, f0_track, resynth, save  # noqa: E402
 
 
-def smooth_rel(snd):
+def smooth_rel(snd, win=5):
     t, f = f0_track(snd)
     v = f > 0
     st = 12 * np.log2(np.where(v, f, 1.0))
     med = float(np.median(st[v]))
     ok = v & (np.abs(st - med) <= 9)  # hiss tracked an octave up
     y = np.interp(t, t[ok], st[ok]) - med
-    return t, np.convolve(np.pad(y, 2, mode="edge"), np.ones(5) / 5, mode="valid"), ok
+    return t, np.convolve(np.pad(y, win // 2, mode="edge"), np.ones(win) / win, mode="valid"), ok
 
 
 def main():
     src, vc, var, out = sys.argv[1:5]
     flat = "--flat" in sys.argv  # target = a flat line (the monotone base), not the pre-VC contour
+    # --slow (owner, 14:05: frame-by-frame correction made it robotic): correct only the slow trend (0.3 s window),
+    # VC's movement within syllables stays
+    win = 31 if "--slow" in sys.argv else 5
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for p in sorted(Path(vc).glob(f"*-c-{var}.wav")):
         i = p.name[:4]
         a, b = load(Path(src) / f"{i}-{var}.wav"), load(p)
-        ta, ya, oka = smooth_rel(a)
-        tb, yb, okb = smooth_rel(b)
+        ta, ya, oka = smooth_rel(a, win)
+        tb, yb, okb = smooth_rel(b, win)
         corr = (0.0 if flat else np.interp(tb, ta, ya)) - yb
         near = np.interp(tb, ta, oka.astype(float)) > 0.5  # only where the plan has voice
         corr = np.clip(np.where(near & okb, corr, 0.0), -6, 6)

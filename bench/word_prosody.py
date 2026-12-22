@@ -89,6 +89,43 @@ def clip_span(ln, words):
     return max(0.0, s0), s1
 
 
+def own_words(vocals, ln, words, med_hz):
+    """The line's words without another speaker's voice at its edges (owner, 17:49: line 59 ended in Barbra's
+    "John!", a cue the ASR never had; forced alignment stretched Johnny's "here." over it, so the actor's melody got
+    her +20 st). Voiced frames more than 12 st above the speaker's median, after the last word's start or
+    before the first word's end, are another voice: the words are cut there. Pitch only, so a lower voice after a
+    higher one is not caught (a speaker-embedding check would be the full fix)."""
+    from prosody_transfer import load
+    from pitch_track import track
+    if not words:
+        return words
+    s0, s1 = clip_span(ln, words)
+    t, hz, _ = track(load(vocals, s0, s1 - s0))
+    hi = (hz > 0) & (12 * np.log2(np.where(hz > 0, hz, 1.0) / med_hz) > 12)
+    runs, k = [], 0
+    while k < len(hi):
+        if hi[k]:
+            e = k
+            while e < len(hi) and hi[e]:
+                e += 1
+            runs.append((s0 + t[k], s0 + t[e - 1]))  # even one frame (59: a lone 381 Hz frame led "John!")
+            k = e
+        else:
+            k += 1
+    w = [list(x) for x in words]
+    tail = [a_ for a_, b_ in runs if a_ > w[-1][1] + 0.05]
+    if tail:
+        cut = min(tail) - 0.03
+        w = [x for x in w if x[1] < cut]
+        w[-1][2] = min(w[-1][2], cut)
+    head = [b_ for a_, b_ in runs if b_ < w[0][2] - 0.05]
+    if head:
+        cut = max(head) + 0.03
+        w = [x for x in w if x[2] > cut]
+        w[0][1] = max(w[0][1], cut)
+    return [tuple(x) for x in w]
+
+
 def pl_syllables(word):
     """A Polish word split into written syllables, one per vowel nucleus (as pl_vowel_pos): a single consonant goes
     to the next syllable, of a cluster the first stays ("Bar-ba-ro", "cie-bie")."""
@@ -302,6 +339,7 @@ def direct(a):
     items = []
     for i, words in enw.items():
         ln = lines[i]
+        words = own_words(a.vocals, ln, words, plan["profiles"][ln["spk"]]["hz"])
         o0, o1 = clip_span(ln, words)
         orig = load(a.vocals, o0, o1 - o0)
         so = stats(orig)
@@ -417,10 +455,11 @@ def build(a):
     report = []
     for i in enw:
         ln, p = lines[i], prof[lines[i]["spk"]]
-        o0, o1 = clip_span(ln, enw_fa.get(i) or enw[i])
+        words_i = own_words(a.vocals, ln, enw_fa.get(i) or enw[i], p["hz"])
+        o0, o1 = clip_span(ln, words_i)
         orig = load(a.vocals, o0, o1 - o0)
         # forced-aligned edges when there (Whisper's are off by 0.2-0.3 s); same words, same indices
-        orig_words = [(w, s - o0, e - o0) for w, s, e in (enw_fa.get(i) or enw[i])]
+        orig_words = [(w, s - o0, e - o0) for w, s, e in words_i]
         tts = load(out / f"{int(i):04d}-edge.mp3")
         so, stt = stats(orig), stats(tts)
         lev_o = word_levels(orig, orig_words, f0_track, db_of)
@@ -631,6 +670,8 @@ def build(a):
             y = np.interp(tt_, tt_[v], 12 * np.log2(ff_[v])) - med_
             return np.convolve(np.pad(y, 7, mode="edge"), np.ones(15) / 15, mode="valid")
         to_, fo_ = f0_sensitive(orig)
+        # nothing outside the line's own words (another speaker's voice in the margins, line 59)
+        fo_ = np.where((to_ > words_i[-1][2] - o0 + 0.03) | (to_ < words_i[0][1] - o0 - 0.03), 0.0, fo_)
         en_c = smooth_contour(to_, fo_, so["med"])
         tp_, fp_ = f0_track(tts2)
         pl_c = smooth_contour(tp_, fp_, 0.0)
@@ -685,7 +726,7 @@ def build(a):
         # towards the cue length (0.8-1.1x).
         if en_c is not None and pl_c is not None:
             if i in enw_fa:  # forced-aligned word edges (Whisper's are off by 0.2-0.3 s)
-                orig_words = [(w, s_ - o0, e_ - o0) for w, s_, e_ in enw_fa[i]]
+                orig_words = [(w, s_ - o0, e_ - o0) for w, s_, e_ in words_i]
             ti_o, iv_o = intensity(orig)
             vo = lambda t: bool(np.interp(t, to_, (fo_ > 0).astype(float)) > 0.5)
             t_end = min(orig_words[-1][2] + 0.4, orig.xmax)

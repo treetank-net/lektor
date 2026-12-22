@@ -174,7 +174,7 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 17:40, najnowsze)",
+        "Reżyser intonacji (2026-12-22 21:20, najnowsze)",
         "<p>Pod każdym odtwarzaczem <b>melodia</b>: linia = wysokość głosu w czasie (w górę = wyżej, szara linia = "
         "średnia wysokość tej kwestii, przerwy = cisza lub głoski bezdźwięczne); im ciemniejsza, tym głośniej. Pasek "
         "pod spodem = głośność (ciemno = głośno, biało = cisza). Czas w wierszu na wspólnej "
@@ -187,7 +187,10 @@ if (rz / "rows2.json").exists():
         "aktora; w pozostałych bierze jego energię, ale końce fraz wg reżysera (polskie pytanie, stwierdzenie). "
         "Każda fraza trwa tyle, co u aktora (bez jego długich pauz, najwyżej 1,6× dłużej niż Edge); z 4 podejść "
         "podmiany głosu wybrane to, którego melodia jest najbliższa zamierzonej. Klipy oryginału przycięte wg słów "
-        "(wcześniej 9 z 14 zaczynało się za późno, np. 54 bez „They're”).</li>"
+        "(wcześniej 9 z 14 zaczynało się za późno, np. 54 bez „They're”). Od 21:20: ostatnia samogłoska "
+        "dźwięczna (Edge szeptał „północ(y)”, „Barbar(o)”, więc końcowy ton nie miał na czym siedzieć), "
+        "załamanie głosu aktora w 7 pominięte, „w”/„z” bez samogłoski doklejone do następnej sylaby, "
+        "59 z własnym (szeptanym) nagraniem aktora jako wzorcem barwy.</li>"
         "<li><b>głos Edge'a</b>: to samo przed podmianą głosu na głos aktora (Chatterbox).</li></ul>"
         + "<details><summary>Wytyczne agenta dla każdej kwestii</summary>" + "".join(
             f"<p><small><b>{int(f.stem[6:])}:</b> " + " ".join(html.escape(g) for g in json.load(open(f))["guidelines"])

@@ -158,7 +158,7 @@ def set_name_say(context):
     """Names the context pass gave a spoken Polish form ("say") are respelled deterministically, so a later LLM
     step (shortening) cannot bring the English spelling back. "Johnny'ego" -> "Dżoniego"."""
     NAME_SAY.clear()
-    for c in (context or {}).get("characters", []):
+    for c in (context or {}).get("characters", []) + (context or {}).get("names", []):
         name, said = c.get("name", ""), c.get("say", "")
         if not name or not said or name == said:
             continue
@@ -167,7 +167,8 @@ def set_name_say(context):
         if len(nw) == len(sw) > 1:
             pairs += [(a, b) for a, b in zip(nw, sw) if a != b]
         for a, b in pairs:
-            NAME_SAY.append((re.compile(rf"\b{re.escape(a)}(?:['’](?=\w)|\b)"), b))
+            # Polish endings stick to the spoken stem: Johnny'ego -> Dżoniego, Pittsburgha -> Pitsburga
+            NAME_SAY.append((re.compile(rf"\b{re.escape(a)}(?:['’](?=\w)|(?=[a-ząćęłńóśźż]{{1,4}}\b)|\b)"), b))
 
 
 def normalise_rules(text):
@@ -210,6 +211,9 @@ CONTEXT_PROMPT = """Below are all subtitles of a film (time, text; [..] are soun
 - "characters": [{{"name", "gender": "m"|"f"|"u", "who": short description, "say": how a Polish narrator
   pronounces the name}}], main and recurring ones, plus voices like a radio announcer;
 - "glossary": [{{"term", "pl"}}] for recurring names of places, things and catchphrases;
+- "names": [{{"name", "say"}}] every other foreign proper name in the subtitles (places, brands, people who are not
+  characters) whose Polish reading differs from its spelling, "say" spelled the way a Polish reader would pronounce
+  it, e.g. Pittsburgh -> Pitsburg, Chevrolet -> Szewrolet;
 - "register": one sentence on tone and how the characters speak.
 Subtitles:
 {subs}

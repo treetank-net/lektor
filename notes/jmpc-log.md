@@ -39,3 +39,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 08:25 (owner: "śmigaj", daytime short run) dub with fixed per-character profiles: VC of 53 lines, Encode paused 08:25:10.
   VC 53 lines in 128 s, Encode resumed 08:27:38 (safety timer stopped).
 - 08:29 same, profiles from typical-pitch lines: VC 122 s, Encode resumed 08:31:32 (safety timer stopped).
+- 08:53 word-aligned prosody test: VC of 14 lines x 3 variants, 95 s, Encode resumed 08:54:59 (safety timer stopped).

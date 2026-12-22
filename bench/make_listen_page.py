@@ -81,17 +81,26 @@ if (ak / "0003-c-st.wav").exists():
         h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
     h.append("</table>")
 
-def table(title, note, cols):
+def table(title, note, cols, d=ak):
     h.append(f"<h3>{title}</h3><p><small>{note}</small></p><table><tr><th>kwestia</th>"
              + "".join(f"<th>{c}</th>" for c, _ in cols) + "</tr>")
-    for r in json.load(open(ak / "rows.json")):
+    for r in json.load(open(d / "rows.json")):
         i = r["id"]
-        cells = "".join(f"<td><audio style='width:150px' controls preload=none src='akcent/{i:04d}-{n}.wav'></audio></td>"
-                        if (ak / f"{i:04d}-{n}.wav").exists() else "<td></td>" for _, n in cols)
+        cells = "".join(f"<td><audio style='width:150px' controls preload=none src='{d.name}/{i:04d}-{n}.wav'></audio></td>"
+                        if (d / f"{i:04d}-{n}.wav").exists() else "<td></td>" for _, n in cols)
         h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
     h.append("</table>")
 
 
+sl = listen / "slowa"
+if (sl / "rows.json").exists():
+    table("Intonacja słowo w słowo z angielskiego (2026-12-22, najnowsze)",
+          "LLM paruje polskie słowa z angielskimi („Dżoni” ↔ „John”), Whisper daje czasy angielskich słów w oryginale, "
+          "Edge czasy polskich. Każde polskie słowo dostaje wysokość i głośność swojego angielskiego odpowiednika "
+          "(względem reszty kwestii), ruch wewnątrz słowa zostaje z Edge'a. „poziom”: tylko wysokość całej kwestii "
+          "(jak w dubbingu ze stałym profilem). Wszystkie „→ aktor”: Chatterbox VC ze stałym profilem postaci.",
+          [("oryginał", "0-oryginal"), ("Edge surowy → aktor", "c-raw"), ("poziom → aktor", "c-level"),
+           ("słowa → aktor", "c-words"), ("słowa (bez barwy)", "words")], sl)
 if (ak / "0003-c-canora.wav").exists():
     table("Nowe polskie źródła + barwa aktora (2026-12-22, najnowsze)",
           "Canora: polski fine-tune Kokoro-82M (Apache-2.0, lokalnie na CPU, 2× szybciej niż czas rzeczywisty), głosy "

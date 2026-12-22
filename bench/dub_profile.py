@@ -110,7 +110,7 @@ def prep(a):
             s = 12 * np.log2(hz)
             return 2 ** ((m + (s - m) * k + sh) / 12)
         save(resynth(tts, f0), out / "src" / f"{i:04d}.wav", gain)
-        plan.append({"id": i, "spk": spk, "purity": u["purity"], "voice": VOICE[g], "say": u["say"],
+        plan.append({"id": i, "spk": spk, "purity": u["purity"], "voice": VOICE[g], "text": u["text"], "say": u["say"],
                      "start": u["start"], "end": u["end"], "placed": u.get("placed", u["start"]),
                      "shift_st": round(shift, 1), "dev_st": round(dev, 1), "range_x": round(k_range, 2),
                      "gain_db": round(gain, 1)})

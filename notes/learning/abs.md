@@ -215,3 +215,12 @@ slash.
 transplant (`pitch: full`) and 4 Edge-alone controls. Each reference is another sentence by the same speaker.
 Measure with `abs_loop.py vcmeasure` once outputs are in `vc-out/`. It reports the per-syllable st slope VC~source
 (the compensation gain is 1/slope) and the pitch error against the human before and after VC.
+
+## VC flattening (measured 2026-12-22 23:55, `abs_loop.py vcmeasure`, Chatterbox VC on jmpc, 20 nEMO clips)
+
+- Slope of VC output pitch vs. its input pitch (st around the median; 1.0 = movement kept, lower = flattened):
+  0.61 on 16 corpus-transplanted clips, 0.72 on 4 raw Edge clips.
+- Range p5–p95: 8.05 → 6.75 st (transplanted), 11.75 → 9.45 st (Edge).
+- Distance to the human recording (st MAE, lower is better) on the transplanted clips: 0.82 before VC → 1.23 after VC.
+- Consequence (estimate, not yet tested): exaggerate pitch movement before VC by ~1.4–1.6× (within the ±8 st limit)
+  so the VC output lands near the intended score.

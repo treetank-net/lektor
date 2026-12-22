@@ -105,13 +105,16 @@ if (sl / "rows.json").exists():
            ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
 fz = listen / "fraza"
 if (fz / "rows.json").exists():
-    table("Melodia całej frazy + rytm aktora (2026-12-22 10:00, najnowsze)",
+    table("Melodia całej frazy + rytm aktora (2026-12-22 10:10, najnowsze)",
           "Punkt wyjścia: „+ rytm, wzorzec wg emocji” (najlepsze dotąd). „fraza”: melodia całej kwestii idzie za "
           "aktorem w czasie (wygładzona), sparowane słowa są tylko kotwicami, więc słowa bez pary (np. „Już”) dostają "
-          "melodię miejsca, w którym stoją, a nie Edge'a; odcinki między kotwicami trwają tyle co u aktora "
-          "(0,7–1,8×). Trzy tłumaczenia: stare, pod melodię od Claude Sonnet i od Codex (gpt-6-luna).",
-          [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza", "c-phr-old"),
-           ("Sonnet + fraza", "c-phr-sonnet"), ("Codex + fraza", "c-phr-codex")], fz)
+          "melodię miejsca, w którym stoją, a nie Edge'a; v1: odcinki między kotwicami trwały tyle co u aktora "
+          "(0,7–1,8×), co dawało skoki tempa (luźne granice słów Whispera, zmieniony szyk). v2 (10:10): tempo stałe w "
+          "obrębie słowa, słowa przeciągane przez aktora lekko dłuższe (0,9–1,15×), całość co najwyżej skrócona do "
+          "długości napisu, nigdy spowolniona. Trzy tłumaczenia: stare, pod melodię od Claude Sonnet i od Codex (gpt-6-luna).",
+          [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
+           ("stare + fraza v1 (skoki tempa)", "c-phr1-old"), ("stare + fraza v2", "c-phr-old"),
+           ("Sonnet + fraza v2", "c-phr-sonnet"), ("Codex + fraza v2", "c-phr-codex")], fz)
 ml = listen / "melodia"
 if (ml / "rows.json").exists():
     table("Tłumaczenie pod melodię (2026-12-22)",

@@ -326,13 +326,27 @@ def build(a):
                 en_rel = float(np.interp(np.interp(t, pa, ea), to_, en_c))
                 wiggle = st - float(np.interp(t, tp_, pl_c))
                 return 2 ** ((stt["med"] + shift + a.amount * float(np.clip(en_rel, -8, 10)) + 0.5 * wiggle) / 12)
-            # rhythm: every stretch between anchors lasts as long as in the original (0.7-1.8x), so a drawn-out
-            # "coooming" is drawn out in Polish too
-            pdur = []
-            for (p0, p1), (e0, e1) in zip(zip(pa, pa[1:]), zip(ea, ea[1:])):
-                if p1 - p0 > 0.03:
-                    f_ = float(np.clip((e1 - e0) / (p1 - p0), 0.7, 1.8))
-                    pdur += [(p0 + 0.01, f_), (p1 - 0.01, f_)]
+            # rhythm: per-segment stretching to the actor's word timings made speed jump inside a line (owner,
+            # 10:03: "nie da rady" very slow, "tu przyjechać" very fast; Whisper word edges are loose and reordered
+            # words break the map). Now: the gentle per-word factors of "timing" times ONE factor for the whole line,
+            # so its voiced span approaches the actor's (0.85-1.25x)
+            # actor's span = the subtitle cue (voiced frames in the stem also catch breaths and the other actor);
+            # stretching is capped low: a slower line is the riskier error
+            pl_span = words2[-1][2] - words2[0][1] if words2 else tts2.xmax
+            g = float(np.clip((ln["end"] - ln["start"]) / max(pl_span, 0.1), 0.85, 1.0))
+            # piecewise constant: one factor per word (the "timing" factor narrowed to 0.9-1.15, times g), g in the
+            # gaps; a ramp between unequal points made the speed slide inside a word
+            pdur, prev_e = [], 0.0
+            for (t0_, f_), (t1_, _) in zip(durs[::2], durs[1::2]):
+                if t0_ - prev_e > 0.04:
+                    pdur += [(prev_e + 0.01, g), (t0_ - 0.01, g)]
+                fw = float(np.clip(f_, 0.9, 1.15)) * g
+                pdur += [(t0_, fw), (t1_, fw)]
+                prev_e = t1_
+            pdur += [(prev_e + 0.01, g), (tts2.xmax, g)]
+            pdur.sort()
+            if __import__("os").environ.get("WP_DEBUG"):
+                print("DBG", i, round(g, 2), [(round(t_, 2), round(f_, 2)) for t_, f_ in pdur], file=sys.stderr)
             save(loud(resynth_full(tts2, phrase, pdur), cent2), out / f"{int(i):04d}-phrase.wav", gain)
         pairs = [(plw[i][k][0], enw[i][al[k]][0] if k < len(al) and al[k] is not None and al[k] < len(enw[i])
                   else None) for k in range(len(plw[i]))]

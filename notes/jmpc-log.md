@@ -44,3 +44,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 09:41 word-prosody stress/timing + profile bank: VC 66 s + 39 s, Encode resumed 09:43:34 (safety timer stopped).
 - 09:45 melody-aware translation, VC 39 s, Encode resumed 09:45:42 (safety timer stopped).
 - 09:55 phrase-contour variant x 3 translations (old / Sonnet / Codex), VC 3 x ~40 s, Encode resumed 09:57:42 (safety timer stopped).
+- 10:08 phrase v2 (no tempo jumps) x 3 translations, VC 3 x ~40 s, Encode resumed 10:10:47 (safety timer stopped).

@@ -436,7 +436,7 @@ async def edge_words(text, voice, mp3):
 
 
 def load_edge(out, i):
-    """The line's Edge audio, cut before the trailing " i" when it was spoken with one (15 ms fade-out)."""
+    """The line's Edge audio, cut before the trailing word when it was spoken with one (15 ms fade-out)."""
     import parselmouth
     from prosody_transfer import load
     snd = load(out / f"{int(i):04d}-edge.mp3")
@@ -486,9 +486,11 @@ def build(a):
         if not wb.exists():
             # Edge ends a sentence in creak and then whispers the last vowel ("północ(y)", "Barbar(o)": loud, but
             # with no pitch to re-tune, so the director's end tone had nothing to sit on); spoken with a trailing
-            # " i" the last word stays fully voiced, and the "i" is cut off at its word boundary (load_edge)
-            ws = asyncio.run(edge_words(ln["say"].rstrip(" .!?") + " i", ln["voice"], mp3))
-            if len(ws) >= 2 and ws[-1][0] == "i":
+            # " i" the last word stays fully voiced, and the "tak" is cut off at its word boundary (load_edge)
+            # (" i" at first: a final "y" glides into it, "północ(y) i" lost the "y" at the cut; "tak" starts with
+            # a stop, a clean edge)
+            ws = asyncio.run(edge_words(ln["say"].rstrip(" .!?") + " tak", ln["voice"], mp3))
+            if len(ws) >= 2 and ws[-1][0].strip(".,") == "tak":
                 cut = ws[-1][1]
                 ws = ws[:-1]
                 ws[-1] = (ws[-1][0], ws[-1][1], min(ws[-1][2], cut))
@@ -1250,6 +1252,38 @@ def build(a):
                     e0_, e1_ = orig_words[0][1], orig_words[-1][2]
                     mk = vo_ & (to_ >= e0_ - 0.05) & (to_ <= e1_ + 0.1)
                     px, py = to_[mk], en_c[mk]
+                    # a voice break is not acting (owner, 21:05, line 7: "You" cracked +15 st for 0.1 s, the agent
+                    # copied the leap and lost the rest): a run >= 8 st over the line's median, <= 0.2 s long, with
+                    # the voice >= 6 st lower within 0.3 s after it (and before it, if anything is voiced there);
+                    # never in the line's last 0.3 s, where a short high "huh?" is the end tone
+                    if len(py) >= 4:
+                        rp_ = py  # the smoothed contour hides the snap: detect on the raw pitch
+                        py = 12 * np.log2(np.maximum(fo_[mk], 1.0)) - so["med"]
+                        med_c, keep_ = float(np.median(py)), np.ones(len(py), bool)
+                        k_ = 0
+                        while k_ < len(py):
+                            if py[k_] < med_c + 8:
+                                k_ += 1
+                                continue
+                            k2_ = k_
+                            while k2_ + 1 < len(py) and py[k2_ + 1] >= med_c + 8 and px[k2_ + 1] - px[k2_] < 0.05:
+                                k2_ += 1
+                            top_ = float(np.max(py[k_:k2_ + 1]))
+                            aft_ = py[(px > px[k2_]) & (px <= px[k2_] + 0.3)]
+                            bef_ = py[(px < px[k_]) & (px >= px[k_] - 0.3)]
+                            # ... and left or entered by a leap of >= 6 st between neighbouring frames (a crack
+                            # snaps; a raised "Hey!" or a climbing "Do you" glides or stops at a consonant)
+                            snap_ = any(0 <= a_ and b_ < len(py) and px[b_] - px[a_] <= 0.03
+                                        and abs(py[b_] - py[a_]) >= 6 for a_, b_ in ((k2_, k2_ + 1), (k_ - 1, k_)))
+                            if (snap_ and px[k2_] - px[k_] <= 0.2 and px[k2_] < px[-1] - 0.3 and len(aft_)
+                                    and top_ - float(np.min(aft_)) >= 6
+                                    and (not len(bef_) or top_ - float(np.min(bef_)) >= 6)):
+                                keep_[k_:k2_ + 1] = False
+                                if os.environ.get("DIRM_DEBUG"):
+                                    print("CRACK", i, round(float(px[k_]), 2), round(float(px[k2_]), 2),
+                                          round(top_, 1), file=sys.stderr)
+                            k_ = k2_ + 1
+                        px, py = px[keep_], rp_[keep_]
 
                     def rdp(ix):
                         a_, b_ = ix[0], ix[-1]
@@ -1307,13 +1341,21 @@ def build(a):
                             # score per Polish syllable [start, end pitch, length]; rendered exactly (lines within each
                             # syllable, joined across consonants), replacing Edge's melody, legato as "dirm5"; the last
                             # syllable's vowel lifted to the word's loudness (Edge fades a final "o": "Barbar(o)")
-                            sylls = []
+                            # a vowel-less preposition ("w", "z") is no syllable of its own: it joins the next
+                            # word's first one (owner, 21:03: "W domu" got the actor's drawn-out "We're...", 0.15 s
+                            # x 1.6 x 1.6 of a buzzing "w" and a pause before "domu")
+                            sylls, carry = [], None
                             for k, (w, s_, e_) in enumerate(words2):
+                                if not re.search(r"[aeiouyąęó]", w.lower()) and k + 1 < len(words2):
+                                    carry = (carry or (w, s_))[0] + (" " + w if carry else ""), (carry or (w, s_))[1]
+                                    continue
                                 cs = [s_ + q * (e_ - s_) for q in pl_vowel_pos(w)]
                                 bd = [s_] + [(x + y) / 2 for x, y in zip(cs, cs[1:])] + [e_]
                                 txt = pl_syllables(w)
                                 if len(txt) != len(cs):
                                     txt = [w] + [""] * (len(cs) - 1)
+                                if carry:
+                                    txt[0], bd[0], carry = carry[0].lower() + " " + txt[0], carry[1], None
                                 sylls += [(k, txt[q], bd[q], bd[q + 1]) for q in range(len(cs))]
                             cache = out / f"score-{int(i):04d}.json"
                             if not cache.exists():
@@ -1402,7 +1444,14 @@ def build(a):
                                     if os.environ.get("DIRM_DEBUG"):
                                         print("DIRG", i, ph["words"], "pl", round(p1 - p0, 2), "actor", round(want, 2),
                                               "x", round(sc, 2), file=sys.stderr)
-                                fac = lambda t: fac0(t) * next((sc for p0, p1, sc in ph_s if p0 <= t < p1), 1.0)
+                                fac1 = lambda t: fac0(t) * next((sc for p0, p1, sc in ph_s if p0 <= t < p1), 1.0)
+                                # final lengthening: Edge, now spoken with a word after the line's last one, no
+                                # longer draws it out, and the end tone was squeezed into 0.06-0.1 s of voice (21:16);
+                                # its voiced part lasts >= 0.18 s
+                                lv0, lv1 = (vl_[0], vl_[-1] + 0.01) if len(vl_) >= 2 else (1e9, 1e9)
+                                have_ = sum(fac1(t_) * 0.01 for t_ in np.arange(lv0, lv1, 0.01)) if lv1 < 1e9 else 1
+                                fl_ = float(np.clip(0.18 / max(have_, 1e-3), 1.0, 3.0))
+                                fac = lambda t: fac1(t) * (fl_ if lv0 <= t < lv1 else 1.0)
                                 dg = []
                                 for t in np.arange(0.005, tts2.xmax, 0.01):
                                     inside = words2[0][1] < t < words2[-1][2] and not any(e - 0.02 < t < e + 0.25

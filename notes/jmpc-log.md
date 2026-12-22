@@ -67,3 +67,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 17:53 dirg with line 59 cleaned of Barbra's "John!", 4 VC takes, ~3 min, Encode resumed 17:56:47 (safety timer stopped).
 - 18:55 dirg after input hygiene (clips from words, HNR gate, neighbour words dropped, pauses on real silence, score within the actor's range), 4 VC takes, ~3 min, Encode resumed 18:58:49 (safety timer stopped).
 - 20:57 dirg with Edge's last word kept voiced (spoken with a trailing " i", cut off), 4 VC takes, ~2 min, Encode resumed 20:59:17 (safety timer stopped).
+- 21:10 dirg: line 7 without the actor's voice break, 5/57 "w"/"z" joined to the next syllable, 59 with its own whispered clip as the reference; 4 VC takes, ~2 min, Encode resumed 21:13:04 (safety timer stopped).
+- 21:18 dirg: Edge with a trailing "tak" (cut off), final syllable >= 0.18 s voiced, 59 own reference; 4 VC takes, ~2 min, Encode resumed 21:20:41 (safety timer stopped).

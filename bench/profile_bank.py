@@ -8,6 +8,7 @@ Writes OUT_DIR/lines.json, OUT_DIR/bank/<spk>-<bin>.wav, and per line OUT_DIR/NN
 OUT_DIR/NNNN-VARIANT.wav (copied from SRC_DIR), the layout vc_sources.py reads.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -60,6 +61,17 @@ chosen = {}
 for i in ids:
     ln = by_id[i]
     centre, p = min(bins[ln["spk"]], key=lambda cb: abs(cb[0] - arousal(ln)))
+    # OWN_REF=59,...:OWN_DIR (owner, 21:09: "Idzie. Uciekam stąd." is a half-whisper in the original, ours has no
+    # breath): these lines take their own cleaned actor clip as the reference, twice (the breath is in the timbre
+    # the voice swap copies; the bins average it away)
+    own_ids, _, own_dir = os.environ.get("OWN_REF", "").partition(":")
+    if str(i) in own_ids.split(",") and (Path(own_dir) / f"{i:04d}-0-oryginal.wav").exists():
+        x = subprocess.run(["ffmpeg", "-v", "error", "-i", str(Path(own_dir) / f"{i:04d}-0-oryginal.wav"), "-ac", "1",
+                            "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+        x = np.frombuffer(x, np.float32)
+        p = out / "bank" / f"own-{i:04d}.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", str(p)],
+                       input=np.concatenate([x, np.zeros(int(0.15 * SR), np.float32), x]).tobytes(), check=True)
     shutil.copy(p, out / f"{i:04d}-pool.wav")
     shutil.copy(src / f"{i:04d}-{variant}.wav", out / f"{i:04d}-{variant}.wav")
     chosen[i] = p.stem

@@ -26,6 +26,23 @@ a name for a name, a verb for its verb), or null when it has no English counterp
 Reply with only a JSON object {{"<line id>": [en index or null for each Polish word, in order], ...}}."""
 
 
+DIRECTOR_PROMPT = """You are a Polish dubbing director deciding the INTONATION of each Polish line (the text is fixed).
+Polish rules: statements fall at the end; yes/no questions (also one-word ones like "Dobra?", "Tak?", "No i?") RISE on
+the last stressed syllable to the end; wh-questions (co, gdzie, kto, dlaczego, jak...) fall; rhetorical questions and
+reproaches fall or stay level, never rise; a clause before a comma that continues the sentence ends level or slightly
+rising; an exclamation or command falls sharply after a high accent; a vocative or name at the end ("..., Barbaro")
+continues the tone of what precedes it at low level. Use the actor's English delivery (pitch of each word relative to
+his line in semitones, length against a neutral reading, final movement) only for WHICH word carries the main accent
+and how intense the line is, not for the end tones: English tune is not Polish tune.
+{items}
+For each line reply with phrases (split the Polish words at clause boundaries; indexes refer to the numbered Polish
+words), for each phrase the index of its nucleus (main accent) word and its end tone: "fall", "rise", "level" or
+"cont" (slight rise, continuation); plus "type" (statement / yesno / wh / rhetorical / exclamation / call) and
+"emph" (indexes of other clearly stressed words, maybe empty), "why" (a few words, Polish).
+Reply with only JSON: {{"<line id>": {{"type": "...", "phrases": [{{"words": [first, last], "nucleus": i, "end": "..."}}],
+"emph": [...], "why": "..."}}, ...}}"""
+
+
 VOWELS = "aeiouyąęó"
 
 
@@ -197,6 +214,57 @@ def en_fa(a):
     (out / "en_words_fa.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
 
 
+def final_move(snd, f0_track, tail=0.12):
+    """End tone of a line in semitones: median pitch of its last `tail` s of voicing minus the median of the
+    preceding 0.35 s (positive = rising end)."""
+    t, f = f0_track(snd)
+    v = f > 0
+    if v.sum() < 8:
+        return None
+    tv, sv = t[v], 12 * np.log2(f[v])
+    ok = np.abs(sv - np.median(sv)) <= 9  # quiet hiss/squeak after the last word (VC) tracked an octave or two up
+    tv, sv = tv[ok], sv[ok]
+    e = tv[-1]
+    a, b = sv[tv > e - tail], sv[(tv <= e - tail) & (tv > e - tail - 0.35)]
+    return round(float(np.median(a) - np.median(b)), 1) if len(a) and len(b) else None
+
+
+def direct(a):
+    """(venv/edge) Director pass: per line the Polish intonation plan (sentence type, phrases, nucleus, end tones)
+    from an LLM given Polish rules and the actor's measured delivery -> OUT/director.json (editable by hand)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from prosody_transfer import load, stats, f0_track
+    out = Path(a.out)
+    plan = json.load(open(a.plan))
+    lines = {str(ln["id"]): ln for ln in plan["lines"]}
+    enw = json.load(open(out / "en_words_fa.json"))
+    items = []
+    for i, words in enw.items():
+        ln = lines[i]
+        o0 = ln["start"] - 0.3
+        orig = load(a.vocals, o0, ln["end"] - ln["start"] + 0.6)
+        so = stats(orig)
+        t, f = f0_track(orig)
+        ne = json.loads((out / f"{int(i):04d}-edge-en.json").read_text())
+        pl = json.loads((out / f"{int(i):04d}-edge.json").read_text())
+        desc = []
+        for k, (w, s_, e_) in enumerate(words):
+            m = (t >= s_ - o0) & (t <= e_ - o0) & (f > 0)
+            p_ = f"{float(np.median(12 * np.log2(f[m])) - so['med']):+.1f}st" if m.sum() >= 3 else "unvoiced"
+            r_ = f" x{(e_ - s_) / max(ne[k][2] - ne[k][1], 0.05):.1f}" if len(ne) == len(words) else ""
+            desc.append(f"{w}({p_}{r_})")
+        items.append(f"line {i}\n EN: {ln.get('text', '')}\n actor: {' '.join(desc)}; final movement "
+                     f"{final_move(orig, f0_track)} st\n PL: " + " ".join(f"{k}:{w}" for k, (w, _, _) in enumerate(pl)))
+    r = subprocess.run(a.llm.split(), input=DIRECTOR_PROMPT.format(items="\n".join(items)), capture_output=True,
+                       text=True, check=True).stdout
+    d = json.loads(re.search(r"\{.*\}", r, re.S)[0])
+    d = {re.sub(r"\D", "", k): v for k, v in d.items()}
+    (out / "director.json").write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    for i in d:
+        print(i, d[i].get("type"), [(ph.get("nucleus"), ph.get("end")) for ph in d[i].get("phrases", [])],
+              d[i].get("why"))
+
+
 async def edge_words(text, voice, mp3):
     import edge_tts
     c = edge_tts.Communicate(text, voice, boundary="WordBoundary")
@@ -230,6 +298,7 @@ def build(a):
     prof, lines = plan["profiles"], {str(ln["id"]): ln for ln in plan["lines"]}
     enw = json.load(open(out / "en_words.json"))
     enw_fa = json.load(open(out / "en_words_fa.json")) if (out / "en_words_fa.json").exists() else {}
+    director = json.load(open(out / "director.json")) if (out / "director.json").exists() else {}
     db_of = lambda x: float(20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)) if len(x) else -90.0
 
     plw = {}
@@ -684,6 +753,63 @@ def build(a):
                                   0.5 * jit(t, 12 * np.log2(hz))) / 12)
                 save(resynth_full(tts2, mword, mdur), out / f"{int(i):04d}-mword.wav", gain)
 
+
+            # "dir" / "dira" (owner, 13:24: the copied English contour gives Polish lines wrong tunes: "Dobra?" without
+            # the rising question, "...nie robiłbyś tego" with a question-like end; wants a director's control over
+            # intonation). The director plan (director.json, LLM with Polish rules, editable by hand) gives per phrase
+            # the nucleus word and the end tone; rendered as a template on the monotone base: mild declination, an
+            # accent on the nucleus' stressed syllable (+3 st, +2 for other stressed words), the end tone from the
+            # last word's stressed syllable: fall to -3, rise from -1 to +5, level low (-1), cont up to +2.
+            # "dira": + the actor's per-word melody (as "mword") at 50 %, faded out on each phrase's last word, where
+            # the director decides.
+            dplan = director.get(i)
+            if dplan and words2:
+                tg = np.arange(0, tts2.xmax, 0.005)
+                tmpl = np.zeros_like(tg)
+                own = np.zeros_like(tg)  # 1 where the director's end tone owns the pitch
+                sty = lambda k: words2[k][1] + stress_pos(words2[k][0]) * (words2[k][2] - words2[k][1])
+                amp = 1.5 if dplan.get("type") == "exclamation" else 1.0
+                for k in dplan.get("emph") or []:
+                    if 0 <= k < len(words2):
+                        tmpl += 2 * amp * np.exp(-0.5 * ((tg - sty(k)) / 0.08) ** 2)
+                for ph in dplan.get("phrases") or []:
+                    k0, k1 = [min(max(int(x), 0), len(words2) - 1) for x in ph["words"]]
+                    t0, t1 = words2[k0][1], words2[k1][2]
+                    m = (tg >= t0) & (tg <= t1 + 0.05)
+                    tmpl[m] += np.interp(tg[m], [t0, t1], [1.0, -1.0])
+                    nk = min(max(int(ph.get("nucleus", k1)), k0), k1)
+                    end = ph.get("end", "fall")
+                    # the end tone runs to the last VOICED moment of the phrase (Edge's word boundary includes the
+                    # silence after it: the movement fell into silence), from the last word's stressed syllable (from
+                    # its start in a one-syllable word)
+                    # (voicing may also run past Edge's boundary: search up to the next word)
+                    nx_ = words2[k1 + 1][1] if k1 + 1 < len(words2) else tts2.xmax
+                    vm = (tp_ >= words2[k1][1]) & (tp_ <= nx_) & (fp_ > 0)
+                    t1 = float(tp_[vm][-1]) if vm.any() else t1
+                    ts = sty(k1) if len(pl_vowel_pos(words2[k1][0])) > 1 else words2[k1][1]
+                    ts = min(ts, t1 - 0.08)
+                    if not (nk == k1 and end in ("rise", "level")):
+                        tmpl += 3 * amp * np.exp(-0.5 * ((tg - sty(nk)) / 0.09) ** 2)
+                    e_ = (tg >= ts) & (tg <= t1 + 0.05)
+                    tgt = {"fall": (None, -3.0), "rise": (-1.0, 5.0), "level": (-1.0, -1.0), "cont": (None, 2.0)}[end]
+                    if e_.any():
+                        v0 = tgt[0] if tgt[0] is not None else float(tmpl[e_][0])
+                        tmpl[e_] = np.interp(tg[e_], [ts, t1], [v0, tgt[1]])
+                        tmpl[(tg > t1 + 0.05) & (tg < nx_)] = tgt[1]  # hold the end tone into the silence after it
+                    own[(tg >= words2[k1][1]) & (tg < nx_)] = 1.0
+                tmpl = np.convolve(np.pad(tmpl, 6, mode="edge"), np.ones(13) / 13, mode="valid")
+                act = np.interp(tg, WT, WV) if wt else np.zeros_like(tg)
+                act = (act - float(np.median(act))) * (1 - np.convolve(np.pad(own, 10, mode="edge"),
+                                                                        np.ones(21) / 21, mode="valid"))
+                for name, curve in (("dir", tmpl), ("dira", tmpl + 0.5 * act)):
+                    def dfn(t, hz, c=curve):
+                        return 2 ** ((base + float(np.clip(np.interp(t, tg, c), -8, 10)) +
+                                      0.5 * jit(t, 12 * np.log2(hz))) / 12)
+                    save(resynth_full(tts2, dfn, mdur), out / f"{int(i):04d}-{name}.wav", gain)
+
+            # "mono": the flattened base alone, the reference for the claim that the base is flat
+            save(resynth_full(tts2, lambda t, hz: 2 ** ((base + 0.5 * jit(t, 12 * np.log2(hz))) / 12), mdur),
+                 out / f"{int(i):04d}-mono.wav", gain)
             # "mphrase": phrase v1's melody over time (anchors now forced-aligned), on the monotone base
             if len(anchors) >= 2:
                 def mphrase(t, hz):
@@ -706,12 +832,15 @@ def main():
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("ids"), p.add_argument("out")
     p = sub.add_parser("en_fa")
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
+    p = sub.add_parser("direct")
+    p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
+    p.add_argument("--llm", default="claude -p --model sonnet")
     p = sub.add_parser("build")
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p.add_argument("--llm", default="claude -p --model haiku")
     p.add_argument("--amount", type=float, default=1.0, help="share of the English word pattern to impose")
     a = ap.parse_args()
-    {"en": en, "en_fa": en_fa, "build": build}[a.cmd](a)
+    {"en": en, "en_fa": en_fa, "direct": direct, "build": build}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,347 @@
+{
+ "5": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     4
+    ],
+    "nucleus": 4,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   1
+  ],
+  "why": "Oznajmienie, akcent na końcowym czasie (po północy), spadek na końcu."
+ },
+ "6": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     3
+    ],
+    "nucleus": 3,
+    "end": "cont"
+   },
+   {
+    "words": [
+     4,
+     6
+    ],
+    "nucleus": 5,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   6
+  ],
+  "why": "Zdanie warunkowe przed przecinkiem unosi się lekko, część główna opada na robiłbyś."
+ },
+ "7": {
+  "type": "rhetorical",
+  "phrases": [
+   {
+    "words": [
+     0,
+     0
+    ],
+    "nucleus": 0,
+    "end": "cont"
+   },
+   {
+    "words": [
+     1,
+     5
+    ],
+    "nucleus": 4,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   2
+  ],
+  "why": "Pytanie retoryczne z pretensją: opada, nie unosi się. Aktor mocno akcentuje „think”."
+ },
+ "10": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     5
+    ],
+    "nucleus": 5,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   0,
+   2
+  ],
+  "why": "Stanowcze oznajmienie, wyróżnione „Ona” i „nie da”, opadanie na podróży."
+ },
+ "20": {
+  "type": "yesno",
+  "phrases": [
+   {
+    "words": [
+     0,
+     3
+    ],
+    "nucleus": 3,
+    "end": "fall"
+   },
+   {
+    "words": [
+     4,
+     4
+    ],
+    "nucleus": 4,
+    "end": "level"
+   },
+   {
+    "words": [
+     5,
+     5
+    ],
+    "nucleus": 5,
+    "end": "rise"
+   }
+  ],
+  "emph": [
+   1
+  ],
+  "why": "Stwierdzenie, wołacz nisko i równo, a jednowyrazowe „Dobra?” rośnie jak pytanie rozstrzygnięcia."
+ },
+ "27": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     6
+    ],
+    "nucleus": 6,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   0,
+   2
+  ],
+  "why": "Żalące się oznajmienie; „Już” i godzina snu wyróżnione, spadek na końcu."
+ },
+ "32": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     0
+    ],
+    "nucleus": 0,
+    "end": "cont"
+   },
+   {
+    "words": [
+     1,
+     3
+    ],
+    "nucleus": 3,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   2
+  ],
+  "why": "Pierwszy człon przed przecinkiem unosi się lekko, drugi opada na zniknął."
+ },
+ "38": {
+  "type": "call",
+  "phrases": [
+   {
+    "words": [
+     0,
+     2
+    ],
+    "nucleus": 2,
+    "end": "fall"
+   },
+   {
+    "words": [
+     3,
+     3
+    ],
+    "nucleus": 3,
+    "end": "level"
+   },
+   {
+    "words": [
+     4,
+     7
+    ],
+    "nucleus": 7,
+    "end": "cont"
+   },
+   {
+    "words": [
+     8,
+     8
+    ],
+    "nucleus": 8,
+    "end": "rise"
+   }
+  ],
+  "emph": [
+   4
+  ],
+  "why": "Zachęta z mocnym akcentem na spokój, wołacz nisko, na końcu pytanie rozstrzygnięcia „nie?” z nutą w górę. Aktor mocno akcentuje „huh?”."
+ },
+ "42": {
+  "type": "yesno",
+  "phrases": [
+   {
+    "words": [
+     0,
+     0
+    ],
+    "nucleus": 0,
+    "end": "cont"
+   },
+   {
+    "words": [
+     1,
+     4
+    ],
+    "nucleus": 4,
+    "end": "rise"
+   }
+  ],
+  "emph": [
+   2
+  ],
+  "why": "Pytanie rozstrzygnięcia niesie „Pamiętasz” w górę, a zdanie zależne opada na mali. [poprawka ręczna: pytanie tak/nie rośnie na końcu]"
+ },
+ "48": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     4
+    ],
+    "nucleus": 4,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   0,
+   2
+  ],
+  "why": "Oznajmienie ze wspomnieniem, akcenty na „Kiedyś” i „naprawdę”, spadek na bałaś."
+ },
+ "52": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     2
+    ],
+    "nucleus": 2,
+    "end": "fall"
+   },
+   {
+    "words": [
+     3,
+     3
+    ],
+    "nucleus": 3,
+    "end": "level"
+   }
+  ],
+  "emph": [
+   0
+  ],
+  "why": "Straszące ostrzeżenie: akcent na ciebie, wołacz nisko, równo."
+ },
+ "54": {
+  "type": "statement",
+  "phrases": [
+   {
+    "words": [
+     0,
+     2
+    ],
+    "nucleus": 0,
+    "end": "fall"
+   },
+   {
+    "words": [
+     3,
+     3
+    ],
+    "nucleus": 3,
+    "end": "level"
+   }
+  ],
+  "emph": [
+   2
+  ],
+  "why": "Aktor akcentuje „coming”, więc akcent na Idą, potem spadek; wołacz nisko, równo."
+ },
+ "57": {
+  "type": "exclamation",
+  "phrases": [
+   {
+    "words": [
+     0,
+     0
+    ],
+    "nucleus": 0,
+    "end": "fall"
+   },
+   {
+    "words": [
+     1,
+     5
+    ],
+    "nucleus": 5,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   1
+  ],
+  "why": "Rozkaz „Patrz!” opada ostro po wysokim akcencie; potem informacja z akcentem na idzie."
+ },
+ "59": {
+  "type": "exclamation",
+  "phrases": [
+   {
+    "words": [
+     0,
+     0
+    ],
+    "nucleus": 0,
+    "end": "fall"
+   },
+   {
+    "words": [
+     1,
+     2
+    ],
+    "nucleus": 2,
+    "end": "fall"
+   }
+  ],
+  "emph": [
+   1
+  ],
+  "why": "Panika: krótkie „Idzie”, potem „Uciekam stąd” z mocnym akcentem na stąd (aktor +11.5 st) i spadkiem."
+ }
+}

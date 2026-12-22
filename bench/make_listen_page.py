@@ -103,9 +103,27 @@ if (sl / "rows.json").exists():
            ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
            ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
            ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+rz = listen / "rezyser"
+if (rz / "rows.json").exists():
+    table("Reżyser intonacji (2026-12-22 13:40, najnowsze)",
+          "Kopiowanie angielskiej krzywej daje polskim zdaniom złe melodie (angielski koniec zdania znaczy co innego). "
+          "Reżyser (LLM z polskimi regułami: pytanie tak/nie rośnie na końcu, retoryczne i oznajmienie opadają, przed "
+          "przecinkiem lekko w górę lub równo, wołacz na końcu nisko; z aktora bierze tylko, które słowo jest najmocniejsze) "
+          "ustala dla każdej kwestii typ, akcent i koniec każdego członu; plan widać przy kwestii i można go poprawiać "
+          "słownie (np. „20: Dobra? mocniej w górę”). Kwestia 42 poprawiona ręcznie (pytanie rośnie na końcu). "
+          "„mono”: sam spłaszczony Edge, bez żadnej intonacji (żeby było słychać bazę). „reżyser”: szablon reżysera na "
+          "monotonnej bazie (akcent +3 półtony, koniec: spadek do −3, wzrost z −1 do +5, równo nisko −1, lekki wzrost +2). "
+          "„+ aktor”: do tego melodia słów aktora w 50 %, wyciszona na ostatnim słowie członu. Barwa Chatterbox VC sama "
+          "przestawia końcówki w stronę wzorca (czysty monoton po barwie: +2,3 półtonu na końcu kwestii 6), więc "
+          "„+ korekta”: po barwie PSOLA przywraca zaplanowaną wysokość, barwa zostaje. Liczby przy kwestii: ruch "
+          "wysokości na ostatnich 0,12 s głosu (dodatni = wznoszenie), mierzony tylko na samym końcu, nie w środku zdania. "
+          "Zgodność kierunku z planem reżysera: rytm+wzorzec 9/14, reżyser 12/14, z korektą 12/14, +aktor+korekta 12/14.",
+          [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza v1", "c-phr1-old"),
+           ("mono (sama baza)", "c-mono"), ("reżyser", "c-dir"), ("reżyser + korekta", "c-dirf"),
+           ("reżyser + aktor", "c-dira"), ("reżyser + aktor + korekta", "c-diraf")], rz)
 mo = listen / "mono"
 if (mo / "rows.json").exists():
-    table("Monotonny lektor + intonacja aktora (2026-12-22 12:05, najnowsze)",
+    table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",
           "Baza: Edge spłaszczony do monotonu (styl reportażowy; zostają tylko drgania głosu krótsze niż ~40 ms), "
           "więc jego własne opadanie na końcu („Barbaro”) znika: pomiar na kwestii 52, ostatni kawałek słowa: aktor "
           "−0,6 półtonu, dotychczasowy rytm+wzorzec −3,6, nowe −1,2 / −0,7. Rytm jak w „rytm + wzorzec wg emocji” "
@@ -240,7 +258,7 @@ if card.exists():
     h.append("</table>")
 
 # owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
-ACTIVE = ("Lektor na filmie", "Monotonny lektor", "sylaba w sylabę", "Melodia całej frazy")
+ACTIVE = ("Lektor na filmie", "Reżyser intonacji", "Monotonny lektor")
 import re
 page = "\n".join(h)
 parts = re.split(r"(?=<h[23]>)", page)

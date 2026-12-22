@@ -469,3 +469,25 @@ them (quoted a sentence that is only in the image). Per-syllable pitch r vs the 
   → recommended per-syllable limits 0.67-1.5× and ±8 st.
 - Full write-up: `notes/learning/abs.md`. The VC batch is still waiting in `learn/abs/vc-in/` (REQUEST →coordinator,
   23:00); `abs_loop.py vcmeasure` measures it when `vc-out/` appears.
+
+## 00:25 pick — LLM picking from a code-built candidate set (owner's hypothesis): no gain over code; the picture hurts
+`bench/llm_pick.py`, full note `notes/learning/pick.md`, data `~/.cache/lektor-bench/learn/pick/`.
+- Set-up: 47 held-out nEMO lines, full bank. 7 candidates per line on the target's syllables: 3 neighbours, blend,
+  template, reference (another speaker reading the same sentence in the same emotion), and a 0.5 ref + 0.5 blend
+  mix. Sonnet picks from one comparative PNG or from the same numbers as tables. 52 LLM calls.
+- Per-syllable pitch r vs the recording (higher is better):
+  - code blend 0.52;
+  - LLM tables 0.53 (Δ +0.01, CI ±0.08);
+  - LLM image 0.44 (st MAE +0.40, CI [+0.23, +0.58], worse);
+  - reference copied 0.40;
+  - random pick 0.41;
+  - **oracle best-of-7 0.69**.
+- With the image, Sonnet copies the reference on 26 of 47 lines ("pasuje do referencji"). With tables it takes the
+  mix on 41.
+- LLM-driven search (query from the reference PNG → code retrieves → LLM picks): 0.50. Its query kept the emotion
+  label on 47 of 47 lines, and the set's ceiling is 0.68, so no gain.
+- Stretch cost against the Edge input (33 lines; abs limits 0.67-1.5×, ±8 st): every condition is about the same,
+  |st shift| 2.2-3.1 st and 9-16 % of syllables outside the length limits. The reference and single neighbours cost
+  the most.
+- Caveat: the truth is a third speaker, so following the reference is penalised by construction. Judge "follow the
+  actor" by listening.

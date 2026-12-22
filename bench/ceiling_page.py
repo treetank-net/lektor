@@ -17,11 +17,10 @@ EMO = {"neutral": "neutralnie", "sadness": "smutek", "happiness": "radość", "a
 COLS = ["człowiek", "sam Edge", "Edge + melodia i tempo człowieka", "to samo po podmianie głosu"]
 
 
-def clip(src, name, cut=None):
+def clip(src, name):
     if not src or not src.exists():
         return "<td>brak</td>"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-af",
-                    (f"atrim=0:{cut},afade=t=out:st={cut - 0.09}:d=0.09," if cut else "") + "loudnorm=I=-20:TP=-2", "-ar", "44100",
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-af", "loudnorm=I=-20:TP=-2", "-ar", "44100",
                     "-b:a", "128k", str(OUT / name)], check=True)
     return f'<td><audio controls preload="none" src="{name}"></audio></td>'
 
@@ -31,9 +30,8 @@ for it in json.loads((A / "vc-in/manifest.json").read_text())["items"]:
     fid, kind = it["out"][:-4].split("__")
     if kind != "abs":
         continue
-    edge = next((p for p in sorted((A / "edge" / f"{fid}_r+0").glob("*")) if p.suffix in (".wav", ".mp3")), None)
-    cut = float(next((A / "edge" / f"{fid}_r+0").glob("*.cut")).read_text())  # Edge says a trailing "tak"
-    cells = [clip(s, f"{fid}-{k}.mp3", cut if k == 1 else None) for k, s in enumerate(
+    edge = A / "transplant/edge" / f"{fid}.wav"  # saved by transplant_ab.py through load_edge (right cut)
+    cells = [clip(s, f"{fid}-{k}.mp3") for k, s in enumerate(
         [B / f"corpora/nEMO/wav/{fid}.wav", edge, A / "vc-in" / it["src"], A / "vc-out" / it["out"]])]
     missing += sum("brak" in c for c in cells)
     d = meta[fid]

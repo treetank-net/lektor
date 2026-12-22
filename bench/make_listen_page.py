@@ -103,9 +103,23 @@ if (sl / "rows.json").exists():
            ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
            ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
            ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+sy = listen / "sylaby"
+if (sy / "rows.json").exists():
+    table("Aktorstwo sylaba w sylabę (2026-12-22 11:45, najnowsze)",
+          "Nowe podejście. (1) Granice angielskich słów z wymuszonego wyrównania wav2vec2 zamiast z Whispera (Whisper "
+          "mylił się o 0,2–0,3 s: „Barbara” zaczynała się u niego na „bra”; <a href='granice/index.html'>spektrogramy "
+          "z trzema podziałami</a>), sylaby z pików głośności. (2) To samo angielskie zdanie czyta neutralny Edge EN; "
+          "aktorstwo = różnica aktor − neutralny: o ile słowo dłuższe (aktor przeciąga „Barbra” 1,55× → „Barbaro” "
+          "ok. 1,5× dłuższe niż neutralny polski Edge, wszystkie trzy sylaby), cała kwestia tak wolna jak u aktora "
+          "(najwyżej do początku następnej). (3) Najmocniejsza sylaba słowa u aktora trafia na polską akcentowaną "
+          "(przedostatnią), sylaby przed i po na sylaby przed i po. „sylaby”: polska sylaba dostaje melodię "
+          "odpowiadającego jej kawałka aktora wprost. „sylaby Δ”: polski Edge + tylko to, co aktor zagrał ponad neutralny "
+          "Edge EN w tym miejscu słowa. Tempo stałe w obrębie sylaby. Tłumaczenie stare.",
+          [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
+           ("stare + fraza v1", "c-phr1-old"), ("sylaby → aktor", "c-syll"), ("sylaby Δ → aktor", "c-sylld")], sy)
 fz = listen / "fraza"
 if (fz / "rows.json").exists():
-    table("Melodia całej frazy + rytm aktora (2026-12-22 10:10, najnowsze)",
+    table("Melodia całej frazy + rytm aktora (2026-12-22 10:10)",
           "Punkt wyjścia: „+ rytm, wzorzec wg emocji” (najlepsze dotąd). „fraza”: melodia całej kwestii idzie za "
           "aktorem w czasie (wygładzona), sparowane słowa są tylko kotwicami, więc słowa bez pary (np. „Już”) dostają "
           "melodię miejsca, w którym stoją, a nie Edge'a; v1: odcinki między kotwicami trwały tyle co u aktora "
@@ -213,7 +227,7 @@ if card.exists():
     h.append("</table>")
 
 # owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
-ACTIVE = ("Lektor na filmie", "Melodia całej frazy")
+ACTIVE = ("Lektor na filmie", "sylaba w sylabę", "Melodia całej frazy")
 import re
 page = "\n".join(h)
 parts = re.split(r"(?=<h[23]>)", page)

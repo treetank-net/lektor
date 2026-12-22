@@ -40,6 +40,69 @@ def stress_pos(word):
     return (k + 0.5) / len(w)
 
 
+def pl_vowel_pos(word):
+    """Letter positions (0..1) of the syllable nuclei of a Polish word ("i" before a vowel is a glide)."""
+    w = re.sub(r"[^\wąćęłńóśźż]", "", word.lower())
+    nuc = [k for k, c in enumerate(w) if c in VOWELS and not (c == "i" and k + 1 < len(w) and w[k + 1] in VOWELS)]
+    return [(k + 0.5) / len(w) for k in nuc] or [0.5]
+
+
+def intensity(snd):
+    it = snd.to_intensity(minimum_pitch=100, time_step=0.01)
+    v = it.values[0]
+    return it.xs(), np.convolve(np.pad(v, 1, mode="edge"), np.ones(3) / 3, mode="valid")
+
+
+def nuclei(ti, iv, t0, t1, voiced, floor, min_prom=2.0, min_gap=0.09):
+    """Syllable nuclei (de Jong & Wempe style): voiced intensity peaks above floor, separated by a dip >= min_prom dB."""
+    idx = np.where((ti >= t0) & (ti <= t1))[0]
+    kept = []
+    for k in idx[1:-1]:
+        if not (iv[k] >= iv[k - 1] and iv[k] > iv[k + 1] and iv[k] > floor and voiced(ti[k])):
+            continue
+        if kept:
+            dip = iv[kept[-1]:k + 1].min()
+            if ti[k] - ti[kept[-1]] < min_gap or min(iv[kept[-1]], iv[k]) - dip < min_prom:
+                if iv[k] > iv[kept[-1]]:
+                    kept[-1] = k
+                continue
+        kept.append(k)
+    return kept
+
+
+def syll_spans(ti, iv, peaks, t0, t1):
+    """[(start, end, nucleus time)] with boundaries at the intensity minimum between neighbouring nuclei."""
+    if not peaks:
+        return []
+    # outer edges: where the intensity falls 15 dB below the first/last nucleus (not the padded window's edge)
+    k0, k1 = peaks[0], peaks[-1]
+    while k0 > 0 and ti[k0] > t0 and iv[k0] > iv[peaks[0]] - 15:
+        k0 -= 1
+    while k1 < len(ti) - 1 and ti[k1] < t1 and iv[k1] > iv[peaks[-1]] - 15:
+        k1 += 1
+    b = [float(ti[k0])] + [float(ti[a + int(np.argmin(iv[a:c + 1]))]) for a, c in zip(peaks, peaks[1:])] + \
+        [float(ti[k1])]
+    return [(b[k], b[k + 1], float(ti[p])) for k, p in enumerate(peaks)]
+
+
+def en_intervals(n, sp, m, se):
+    """For n Polish syllables (stressed sp) rendering an English word of m syllables (most prominent se): an interval
+    in English syllable coordinates ([k, k+1) = syllable k) per Polish syllable. Stressed lands on stressed; syllables
+    before/after share what lies before/after it; with nothing there they share the stressed syllable's edge."""
+    iv = [None] * n
+    pre, post = sp, n - sp - 1
+    a = se + 0.35 if pre and se == 0 else (0.0 if not pre else float(se))
+    b = se + 0.65 if post and se == m - 1 else (float(m) if not post else se + 1.0)
+    iv[sp] = (a, b)
+    lo, hi = (0.0, float(se)) if se else (float(se), a)
+    for q in range(pre):
+        iv[q] = (lo + (hi - lo) * q / pre, lo + (hi - lo) * (q + 1) / pre)
+    lo, hi = (se + 1.0, float(m)) if se < m - 1 else (b, se + 1.0)
+    for q in range(post):
+        iv[sp + 1 + q] = (lo + (hi - lo) * q / post, lo + (hi - lo) * (q + 1) / post)
+    return iv
+
+
 def resynth_full(snd, f0_fn, dur_points):
     """PSOLA with a new pitch tier and a duration tier [(t, factor)] (both in the input's time)."""
     from parselmouth.praat import call
@@ -79,6 +142,61 @@ def en(a):
     (out / "en_words.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
 
 
+def en_fa(a):
+    """(venv/od) Whisper's word edges are off by 0.2-0.3 s (line 52: "Barbara" starts at "bra", the long "BAR" falls
+    into "you"); CTC forced alignment of the same words (wav2vec2 base 960h, characters) gives the edges again."""
+    import torch
+    import torchaudio
+    from torchaudio.pipelines import WAV2VEC2_ASR_BASE_960H as BUNDLE
+    torch.set_num_threads(4)
+    model, labels = BUNDLE.get_model().eval(), BUNDLE.get_labels()
+    idx = {c: k for k, c in enumerate(labels)}
+    plan = {str(ln["id"]): ln for ln in json.load(open(a.plan))["lines"]}
+    out = Path(a.out)
+    enw = json.load(open(out / "en_words.json"))
+    res = {}
+    for i, words in enw.items():
+        ln = plan[i]
+        s0 = max(0.0, ln["start"] - 0.3)
+        s0 = min(s0, words[0][1] - 0.2) if words else s0
+        dur = max(ln["end"] + 0.3, words[-1][2] + 0.4) - s0
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(s0), "-t", str(dur), "-i", a.vocals, "-ac", "1",
+                              "-ar", str(BUNDLE.sample_rate), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+        wav = torch.from_numpy(np.frombuffer(raw, np.float32).copy())[None]
+        with torch.inference_mode():
+            em, _ = model(wav)
+            em = torch.log_softmax(em, -1)
+        clean = [re.sub(r"[^A-Z']", "", w.upper()) for w, _, _ in words]
+        keep = [k for k, c in enumerate(clean) if c]
+        toks = [idx[c] for k in keep for c in clean[k]]
+        ali, sc = torchaudio.functional.forced_align(em, torch.tensor([toks], dtype=torch.int32), blank=0)
+        ali, sc = ali[0].tolist(), sc[0].exp().tolist()
+        fr = wav.shape[1] / BUNDLE.sample_rate / len(ali)
+        # token k of the transcript -> frames: walk the path, a new token starts on a label change from blank/other
+        spans, prev = [], 0
+        for f_, lab in enumerate(ali):
+            if lab != 0 and lab != prev:  # a repeated letter is split by a blank, so prev is 0 there
+                spans.append([f_, f_])
+            elif lab != 0:
+                spans[-1][1] = f_
+            prev = lab
+        out_w, c = [], 0
+        for k, (w, ws, we) in enumerate(words):
+            if k not in keep:
+                out_w.append((w, ws, we))
+                continue
+            n = len(clean[k])
+            seg = spans[c:c + n]
+            c += n
+            if len(seg) == n:
+                out_w.append((w, round(s0 + seg[0][0] * fr, 3), round(s0 + (seg[-1][1] + 1) * fr, 3)))
+            else:
+                out_w.append((w, ws, we))
+        res[i] = out_w
+        print(i, [(w, round(ws_ - s0, 2), round(we_ - s0, 2)) for w, ws_, we_ in out_w], flush=True)
+    (out / "en_words_fa.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
+
+
 async def edge_words(text, voice, mp3):
     import edge_tts
     c = edge_tts.Communicate(text, voice, boundary="WordBoundary")
@@ -111,6 +229,7 @@ def build(a):
     plan = json.load(open(a.plan))
     prof, lines = plan["profiles"], {str(ln["id"]): ln for ln in plan["lines"]}
     enw = json.load(open(out / "en_words.json"))
+    enw_fa = json.load(open(out / "en_words_fa.json")) if (out / "en_words_fa.json").exists() else {}
     db_of = lambda x: float(20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)) if len(x) else -90.0
 
     plw = {}
@@ -121,6 +240,16 @@ def build(a):
         if not wb.exists():
             wb.write_text(json.dumps(asyncio.run(edge_words(ln["say"], ln["voice"], mp3)), ensure_ascii=False))
         plw[i] = json.loads(wb.read_text())
+
+    ene = {}  # neutral English Edge rendering of the actor's words: the baseline "acting" is measured against
+    for i in enw:
+        mp3 = out / f"{int(i):04d}-edge-en.mp3"
+        wb = out / f"{int(i):04d}-edge-en.json"
+        if not wb.exists():
+            v = "en-US-JennyNeural" if "Zofia" in lines[i]["voice"] else "en-US-GuyNeural"
+            wb.write_text(json.dumps(asyncio.run(edge_words(" ".join(w for w, _, _ in enw[i]), v, mp3)),
+                                     ensure_ascii=False))
+        ene[i] = json.loads(wb.read_text())
 
     cache = out / "align.json"
     if cache.exists():
@@ -348,6 +477,155 @@ def build(a):
             if __import__("os").environ.get("WP_DEBUG"):
                 print("DBG", i, round(g, 2), [(round(t_, 2), round(f_, 2)) for t_, f_ in pdur], file=sys.stderr)
             save(loud(resynth_full(tts2, phrase, pdur), cent2), out / f"{int(i):04d}-phrase.wav", gain)
+
+        # "syll" (owner, 11:33: carry the KIND of intonation, not the time course: which words the actor stresses and
+        # how the melody moves on them; "Barbaro" must be longer than two-syllable "Barbra" in the same style).
+        # Syllables on both sides (intensity nuclei); per paired word the actor's most prominent syllable maps onto the
+        # Polish stressed (penultimate) one, the syllables around it onto those around it. Each Polish syllable takes
+        # the pitch movement of its English part and the English syllable's length relative to the actor's line
+        # (so three long syllables last longer than two), one tempo factor per syllable; the line is then fitted
+        # towards the cue length (0.8-1.1x).
+        if en_c is not None and pl_c is not None:
+            if i in enw_fa:  # forced-aligned word edges (Whisper's are off by 0.2-0.3 s)
+                orig_words = [(w, s_ - (ln["start"] - 0.3), e_ - (ln["start"] - 0.3)) for w, s_, e_ in enw_fa[i]]
+            ti_o, iv_o = intensity(orig)
+            vo = lambda t: bool(np.interp(t, to_, (fo_ > 0).astype(float)) > 0.5)
+            t_end = min(orig_words[-1][2] + 0.4, orig.xmax)
+            pk = nuclei(ti_o, iv_o, orig_words[0][1] - 0.1, t_end, vo, float(np.percentile(iv_o, 90)) - 25)
+            en_syl = syll_spans(ti_o, iv_o, pk, max(orig_words[0][1] - 0.1, 0), t_end)
+            starts = [s_ for _, s_, _ in orig_words]
+            by_w = [[] for _ in orig_words]
+            for sy in en_syl:
+                by_w[max(0, int(np.searchsorted(starts, sy[2] + 0.02)) - 1)].append(sy)
+            for j, (w, s_, e_) in enumerate(orig_words):
+                if not by_w[j]:
+                    by_w[j] = [(s_, max(e_, s_ + 0.08), (s_ + e_) / 2)]
+            p_of = lambda t: float(np.interp(t, to_, en_c))
+            i_of = lambda t: float(np.interp(t, ti_o, iv_o))
+            all_d = np.array([e_ - s_ for ws in by_w for s_, e_, _ in ws])
+            all_p = np.array([p_of(n_) for ws in by_w for _, _, n_ in ws])
+            all_i = np.array([i_of(n_) for ws in by_w for _, _, n_ in ws])
+            z = lambda x, arr: (x - arr.mean()) / (arr.std() + 1e-6)
+            # neutral English: word durations and pitch (relative to its line) at relative positions in each word
+            tne = load(out / f"{int(i):04d}-edge-en.mp3")
+            tn_, fn_ = f0_track(tne)
+            ne_c = smooth_contour(tn_, fn_, stats(tne)["med"])
+            nw = ene[i] if len(ene[i]) == len(orig_words) else None
+            # actor's word length = forced-aligned span (tight on both ends), the last word ends with its last syllable
+            act_d = [e_ - s_ for _, s_, e_ in orig_words]
+            act_d[-1] = min(act_d[-1], by_w[-1][-1][1] - orig_words[-1][1])
+            if nw:
+                rho = np.array([max(ad, 0.03) / max(e_ - s_, 0.05) for ad, (_, s_, e_) in zip(act_d, nw)])
+                # short function words carry little and their edges are least reliable: pulled towards 1
+                wts = np.array([min(1.0, (e_ - s_) / 0.2) for _, s_, e_ in nw])
+                rho = rho ** wts
+                print("RHO", i, [(w, round(float(r_), 2)) for (w, _, _), r_ in zip(orig_words, rho)], file=sys.stderr)
+                slow = float(np.median(rho))  # the actor's tempo against a neutral reading
+                rho = rho / slow
+            else:
+                rho, slow = np.ones(len(orig_words)), 1.0
+            n_of = lambda j, q: (float(np.interp(nw[j][1] + q * (nw[j][2] - nw[j][1]), tn_, ne_c))
+                                 if nw and ne_c is not None else 0.0)
+
+            ti_p, iv_p = intensity(tts2)
+            vp = lambda t: bool(np.interp(t, tp_, (fp_ > 0).astype(float)) > 0.5)
+            fl_p = float(np.percentile(iv_p, 90)) - 25
+            pl_syl = []  # per Polish word: [(s, e)]
+            for w, s_, e_ in words2:
+                want = pl_vowel_pos(w)
+                pkp = nuclei(ti_p, iv_p, s_, e_, vp, fl_p, min_prom=1.5, min_gap=0.07)
+                nt = [float(ti_p[k]) for k in pkp] if len(pkp) == len(want) else [s_ + (e_ - s_) * q for q in want]
+                b = [s_] + [(x + y) / 2 for x, y in zip(nt, nt[1:])] + [e_]
+                pl_syl.append([(b[k], b[k + 1]) for k in range(len(nt))])
+
+            # groups: consecutive Polish words rendering the same English word ("po ciebie" <- "you") act as one word
+            groups, k = [], 0
+            while k < len(words2):
+                j = al[k] if k < len(al) and al[k] is not None and al[k] < len(orig_words) else None
+                k2 = k + 1
+                while j is not None and k2 < len(words2) and k2 < len(al) and al[k2] == j:
+                    k2 += 1
+                groups.append((list(range(k, k2)), j))
+                k = k2
+            targets, dtargets, fac, dbt, dbg = [], [], [], [], []
+            for ks, j in groups:
+                P = [sy for k in ks for sy in pl_syl[k]]
+                if j is None:
+                    fac += [(s_, e_, 1.0) for s_, e_ in P]
+                    continue
+                E = by_w[j]
+                prom = [z(e_ - s_, all_d) + z(p_of(n_), all_p) + z(i_of(n_), all_i) for s_, e_, n_ in E]
+                se, sp = int(np.argmax(prom)), (len(P) - 2 if len(P) >= 2 else 0)
+                # syllable rate: the English word's mean syllable length relative to the actor's line, given to the
+                # Polish word relative to Edge's line ("Barbra" drawn out -> "Barbaro" drawn out, three syllables long)
+                # how much longer than a neutral reading the actor made the word (relative to the line), given to
+                # the Polish word on top of Edge's neutral Polish reading
+                d_en_w, d_pl_w = E[-1][1] - E[0][0], P[-1][1] - P[0][0]
+                f_word = float(np.clip(rho[j], 0.75, 1.7))
+                to_t = lambda x: E[min(int(x), len(E) - 1)][0] + (x - min(int(x), len(E) - 1)) * \
+                    (E[min(int(x), len(E) - 1)][1] - E[min(int(x), len(E) - 1)][0])
+                for (ps, pe), (xa, xb) in zip(P, en_intervals(len(P), sp, len(E), se)):
+                    for q in (0.2, 0.5, 0.8):
+                        x_ = xa + q * (xb - xa)
+                        ta = to_t(x_)
+                        targets.append((ps + q * (pe - ps), p_of(ta)))
+                        # acting = actor minus neutral English at the same place of the word; Edge Polish's own pitch
+                        # at the Polish place is the base it is added to
+                        dtargets.append((ps + q * (pe - ps), p_of(ta) - n_of(j, x_ / len(E))))
+                    ke = min(int((xa + xb) / 2), len(E) - 1)
+                    f_ = f_word
+                    if (ps, pe) == P[sp] and len(E) > 1 and len(P) > 1:  # the actor drew out the stressed syllable
+                        f_ *= float(np.clip(((E[se][1] - E[se][0]) / (d_en_w / len(E))) /
+                                            max((pe - ps) / (d_pl_w / len(P)), 0.2), 0.8, 1.35))
+                    fac.append((ps, pe, f_))
+                    dbt.append(((ps + pe) / 2, (i_of(E[ke][2]) - float(np.median(all_i))) -
+                                (float(np.interp((ps + pe) / 2, ti_p, iv_p)) - float(np.median(iv_p)))))
+                dbg.append((" ".join(words2[k][0] for k in ks), orig_words[j][0], len(P), sp, len(E), se,
+                            [round(f_, 2) for _, _, f_ in fac[-len(P):]]))
+            fac.sort()
+            speech = sum((e_ - s_) * f_ for s_, e_, f_ in fac)
+            gaps = (words2[-1][2] - words2[0][1]) - sum(e_ - s_ for s_, e_, _ in fac)
+            # whole line: the actor's tempo against neutral (slow taunting stays slow), but no longer than the room
+            # until the next line starts (or the cue + 0.5 s for the last one)
+            nxt = [l_["start"] for l_ in plan["lines"] if l_["start"] > ln["start"] + 0.05]
+            room = (min(nxt) - ln["start"]) if nxt else (ln["end"] - ln["start"] + 0.5)
+            g = float(np.clip(slow, 0.8, 1.4))
+            g = float(np.clip(min(g, (room - 0.1) / max(speech + gaps, 0.1)), 0.75, 1.4))
+            sdur, prev_e = [], 0.0
+            for s_, e_, f_ in fac:
+                if s_ - prev_e > 0.03:
+                    sdur += [(prev_e + 0.005, min(g, 1.0)), (s_ - 0.005, min(g, 1.0))]
+                F = float(np.clip(f_ * g, 0.6, 1.8))
+                sdur += [(s_ + 0.004, F), (e_ - 0.004, F)]
+                prev_e = e_
+            sdur += [(prev_e + 0.005, min(g, 1.0)), (tts2.xmax, min(g, 1.0))]
+            sdur.sort()
+            targets.sort()
+            TT, TV = [t_ for t_, _ in targets], [v_ for _, v_ in targets]
+
+            def syll_fn(t, hz):
+                st = 12 * np.log2(hz)
+                en_rel = float(np.interp(t, TT, TV)) if TT else 0.0
+                wiggle = st - float(np.interp(t, tp_, pl_c))
+                return 2 ** ((stt["med"] + shift + a.amount * float(np.clip(en_rel, -8, 10)) + 0.4 * wiggle) / 12)
+            dtargets.sort()
+            DT, DV = [t_ for t_, _ in dtargets], [v_ for _, v_ in dtargets]
+
+            def delta_fn(t, hz):
+                d_ = float(np.clip(np.interp(t, DT, DV), -6, 8)) if DT else 0.0
+                return 2 ** ((12 * np.log2(hz) + shift + a.amount * d_) / 12)
+            for name, fn in (("syll", syll_fn), ("sylld", delta_fn)):
+                snd = resynth_full(tts2, fn, sdur)
+                if dbt:  # loudness per syllable at half strength, moved into the output's time by the duration tier
+                    grid = np.arange(0, tts2.xmax, 0.001)
+                    tmap = np.concatenate([[0], np.cumsum(np.interp(grid, [t_ for t_, _ in sdur],
+                                                                     [f_ for _, f_ in sdur]) * 0.001)])[:-1]
+                    ct = np.interp([c for c, _ in sorted(dbt)], grid, tmap)
+                    cv = [0.5 * float(np.clip(v_, -6, 6)) for _, v_ in sorted(dbt)]
+                    tt = np.arange(len(snd.values[0])) / snd.sampling_frequency
+                    snd = parselmouth.Sound(snd.values[0] * 10 ** (np.interp(tt, ct, cv) / 20), snd.sampling_frequency)
+                save(snd, out / f"{int(i):04d}-{name}.wav", gain)
+            print("SYL", i, round(g, 2), dbg, file=sys.stderr)
         pairs = [(plw[i][k][0], enw[i][al[k]][0] if k < len(al) and al[k] is not None and al[k] < len(enw[i])
                   else None) for k in range(len(plw[i]))]
         report.append({"id": int(i), "say": ln["say"], "pairs": pairs, "pitch_offsets_st": [round(float(x), 1)
@@ -362,12 +640,14 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("en")
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("ids"), p.add_argument("out")
+    p = sub.add_parser("en_fa")
+    p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p = sub.add_parser("build")
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p.add_argument("--llm", default="claude -p --model haiku")
     p.add_argument("--amount", type=float, default=1.0, help="share of the English word pattern to impose")
     a = ap.parse_args()
-    {"en": en, "build": build}[a.cmd](a)
+    {"en": en, "en_fa": en_fa, "build": build}[a.cmd](a)
 
 
 if __name__ == "__main__":

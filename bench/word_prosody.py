@@ -105,7 +105,8 @@ First write the GUIDELINES of the actor's melody as 3-5 short points about its s
 slowly or steeply it climbs, where the peak sits, how it drops, what stays level or drawn out), independent of the
 English words. Then write the SCORE that applies those guidelines to the Polish syllables: for every Polish syllable
 in order [start pitch, end pitch, length factor] - pitch in semitones against the line median (same scale as the
-actor), the length factor against Edge's syllable (1 = as Edge, 1.6 = drawn out). Keep the gesture, not the English
+actor), the length factor against Edge's syllable (1 = as Edge, 1.6 = drawn out); each phrase is then scaled to
+last as long as the actor's phrase, so the factors only say which syllables take more of that time. Keep the gesture, not the English
 timing: a slow climb over the first words climbs slowly over the Polish words that stand there, the peak lands on the
 Polish syllable that carries that moment, a drawn-out name is drawn out (its last vowel included: it must stay
 audible). Polish stress is on the penultimate syllable. Reply only JSON:
@@ -1194,8 +1195,42 @@ def build(a):
                                     pts += [(b0 + 0.2 * (b1 - b0), float(st0)), (b1 - 0.2 * (b1 - b0), float(st1))]
                                 gx, gy = [p_[0] for p_ in pts], [p_[1] for p_ in pts]
                                 gy = list(np.array(gy) - float(np.median(gy)))
-                                fac = lambda t: next((float(np.clip(ff, 0.7, 2.0)) for (k, t_, b0, b1), (_, _, ff)
-                                                      in zip(sylls, score) if b0 <= t < b1), 1.0)
+                                fac0 = lambda t: next((float(np.clip(ff, 0.7, 2.0)) for (k, t_, b0, b1), (_, _, ff)
+                                                       in zip(sylls, score) if b0 <= t < b1), 1.0)
+                                # each phrase as long as the actor's (owner, 17:11: "Idą po ciebie" too quick: the
+                                # actor's "They're coming to get you" 1.45 s, ours 0.90 s; the LLM had read it as
+                                # "fast and light"); the LLM's factors only share the time out inside the phrase:
+                                # voiced frames scaled so the phrase lasts the actor's span, 1.0-2.0x
+                                ph_s, phs_ = [], []
+                                for ph in dplan.get("phrases") or []:
+                                    k0, k1 = [min(max(int(x), 0), len(words2) - 1) for x in ph["words"]]
+                                    js = [al[k] for k in range(k0, k1 + 1) if k < len(al) and al[k] is not None
+                                          and al[k] < len(orig_words)]
+                                    if js:
+                                        phs_.append([k0, k1, min(js), max(js)])
+                                # English spans cover every word (line 52: "Idą" aligned to "coming", "They're"
+                                # was left out): the first phrase from the first word, each next one from after the
+                                # previous phrase, the last to the last word
+                                for q, x in enumerate(phs_):
+                                    x[2] = 0 if q == 0 else phs_[q - 1][3] + 1
+                                    if q == len(phs_) - 1:
+                                        x[3] = len(orig_words) - 1
+                                for k0, k1, j0, j1 in phs_:
+                                    ph = {"words": [k0, k1]}
+                                    p0, p1 = words2[k0][1], words2[k1][2]
+                                    want = orig_words[max(j0, j1)][2] - orig_words[min(j0, j1)][1]
+                                    fv = fu = 0.0
+                                    for t in np.arange(p0, p1, 0.01):
+                                        if vv5(t):
+                                            fv += 0.01 * fac0(t)
+                                        else:
+                                            fu += 0.01 * min(fac0(t), 1.0)
+                                    sc = float(np.clip((want - fu) / max(fv, 0.05), 1.0, 2.0))  # never shorter than the score
+                                    ph_s.append((p0, p1, sc))
+                                    if os.environ.get("DIRM_DEBUG"):
+                                        print("DIRG", i, ph["words"], "pl", round(p1 - p0, 2), "actor", round(want, 2),
+                                              "x", round(sc, 2), file=sys.stderr)
+                                fac = lambda t: fac0(t) * next((sc for p0, p1, sc in ph_s if p0 <= t < p1), 1.0)
                                 dg = []
                                 for t in np.arange(0.005, tts2.xmax, 0.01):
                                     inside = words2[0][1] < t < words2[-1][2] and not any(e - 0.02 < t < e + 0.25
@@ -1205,7 +1240,7 @@ def build(a):
                                     elif sil(t) and inside:
                                         dg.append((float(t), 0.35))
                                     else:
-                                        dg.append((float(t), min(fac(t), 1.0)))
+                                        dg.append((float(t), min(fac0(t), 1.0)))
                                 sg = resynth_full(tts2, lambda t, hz: 2 ** ((base + float(np.interp(t, gx, gy))) / 12), dg)
                                 # lift the fading final vowel: frames in the last 0.35 s of voicing raised towards
                                 # (loudest - 6 dB), at most +12 dB, smoothly

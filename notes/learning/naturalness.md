@@ -149,3 +149,14 @@ spectral_scores.json, prosody_ref_nemo.json).
   Human melody vs flat melody: human melody 2 of 2.
 - Use: UTMOS only flags large processing damage between versions of one sentence. It must not judge how human or how well
   acted a clip is, nor rank small differences. Those go to a blind A/B page.
+
+## Score or voice sample? 2x2 blind rating (2026-12-23 00:47, `bench/cross_vc.py` + `rate_page.py`, one listener, 1-5, higher = more human)
+
+| | clean studio voice | 1968 film voice |
+|---|---|---|
+| perfect score (nEMO sentence, the human's own melody and lengths) | 4.0 (n=6) | 3.8 (n=6) |
+| current film score (corpus blend, film lines fitted to the actor's time) | 3.0 (n=6) | 3.2 (n=6) |
+
+Anchors: human 4.7 (n=3), Edge alone 4.0 (n=3). The voice sample costs nothing measurable (same sentences: 8 ties, 2 up,
+2 down), incl. the 2.9 s female sample. The film side costs ~0.8. Rows differ in sentences too, so that includes the
+translation and the time fit, not only the melody. Owner is primed on line 52 (hours of listening).

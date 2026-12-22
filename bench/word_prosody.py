@@ -1022,7 +1022,11 @@ def build(a):
                                 e2 = k_
                                 while e2 < len(own) and own[e2] > 0.5:
                                     e2 += 1
-                                curve[k_:e2] = mel[k_:e2] + tmpl[k_:e2] - tmpl[k_]
+                                # (owner, 16:13: the actor's "Barbra" stays level, ours fell: in an adapted tune the
+                                # actor's end stays; the director's end only where Polish grammar needs it, the rise of
+                                # a yes/no question)
+                                if dplan.get("type") == "yesno":
+                                    curve[k_:e2] = mel[k_:e2] + tmpl[k_:e2] - tmpl[k_]
                                 k_ = e2
                             else:
                                 k_ += 1
@@ -1036,7 +1040,8 @@ def build(a):
                         sp_pl = words2[-1][2] - words2[0][1]
                         vf_ = [ff * (sl - s0) for s0, sl, ff in sd_]
                         cur = sum(vf_) / max(sum(sl - s0 for s0, sl, _ in sd_), 0.1)
-                        g_a = float(np.clip(sp_en / max(sp_pl * cur, 0.1), 0.9, 1.4))
+                        g_a = 1.0  # the actor-tempo stretch (up to 1.4x) weakened the ramp after VC (peak +4.7 -> +2.3); off
+                        _g_a_actor = float(np.clip(sp_en / max(sp_pl * cur, 0.1), 0.9, 1.4))
                         # duration tier every 10 ms: the syllable's factor on voiced frames, at most 1 elsewhere
                         mdur_a = []
                         for t in np.arange(0.005, tts2.xmax, 0.01):

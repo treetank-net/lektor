@@ -124,8 +124,31 @@ def table_lines(title, intro, cols, d, legend=""):
     players with the measured end movement under each (green = agrees with the plan, red = against it)."""
     h.append(f"<h3>{title}</h3>{intro}{legend}")
     h.append("<div class=lines>")
+    cj = json.load(open(d / "contours.json")) if (d / "contours.json").exists() else {}
+
+    def sketch(pts, dur):
+        """The melody as a line (semitones against the clip's median, -8..+8), time on a scale shared by the row."""
+        W, H = 300, 60
+        X = lambda t: t / dur * W
+        Y = lambda v: H / 2 - max(min(v, 8), -8) / 8 * (H / 2 - 3)
+        segs, cur = [], []
+        for t, v in pts:
+            if v is None:
+                if len(cur) > 1:
+                    segs.append(cur)
+                cur = []
+            else:
+                cur.append(f"{X(t):.1f},{Y(v):.1f}")
+        if len(cur) > 1:
+            segs.append(cur)
+        return (f"<svg viewBox='0 0 {W} {H}' preserveAspectRatio=none style='width:100%;height:60px;background:#fafafa'>"
+                f"<line x1=0 x2={W} y1={H / 2} y2={H / 2} stroke='#ddd' />"
+                + "".join(f"<polyline points='{' '.join(sg)}' fill=none stroke='#111' stroke-width=2.5 "
+                          f"stroke-linejoin=round vector-effect=non-scaling-stroke />" for sg in segs) + "</svg>")
     for r in json.load(open(d / "rows2.json")):
         i = r["id"]
+        cl = cj.get(str(i), {})
+        dur = max([p[-1][0] for p in cl.values() if p] + [1.0])
         plan = " ".join(f"<span class=chip>„{html.escape(p['text'])}”: akcent <b>{html.escape(p['accent'])}</b>, "
                         f"koniec <b>{p['end']}</b></span>" for p in r["phrases"])
         h.append(f"<div class=line><div class=pl>{i}. {html.escape(r['pl'])}</div>"
@@ -142,6 +165,7 @@ def table_lines(title, intro, cols, d, legend=""):
             src = f"{d.name}/{i:04d}-{n}.wav"
             h.append(f"<div class=cell><div class=ch>{c}</div>"
                      + (f"<audio controls preload=none src='{src}'></audio>" if (d / f"{i:04d}-{n}.wav").exists() else "")
+                     + (sketch(cl[n], dur) if n in cl else "")
                      + f"<div class='end {cls}'>{('koniec ' + v + ' st') if v else ''}</div></div>")
         h.append("</div></div>")
     h.append("</div>")
@@ -151,31 +175,21 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 16:00, najnowsze)",
-        "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo, koniec każdego "
-        "członu i pauzę między członami (brak / krótka ~0,04 s / normalna ~0,3 s / długa ~0,6 s); poprawki słownie, "
-        "np. „20: Dobra? mocniej w górę” (42 już poprawiona ręcznie). Tłumaczenie stare. "
-        "<b><a href='prozogram/index.html'>Prozogram: wysokość sylaba po sylabie</a></b>.</p>"
-        "<p><b>Nowe (15:40): melodia aktora adaptowana, gdzie jest celowym efektem.</b> Reżyser dostał polecenie: jeśli "
-        "melodia aktora to zamierzony efekt (przyśpiewka, przedrzeźnianie, straszenie, schodki słowo po słowie), oznacz "
-        "„adaptuj”. Sam oznaczył tylko 52 i 54 („Idą po ciebie, Barbaro”: „złowieszcza przyśpiewka: narastanie do "
-        "«ciebie», potem spadek na przeciągniętym imieniu”). Tam w każdym członie n-ta z N polskich sylab bierze "
-        "wysokość aktora z miejsca (n + ½)/N odpowiadających angielskich słów: schodki po sylabach, nie rozciągnięta "
-        "krzywa, w 80 %; końce członów dalej wg reżysera; słowa przeciągnięte jak u aktora („Barbara” ×1,55 względem "
-        "neutralnego czytania). Baza: neutralna 25 %, jak w „reżyser na 25 %”, który podobał się najbardziej. "
-        "W pozostałych kwestiach kolumny reżysera są identyczne.</p>"
-        "<p><b>16:00, po rysunku (płasko + szpic na „ciebie”, średnie tempo, przerwa w „Barbaro”):</b> sylaby polskie "
-        "liczone z pisowni (wykrywanie z głośności znalazło 3 z 5 w „Idą po ciebie”), wysokość rampą między sylabami "
-        "zamiast schodków, długość każdej sylaby jak u odpowiadającej sylaby aktora, rozciągane tylko odcinki "
-        "dźwięczne (rozciągnięte zwarcie „rb” było przerwą w „Barbaro”). Dwie wersje: <b>tempo Edge'a</b> i <b>tempo "
-        "aktora</b> (całość dłuższa do 1,4×: aktor mówi tę kwestię 2,35 s, Edge 1,65 s, u nas teraz 1,9 s). Pomiar po "
-        "podmianie barwy, wysokość kolejnych sylab w 52: oryginał −2,2 −1,9 +0,1 +1,9 +3,9 +5,2 | +0,2 −0,3; tempo "
-        "Edge'a −1,3 −0,8 −0,1 +2,9 +5,1 | −0,5 +1,5; tempo aktora +0,2 +0,4 −2,7 +2,4 +2,3 | −0,6 −2,7 +1,5 "
-        "(podmiana barwy spłaszczyła szczyt, przed nią było +4,7).</p>",
-        [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
-         ("reżyser na 25 %", "c-dirn25"), ("+ melodia adaptowana, tempo Edge'a", "c-dirm25v2"),
-         ("+ melodia adaptowana, tempo aktora", "c-dirm25"),
-         ("rytm + wzorzec, końce wg reżysera (15:20)", "c-timdir")], rz,
+        "Reżyser intonacji (2026-12-22 16:20, najnowsze)",
+        "<p>Pod każdym odtwarzaczem <b>melodia</b>: czarna linia = wysokość głosu w czasie (w górę = wyżej, szara "
+        "linia = średnia wysokość tej kwestii, przerwy = cisza lub głoski bezdźwięczne). Czas w wierszu na wspólnej "
+        "skali, więc dłuższa kwestia zajmuje szerzej.</p>"
+        "<ul><li><b>rytm + wzorzec</b>: dotychczasowy faworyt (melodia Edge'a, akcenty i rytm aktora).</li>"
+        "<li><b>reżyser na 25 %</b>: melodia z planu reżysera (etykiety pod tekstem) na spokojnej bazie.</li>"
+        "<li><b>melodia adaptowana</b>: jak wyżej, ale w 52 i 54 (reżyser uznał melodię aktora za celowy efekt) "
+        "melodia aktora przeniesiona na polskie sylaby, końce też od aktora („Barbara” u niego równo). W pozostałych "
+        "kwestiach identyczna z „reżyser na 25 %”.</li>"
+        "<li><b>głos Edge'a</b>: ta sama melodia adaptowana przed podmianą głosu na głos aktora (Chatterbox). Jeśli "
+        "tu melodia jest dobra, a obok nie, to psuje ją podmiana głosu, nie przeniesienie melodii.</li>"
+        "</ul><p><small>Starsze kolumny (×1,8, końce wg reżysera, wersja zwolniona) zdjęte, żeby nie było za dużo.</small></p>",
+        [("oryginał", "0-oryginal"), ("rytm + wzorzec", "c-bank"),
+         ("reżyser na 25 %", "c-dirn25"), ("melodia adaptowana", "c-dirm25v4"),
+         ("melodia adaptowana, głos Edge'a (przed podmianą na głos aktora)", "dirm25pre")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "

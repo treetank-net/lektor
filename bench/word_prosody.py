@@ -291,6 +291,49 @@ def build(a):
         off2 = (lambda t: float(np.interp(t, cent2, dst))) if cent2 else (lambda t: 0.0)
         snd = resynth_full(tts2, stress_fn(make_spans(words2), off2), durs)
         save(loud(snd, cent2), out / f"{int(i):04d}-timing.wav", gain)
+
+        # "phrase" (owner: the sing-song of "They're coming to get you, Barbara" still lost): the whole line follows
+        # the actor's pitch over time; paired words are only anchors of a monotonic time map (words reordered by the
+        # translation are skipped), so unpaired words take the melody of the place they stand in instead of Edge's.
+        # Actor contour smoothed over 150 ms; Edge keeps only its syllable-level wiggle (its contour minus its own
+        # smoothed contour), at 50 %. Rhythm as in "timing".
+        def smooth_contour(tt_, ff_, med_):
+            v = ff_ > 0
+            if v.sum() < 5:
+                return None
+            y = np.interp(tt_, tt_[v], 12 * np.log2(ff_[v])) - med_
+            return np.convolve(np.pad(y, 7, mode="edge"), np.ones(15) / 15, mode="valid")
+        to_, fo_ = f0_track(orig)
+        en_c = smooth_contour(to_, fo_, so["med"])
+        tp_, fp_ = f0_track(tts2)
+        pl_c = smooth_contour(tp_, fp_, 0.0)
+        anchors, last_j = [], -1
+        for k, (w, s_, e_) in enumerate(words2):
+            j = al[k] if k < len(al) else None
+            if j is not None and j < len(orig_words) and j > last_j:
+                nxt = orig_words[j + 1][1] if j + 1 < len(orig_words) else orig.xmax
+                ej = orig_words[j][2] if nxt - orig_words[j][2] > 0.5 else nxt
+                anchors += [(s_, orig_words[j][1]), (e_, ej)]
+                last_j = j
+        if en_c is not None and pl_c is not None and len(anchors) >= 2:
+            pa = [0.0] + [x for x, _ in anchors] + [tts2.xmax]
+            ea = [max(anchors[0][1] - anchors[0][0], 0.0)] + [y for _, y in anchors] + \
+                 [min(anchors[-1][1] + (tts2.xmax - anchors[-1][0]), orig.xmax)]
+            ea = list(np.maximum.accumulate(ea))
+
+            def phrase(t, hz):
+                st = 12 * np.log2(hz)
+                en_rel = float(np.interp(np.interp(t, pa, ea), to_, en_c))
+                wiggle = st - float(np.interp(t, tp_, pl_c))
+                return 2 ** ((stt["med"] + shift + a.amount * float(np.clip(en_rel, -8, 10)) + 0.5 * wiggle) / 12)
+            # rhythm: every stretch between anchors lasts as long as in the original (0.7-1.8x), so a drawn-out
+            # "coooming" is drawn out in Polish too
+            pdur = []
+            for (p0, p1), (e0, e1) in zip(zip(pa, pa[1:]), zip(ea, ea[1:])):
+                if p1 - p0 > 0.03:
+                    f_ = float(np.clip((e1 - e0) / (p1 - p0), 0.7, 1.8))
+                    pdur += [(p0 + 0.01, f_), (p1 - 0.01, f_)]
+            save(loud(resynth_full(tts2, phrase, pdur), cent2), out / f"{int(i):04d}-phrase.wav", gain)
         pairs = [(plw[i][k][0], enw[i][al[k]][0] if k < len(al) and al[k] is not None and al[k] < len(enw[i])
                   else None) for k in range(len(plw[i]))]
         report.append({"id": int(i), "say": ln["say"], "pairs": pairs, "pitch_offsets_st": [round(float(x), 1)

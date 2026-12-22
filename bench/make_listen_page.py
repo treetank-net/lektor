@@ -94,7 +94,7 @@ def table(title, note, cols, d=ak):
 
 sl = listen / "slowa"
 if (sl / "rows.json").exists():
-    table("Intonacja słowo w słowo z angielskiego (2026-12-22, najnowsze)",
+    table("Intonacja słowo w słowo z angielskiego (2026-12-22)",
           "LLM paruje polskie słowa z angielskimi („Dżoni” ↔ „John”), Whisper daje czasy angielskich słów w oryginale, "
           "Edge czasy polskich. Każde polskie słowo dostaje wysokość i głośność swojego angielskiego odpowiednika "
           "(względem reszty kwestii), ruch wewnątrz słowa zostaje z Edge'a. „poziom”: tylko wysokość całej kwestii "
@@ -103,9 +103,18 @@ if (sl / "rows.json").exists():
            ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
            ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
            ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+fz = listen / "fraza"
+if (fz / "rows.json").exists():
+    table("Melodia całej frazy + rytm aktora (2026-12-22 10:00, najnowsze)",
+          "Punkt wyjścia: „+ rytm, wzorzec wg emocji” (najlepsze dotąd). „fraza”: melodia całej kwestii idzie za "
+          "aktorem w czasie (wygładzona), sparowane słowa są tylko kotwicami, więc słowa bez pary (np. „Już”) dostają "
+          "melodię miejsca, w którym stoją, a nie Edge'a; odcinki między kotwicami trwają tyle co u aktora "
+          "(0,7–1,8×). Trzy tłumaczenia: stare, pod melodię od Claude Sonnet i od Codex (gpt-6-luna).",
+          [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza", "c-phr-old"),
+           ("Sonnet + fraza", "c-phr-sonnet"), ("Codex + fraza", "c-phr-codex")], fz)
 ml = listen / "melodia"
 if (ml / "rows.json").exists():
-    table("Tłumaczenie pod melodię (2026-12-22, najnowsze)",
+    table("Tłumaczenie pod melodię (2026-12-22)",
           "Tłumacz (Claude Sonnet) dostaje melodię oryginału słowo po słowie: sylaby, wysokość (low/mid/high/PEAK), "
           "ruch (rising/falling), pauzy, i pisze polską kwestię o podobnej liczbie sylab, z odpowiednikiem szczytu w tym "
           "samym miejscu frazy. Dalej to samo co w „+ rytm, wzorzec wg emocji”. Porównanie: stare tłumaczenie tą samą "
@@ -201,7 +210,7 @@ if card.exists():
     h.append("</table>")
 
 # owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
-ACTIVE = ("Lektor na filmie", "Intonacja słowo w słowo", "Tłumaczenie pod melodię")
+ACTIVE = ("Lektor na filmie", "Melodia całej frazy")
 import re
 page = "\n".join(h)
 parts = re.split(r"(?=<h[23]>)", page)

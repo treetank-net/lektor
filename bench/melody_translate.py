@@ -103,7 +103,8 @@ def main():
     new = {str(x["id"]): x for x in json.loads(re.search(r"\[.*\]", r, re.S)[0])}
     for i, ln in lines.items():
         if i in new:
-            ln["say_old"], ln["say"] = ln["say"], new[i]["say"]
+            ln["say_old"] = ln["say"]
+            ln["say"] = re.sub(r"\s*\|\s*pause[^|]*\|\s*", " ", new[i]["say"]).strip()
             mel[i].update(say_old=ln["say_old"], say=ln["say"], syll_pl=syll_pl(ln["say"]), note=new[i].get("note"))
     plan["lines"] = [ln for ln in plan["lines"] if str(ln["id"]) in enw]
     (out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))

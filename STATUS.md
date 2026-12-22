@@ -137,3 +137,7 @@ Night summary in `notes/morning-2026-12-22.md`: VC moves only timbre (pitch/melo
 voice profile + register shift + prosody layer + VC; Whisper Polish language-ID works as an accent detector, CER and
 speaker similarity do not match the ear; Canora (Kokoro PL) is a viable local source; Edge Multilingual voices are
 accented; context padding implemented (bench/context_pad.py), effect for the owner's ear. No jmpc runs until the owner says.
+- 2026-12-22 08:35 Owner: "śmigaj" (do something concrete). Built bench/dub_profile.py: sherpa diarization (2 spk) ->
+  fixed ~10 s profile per character -> Edge + PSOLA to the character's pitch/range/loudness -> Chatterbox VC (jmpc,
+  122 s, Encode paused/resumed) -> mix. Finding: VC pulls pitch toward the profile; choose typical-pitch lines.
+  Newest mix on the listening page; details in notes/morning-2026-12-22.md section 6.

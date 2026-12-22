@@ -36,3 +36,6 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 00:51 VC from Canora / Edge Multilingual sources: encode resumed 00:54:53.
 - 00:56 VC from context-padded Edge lines: 33 s, encode resumed 00:57:01. No further jmpc runs tonight (owner asleep;
   only the harmless lektor-vcsrc3-resume timer left, fires 01:12).
+- 08:25 (owner: "śmigaj", daytime short run) dub with fixed per-character profiles: VC of 53 lines, Encode paused 08:25:10.
+  VC 53 lines in 128 s, Encode resumed 08:27:38 (safety timer stopped).
+- 08:29 same, profiles from typical-pitch lines: VC 122 s, Encode resumed 08:31:32 (safety timer stopped).

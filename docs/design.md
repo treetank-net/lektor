@@ -140,3 +140,13 @@ reuses the same script and fit logic per cue with a lookahead window.
 - Lektor mode may use a small cast instead of one voice: each speaker (diarization or SDH label) gets a narrator of
   their gender, and two speakers of the same gender get different voices, so back-and-forth dialogue stays readable.
   This is not cloning: matching the actor's timbre 1:1 is the dub mode.
+
+## Intonation director: situation first (owner, 2026-12-22 17:35, for later)
+
+Not "the dub actor does what the original actor did" (the actor's melody copied onto Polish, even simplified by an
+agent), but a director's decision: the agent first states the situation (who speaks to whom, what they want, what
+the scene around is: lines before and after with speakers), then decides how a good Polish dubbing actor would say
+the line there, and only then writes the melody score. The actor's melody is a reference for energy and pace: keep
+what serves the situation, change what in Polish would mean something else (a rise that sounds like a question; a
+taunt that sounds like help). Goal: neither stiff ("drętwo") nor pushy ("nachalnie"). Case that showed it: line 54
+cut before "They're" reads "Coming for you, Barbra" = "I'm coming for you (to help)", the opposite of the taunt.

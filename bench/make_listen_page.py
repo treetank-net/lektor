@@ -5,6 +5,7 @@ Voices = every out/<run>/ that has NNN.wav files; WER from out/<run>/asr.json wh
 """
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -88,14 +89,23 @@ if (ak / "0003-c-st.wav").exists():
     h.append("</table>")
 
 def table(title, note, cols, d=ak):
-    h.append(f"<h3>{title}</h3><p><small>{note}</small></p><table><tr><th>kwestia</th>"
-             + "".join(f"<th>{c}</th>" for c, _ in cols) + "</tr>")
+    """One block per line (same layout as the director table): the line's text full width (text variants such as
+    "stare: ... · Sonnet: ... ⟶ ..." split into separate small lines), then the players in a grid."""
+    h.append(f"<h3>{title}</h3><p><small>{note}</small></p><div class=lines>")
     for r in json.load(open(d / "rows.json")):
         i = r["id"]
-        cells = "".join(f"<td><audio style='width:150px' controls preload=none src='{d.name}/{i:04d}-{n}.wav'></audio></td>"
-                        if (d / f"{i:04d}-{n}.wav").exists() else "<td></td>" for _, n in cols)
-        h.append(f"<tr><td>{html.escape(r['say'])}</td>{cells}</tr>")
-    h.append("</table>")
+        parts = list(dict.fromkeys(x.strip() for x in re.split(r" · |\s+⟶\s+", r["say"]) if x.strip()))
+        main = re.sub(r"^stare:\s*", "", parts[0]) if parts else ""
+        rest = "".join(f"<div class=en>{html.escape(x)}</div>" for x in parts[1:])
+        h.append(f"<div class=line><div class=pl>{i}. {html.escape(main)}</div>{rest}"
+                 f"<div class=grid style='grid-template-columns:repeat({len(cols)},minmax(140px,1fr))'>")
+        for c, n in cols:
+            ok = (d / f"{i:04d}-{n}.wav").exists()
+            h.append(f"<div class=cell><div class=ch>{c}</div>"
+                     + (f"<audio controls preload=none src='{d.name}/{i:04d}-{n}.wav'></audio>" if ok else "")
+                     + "</div>")
+        h.append("</div></div>")
+    h.append("</div>")
 
 
 sl = listen / "slowa"
@@ -112,7 +122,7 @@ if (sl / "rows.json").exists():
 def table_lines(title, intro, cols, d, legend=""):
     """One block per line: the Polish text full width, English and the director's plan under it, then a grid of
     players with the measured end movement under each (green = agrees with the plan, red = against it)."""
-    h.append(f"<h3 id=rezyser>{title}</h3>{intro}{legend}")
+    h.append(f"<h3>{title}</h3>{intro}{legend}")
     h.append("<div class=lines>")
     for r in json.load(open(d / "rows2.json")):
         i = r["id"]
@@ -292,7 +302,6 @@ if card.exists():
 
 # owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
 ACTIVE = ("Lektor na filmie", "Reżyser intonacji", "Monotonny lektor")
-import re
 page = "\n".join(h)
 parts = re.split(r"(?=<h[23]>)", page)
 out = [parts[0]]

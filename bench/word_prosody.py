@@ -20,6 +20,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pl_syl as plsyl_mod  # noqa: E402
+
 ALIGN_PROMPT = """For each line below, an English film line (numbered words) and its Polish dubbing (numbered words).
 For every Polish word give the number of the English word it renders (the one carrying the same meaning or role:
 a name for a name, a verb for its verb), or null when it has no English counterpart.
@@ -444,6 +447,13 @@ async def edge_words(text, voice, mp3):
             wb.append((ch["text"], ch["offset"] / 1e7, (ch["offset"] + ch["duration"]) / 1e7))
     mp3.write_bytes(bytes(audio))
     return wb
+
+
+# the scene's emotion per line for corpus retrieval, set by hand from the scene (coordinator's reading, 2026-12-22):
+# Johnny bored and sarcastic, Barbra irritated, then mock-spooky teasing, then fear
+LINE_EMOTION = {"5": "neutral", "6": "anger", "7": "anger", "10": "sadness", "20": "neutral", "27": "anger",
+                "32": "surprised", "38": "happiness", "42": "happiness", "48": "happiness", "52": "happiness",
+                "54": "happiness", "57": "fear", "59": "fear"}
 
 
 def load_edge(out, i):
@@ -1372,13 +1382,43 @@ def build(a):
                                     continue
                                 cs = [s_ + q * (e_ - s_) for q in pl_vowel_pos(w)]
                                 bd = [s_] + [(x + y) / 2 for x, y in zip(cs, cs[1:])] + [e_]
-                                txt = pl_syllables(w)
+                                txt = plsyl_mod.pl_syllables(w)  # digraphs and C+i glides kept together (bank agent)
                                 if len(txt) != len(cs):
                                     txt = [w] + [""] * (len(cs) - 1)
                                 if carry:
                                     txt[0], bd[0], carry = carry[0].lower() + " " + txt[0], carry[1], None
                                 sylls += [(k, txt[q], bd[q], bd[q + 1]) for q in range(len(cs))]
                             cache = out / f"score-{int(i):04d}.json"
+                            if not cache.exists() and os.environ.get("SCORE_SRC") == "corpus":
+                                # the score from the corpus instead of the LLM (notes/learning/teach.md: retrieval +
+                                # rule-template blend r 0.51 vs the best LLM prompt 0.53, syllable lengths 0.78 vs
+                                # <= 0.59): the k=5 nearest nEMO lines by syllables, stress, clauses and emotion, each
+                                # warped onto ours (anchored at the director's nucleus word), averaged with a template
+                                import teach_retrieve as tr_
+                                if "_pool" not in globals():
+                                    globals()["_pool"] = tr_.load_bank()
+                                sy_ = tr_.syllabify(ln["say"])
+                                nuc_w = next((ph.get("nucleus") for ph in reversed(dplan.get("phrases") or [])
+                                              if ph.get("nucleus") is not None), None)
+                                acc_ = next((n_ for n_, x_ in enumerate(sy_) if x_["wi"] == nuc_w and x_["stressed"]),
+                                            None) if nuc_w is not None else None
+                                emo_ = LINE_EMOTION.get(str(i), "neutral")
+                                pr_ = tr_.predict(sy_, emo_, globals()["_pool"], k=5, accent=acc_, mode="blend",
+                                                  gender="female" if "Zofia" in ln["voice"] else "male")
+                                # nEMO has no questions: where the director wants the line to end rising (yes/no
+                                # questions, "Dobra?", tag "nie?"), its end comes from the rule instead: the last
+                                # stressed syllable level, then a rise of 5 st to the end
+                                end_ = next((ph.get("end") for ph in reversed(dplan.get("phrases") or [])), None)
+                                if end_ == "rise" and len(pr_["score"]) >= 2:
+                                    sc0 = pr_["score"]
+                                    lv_ = sc0[-2][0]
+                                    sc0[-2] = [lv_, lv_, sc0[-2][2]]
+                                    sc0[-1] = [lv_ + 1, lv_ + 5, sc0[-1][2]]
+                                cache.write_text(json.dumps({
+                                    "item": f"corpus blend, emotion {emo_}, accent syllable {acc_}, end {end_}",
+                                    "guidelines": [f"partytura z korpusu nEMO (5 najbliższych zdań + szablon), emocja "
+                                                   f"{emo_}, akcent na sylabie {acc_}"],
+                                    "score": pr_["score"], "examples": pr_["examples"]}, ensure_ascii=False, indent=1))
                             if not cache.exists():
                                 segs_t = []
                                 for a_, b_ in zip(sx, sy):
@@ -1427,8 +1467,7 @@ def build(a):
                                 gy = [float(np.clip(p_[1], -10, min(10.0, med_s + 5) if k_ >= len(pts) - 4 else 10.0))
                                       for k_, p_ in enumerate(pts)]  # 2 points per syllable: the last 4 = 2 syllables
                                 # syllable lengths: no longer the LLM's factors (owner, 21:57: "some syllables drawn
-                                # out, some cut short, I don't get it": "niedzieeele"); Polish rhythm instead: even,
-                                # the stressed (penultimate) syllable of a word x1.1, a phrase's last syllable x1.25;
+                                # out, some cut short, I don't get it": "niedzieeele"); Polish rhythm instead (below);
                                 # the phrase as a whole is then scaled to the actor's length below
                                 pe_ = {min(max(int(ph["words"][1]), 0), len(words2) - 1) for ph in dplan.get("phrases") or []}
                                 pe_.add(len(words2) - 1)
@@ -1437,7 +1476,12 @@ def build(a):
                                     last_ = n_ + 1 == len(sylls) or sylls[n_ + 1][0] != k
                                     pen_ = n_ + 1 < len(sylls) and sylls[n_ + 1][0] == k and (
                                         n_ + 2 == len(sylls) or sylls[n_ + 2][0] != k)
-                                    sf_.append(1.25 if last_ and k in pe_ else 1.1 if pen_ else 1.0)
+                                    # nEMO (4252 lines, notes/learning/patterns.md): Edge already lengthens by
+                                    # sound count and stress, so the x1.1 doubled it (abs: syllable-length error 0.40
+                                    # vs Edge alone 0.26); only the line end (x1.34), the last word's penultimate
+                                    # (x1.21) and a phrase end before a comma/pause (x1.32) are lengthened
+                                    sf_.append(1.34 if n_ + 1 == len(sylls) else 1.32 if last_ and k in pe_
+                                               else 1.21 if pen_ and k == sylls[-1][0] else 1.0)
                                 fac0 = lambda t: next((f_ for (k, t_, b0, b1), f_ in zip(sylls, sf_) if b0 <= t < b1), 1.0)
                                 # each phrase as long as the actor's (owner, 17:11: "Idą po ciebie" too quick: the
                                 # actor's "They're coming to get you" 1.45 s, ours 0.90 s; the LLM had read it as

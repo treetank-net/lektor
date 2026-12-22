@@ -72,3 +72,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 21:40 dirg (endings: cut at the "t" closure) + dirg on the length-budget translation (word-prosody-fit), 4 VC takes each, ~4 min; no Encode task was running at 21:40 (queued since the 21:20 resume), so nothing was paused or resumed; safety timer stopped.
 - 22:22 dirg + dirgfit after neighbour-context FA, Polish rhythm factors, VC input padded 0.3 s, new candidate translation; 4 VC takes each, ~4 min, Encode resumed 22:25:55 (safety timer stopped).
 - 22:37 dirg + dirgfit with a 90 ms end fade on Edge; 4 VC takes each, ~4 min, Encode resumed 22:40:56 (safety timer stopped).
+- 23:41 dirg (W), dirgfit (F) and dirk (corpus score, K) with the new rhythm (line end / last penult / comma only) and pl_syl syllables; 4 VC takes each, ~6 min, Encode resumed (see log; safety timer stopped).

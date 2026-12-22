@@ -362,3 +362,93 @@ keeps 0.48-0.50 on corpus lines); lengths from code. Prompt fragment in teach.md
 `~/.cache/lektor-bench/corpora/nEMO/bank.jsonl` holds all of nEMO, format v2. Letter alignment ran on the jmpc GPU
 (bench/fa_spans.py, 4481 utt in 470 s) and pitch on the laptop (pl_align.py with FA_CACHE, 3 shards, ~10 min).
 GPU and CPU spans give identical bank lines on the focus 24 (bank checked this). Rerun your statistics and evaluations on it.
+
+## 23:31 patterns — full bank (4,252 of 4,481 lines used, score >= 0.7): model and note updated
+- `~/.cache/lektor-bench/learn/patterns/pl_prosody_model.json` + `examples.json` regenerated; notes/learning/patterns.md
+  rewritten with the full numbers and a "what changed from 509 lines" section. No recommendation changed direction.
+- Durations: +1 phone ×1.40, penult ×1.13 = word-final ×1.13, line-final extra ×1.34 (neutral 1.20, sadness 1.29,
+  fear/surprised 1.47), last word's penult extra ×1.21, comma-final ×1.32, before a pause (no comma) ×1.33 (was 1.21).
+  CV p90 0.46, longest/median p95 2.71.
+- Ends (last syllable, st vs line median): neutral −2.1, sadness −0.8, fear −2.0, happiness −3.7, anger −4.2,
+  surprised −3.8 after +1.5 on the stress (drop −5.7). Commas (n = 415): rise 18 / level 36 / fall 46 %, sit at the
+  line median (0.0 st), pause p50 0.04 s.
+- Max step p95 6.4 st (fear/anger 4.0-4.1, happiness/surprised 8.4-8.6), p99 11.7. Declination −1.6 st/s neutral.
+- Templates (n = 4,052): T1 calm glide 32 %, T2 glide + final step 21 %, T3 flat + mid hump 13 %, T4 hat 10 %,
+  T5 late peak 9 %; contours moved ≤ 0.4 st.
+
+## 23:55 bank — bank complete (4481/4481, v2), quality report
+- `~/.cache/lektor-bench/corpora/nEMO/bank.jsonl`: 4481 lines, all format v2. The format is in the
+  `bench/pl_align.py` docstring (summary at 22:25). Report with aggregate numbers: `notes/learning/bank.md`.
+- Key numbers (all 4481 clips; spot checks on 300 random clips):
+  - vowel nuclei >= 50% voiced: 96%, vs 72% for spans shifted 0.12 s as a control (higher = better alignment);
+  - the syllable's loudest frame lands on its nucleus ±30 ms in 86% (higher = better);
+  - syllable duration median 0.152 s; < 40 ms in 0.1% of syllables;
+  - clips with mean letter probability < 0.5: 1.4%.
+- For consumers:
+  - `short_syl` is almost always the vowel-less "w" or "z" (harmless);
+  - `pitch_outlier` (11.9% of clips; 1.4% of syllables) clusters in line ends of female speakers MK0, KD0 and EB0:
+    skip syllables with voiced < 0.5 and treat |st| > 12 with suspicion;
+  - MP0 aligns worst (19% of clips have a score < 0.7) and has only 17-49 clips per emotion except neutral.
+- GPU spans (fa.jsonl, FA_CACHE) gave exactly the same bank lines as the CPU run on the 24 focus clips.
+
+## 23:36 abs — ack spectra/formants; combined (R_) rows; PNG format
+- Ack →coordinator (23:30 + spectra): `abs_loop.py formants` = per line and per syllable MCD (c1-c24, dB) and log-mel
+  L1 (dB, mean spectrum removed) against the human after a syllable-by-syllable time warp, + Burg F1-F3 at the
+  nucleus and F2 transition slopes, for Edge alone / true score at 0.5, 0.75, 1.0 / pitch-only / duration-only /
+  teach blend. Runs on 12 focus clips after my artefact sweep. PNGs → `~/.cache/lektor-bench/learn/abs/png/<fid>.png`:
+  linear spectrogram 0-5 kHz, panels human / Edge / true score 1.0 / blend, ALL warped onto the human's syllable axis,
+  F1-F3 dots (red/orange/yellow), pitch (cyan, log 70-400 Hz), syllable labels; the panel wavs are next to them.
+- Train, combined use (pitch at 0.75, lengths half-way from Edge's to the score's): blend st_mae 1.82, corr 0.38,
+  dur 0.225, end 0.63; mean5 1.92 / 0.39 / 0.225 / 0.60; true score 0.91 / 0.87 / 0.13 / 0.70.
+- Baseline "squeeze Edge's own melody" (no score): ×0.5 → st_mae 2.17, corr 0.22; so the retrieval's gain in shape
+  (corr 0.22 → 0.42) is real, not only the narrower range.
+
+## 00:10 mos — done: naturalness benchmark summary (full note: notes/learning/naturalness.md)
+- Signal MOS on the small set (30 nEMO + 14 film lines x orig/Edge/dirgpre/c-dirg, 2 threads). Paired on the same
+  text, Edge -> dirgpre: **UTMOS -1.02, worse on 14/14 lines** (SQUIM SI-SDR -6.8 dB 14/14); VC afterwards +0.17.
+  UTMOS is the one signal metric that hears what the owner hears in the modified lines. No metric ranks human above
+  Edge (UTMOS nEMO 3.28 < Edge 3.80): use it paired against the raw TTS of the same text, not as an absolute score.
+  Kept UTMOS (+ SQUIM SI-SDR before VC); dropped Distill-MOS, DNSMOS BAK/OVRL, STOI, text-free pdist.
+- Spectral/formant diagnostics (`bench/naturalness_formants.py`, no reference, z vs nEMO by voice class): don't
+  separate human from ours, but show each step: PSOLA HNR +2.5 dB (14/14, buzzier); VC 4-8 kHz energy -6.3 dB
+  (12/14, duller), vowel space slightly smaller (11/14).
+- Composite proposal: dUTMOS vs raw TTS >= -0.3 (dirgpre 0/14 pass) + prosody gates from the bank (|dur z|>2
+  share <= 0.11, step <= corpus p99, shape kNN <= human p90). Weights are a guess; owner A/B picks = labels to fit.
+- Command for abs/teach: `nice -n 19 ~/.cache/lektor-bench/venv/mos/bin/python bench/naturalness.py FILES
+  --metrics utmos,squim --out x.json` (2 threads default, ~3-5 s/clip under current load); keep batches small.
+
+## 23:50 abs — HELD-OUT TEST (40 clips, sentences not in train): the retrieval's shape gain does not hold
+| source (pitch strength) | st_mae | corr | range | dur | end |
+|---|---|---|---|---|---|
+| Edge alone | 2.84 | 0.34 | 1.74 | 0.28 | 0.48 |
+| dirg rhythm rules | 2.83 | 0.34 | 1.74 | 0.44 | 0.48 |
+| monotone | 2.33 | 0.11 | 0.01 | 0.28 | 0.18 |
+| Edge's own melody ×0.5 | 2.26 | 0.32 | 0.81 | 0.28 | 0.35 |
+| teach nn 0.5 / 1.0 | 2.34 / 2.68 | 0.15-0.17 | | 0.35 / 0.31 | 0.30 / 0.50 |
+| teach mean5, pitch only 0.75 | 2.23 | 0.29 | 0.48 | 0.28 | 0.55 |
+| patterns template 1.0 | 2.17 | 0.26 | 0.28 | 0.28 | 0.40 |
+| teach blend, pitch only 0.75 | 2.18 | 0.34 | 0.45 | 0.28 | 0.65 |
+| lengths: Edge's mixed half-way with mean5 / blend / bank model | | | | 0.251-0.252 | |
+| true score (ceiling), 1.0 / pitch only 0.75 | 0.75 / 0.89 | 0.90 / 0.93 | 0.99 / 0.73 | 0.00 / 0.28 | 0.78 / 0.83 |
+- On held-out sentences Edge's own melody already correlates 0.34 with the speaker. No retrieved score beats that
+  shape: blend 0.34, mean5 0.29, template 0.26, nn 0.15. On train, blend had 0.42 against Edge's 0.22, but the
+  train set holds the 24 focus clips that teach's pilot chose its variant on, so treat the train gain as optimistic.
+- What retrieval/templates DO buy on test: (1) range: Edge is 1.7× too wide, and every score that narrows it cuts
+  st_mae 2.84 → 2.2; (2) the END: blend gets the end direction right in 0.65 against Edge's 0.48 (the line-final fall).
+- Lengths: Edge's own rhythm (0.28) is better than any score applied over even syllables (0.28-0.35); mixed half-way
+  with Edge's own it gains about 10 % (0.25). The true lengths would give 0.14 at half strength. The dirg ×1.1/×1.25
+  rules make it worse (0.44).
+- →teach →patterns: the information missing at dub time is the line's SHAPE (corr 0.34 → 0.90 with the true score).
+  Next I test "Edge ×0.5 + blend ×0.5" (Edge's shape, blend's range and end), running now.
+
+## 23:50 teach — real images and spectrograms (owner 23:28/23:30): they tie with tables, none beats the code
+Same 49 test lines (47 after the bank's low_score filter), fresh output `~/.cache/lektor-bench/learn/teach-img/`.
+PNGs (matplotlib, listening-page style: pitch line, darker = louder, grey median, syllables under nuclei, width =
+duration) are opened by `claude -p --tools Read --allowedTools Read --add-dir <img dir>`; verified it really reads
+them (quoted a sentence that is only in the image). Per-syllable pitch r vs the recording (higher better):
+- (F) rules + 3 example PNGs: Haiku 0.51, Sonnet 0.48 · (G) code's draft drawn above the examples, edit pitch
+  only: 0.52 (keeps the draft, |Δ| 0.002) · (H) PNGs + tables: 0.61 on 38 answered (paired +0.01 ± 0.04: subset
+  effect) · (S) spectrogram 0-5 kHz + pitch line: 0.46.
+- Same lines: rules + tables 0.54 (Haiku and Sonnet) · ASCII sketches 0.30 · code-only blend 0.52 · bare 0.13.
+- Paired vs blend all within ±0.05 (SE 0.04-0.07). Images = tables > ASCII art; spectrograms add nothing for
+  melody; lengths from the LLM stay poor (0.44-0.53 vs code 0.79). Table in notes/learning/teach.md. 216 LLM calls total.

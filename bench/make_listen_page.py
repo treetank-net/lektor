@@ -187,7 +187,7 @@ def table_lines(title, intro, cols, d, legend=""):
             v = e.get("v", "")
             v = "" if v in ("", "-") else f"{float(v):+.1f}"
             src = f"{d.name}/{i:04d}-{n}.wav"
-            fit = FIT.get(str(i)) if n == "c-dirgfit" else None
+            fit = FIT.get(str(i)) if n in ("c-dirgfit", "c-dirk") else None
             h.append(f"<div class=cell><div class=ch>{c}</div>"
                      + (f"<audio controls preload=none src='{src}'></audio>" if (d / f"{i:04d}-{n}.wav").exists() else "")
                      + (sketch(cl[n], dur) if n in cl else "")
@@ -202,14 +202,17 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     begin("index", "rezyser", "Reżyser intonacji: 14 kwestii", order=10)
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
+    # 23:45: older columns (c-bank "rytm + wzorzec", c-dirn25 "reżyser na 25 %") dropped from the table to keep it
+    # short (owner, 22:06); their files stay in listen/rezyser
     RZ_COLS = [("oryginał", "0-oryginal", "głos aktora z filmu, przycięty wg słów."),
-               ("rytm + wzorzec", "c-bank", "dotychczasowy faworyt: melodia Edge'a, akcenty i rytm aktora."),
-               ("reżyser na 25 %", "c-dirn25", "melodia z planu reżysera (etykiety pod tekstem) na spokojnej bazie."),
-               ("melodia wg wytycznych agenta", "c-dirg",
-                "agent opisuje melodię aktora słowami i pisze partyturę na polskie sylaby; końce fraz wg reżysera."),
-               ("głos Edge'a", "dirgpre", "to samo co „wg wytycznych”, przed podmianą głosu na aktora."),
-               ("nowe tłumaczenie na długość aktora", "c-dirgfit",
-                "ta sama ścieżka na tekście tłumaczonym w budżecie sylab = czas mowy aktora; tekst pod wykresem.")]
+               ("partytura od LLM", "c-dirg",
+                "agent opisuje melodię aktora słowami i pisze partyturę na polskie sylaby; stare tłumaczenie."),
+               ("głos Edge'a", "dirgpre", "to samo co „partytura od LLM”, przed podmianą głosu na aktora."),
+               ("LLM, nowe tłumaczenie", "c-dirgfit",
+                "partytura od LLM na tekście tłumaczonym na długość aktora; tekst pod wykresem."),
+               ("korpus, nowe tłumaczenie", "c-dirk",
+                "partytura z korpusu nEMO: 5 najbliższych polskich zdań (sylaby, akcent, emocja) uśrednione z "
+                "szablonem, bez LLM; końcówka pytań z reguły (w korpusie nie ma pytań).")]
     score = ", ".join(f"{c} {sc[n]}" for c, n, _ in RZ_COLS if n in sc)
     table_lines(
         "",
@@ -235,7 +238,12 @@ if (rz / "rows2.json").exists():
         "sapania na początku; (2) długości sylab z polskiego rytmu (przedostatnia ×1,1, koniec frazy ×1,25), nie od "
         "LLM; (3) końcówki: łagodne wygaszenie 90 ms zamiast 15 ms i 0,3 s ciszy na wejściu podmiany głosu "
         "(wcześniej końce były ucięte); (4) nowe tłumaczenie: 4 warianty na kwestię prosto z angielskiego, każdy "
-        "zmierzony Edge, wybrany najbliższy czasowi aktora.</li></ul></details>",
+        "zmierzony Edge, wybrany najbliższy czasowi aktora.</li>"
+        "<li>23:45: wnioski z korpusu nEMO (4481 polskich nagrań): rytm wydłuża już tylko koniec kwestii (×1,34), "
+        "przedostatnią sylabę ostatniego słowa (×1,21) i sylabę przed przecinkiem (×1,32), bo Edge sam wydłuża akcent, "
+        "więc dawne ×1,1 dublowało; nowe dzielenie na sylaby; nowa kolumna „korpus”: partytura bez LLM, z 5 "
+        "najbliższych zdań korpusu i szablonu (w pomiarach na korpusie tak samo dobra jak najlepszy LLM, długości "
+        "sylab dużo lepsze). Kolumny „rytm + wzorzec” i „reżyser na 25 %” zdjęte z tabeli.</li></ul></details>",
         [(c, n) for c, n, _ in RZ_COLS], rz)
 mo = listen / "mono"
 if (mo / "rows.json").exists():

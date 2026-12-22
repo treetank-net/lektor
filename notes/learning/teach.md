@@ -21,6 +21,10 @@ per_utt.json, pred-*.json, raw/ prompts and answers). nEMO is CC BY-NC-SA: only 
 - **Format**: numeric tables beat ASCII contour sketches, which were 0.28-0.42 with Haiku (and it miscounted
   syllables). "Pick one of k transplanted candidates" is no better than the nearest example (0.35). A feedback round
   (the LLM's contour shown next to 3 corpus contours, one revision) did not help: Δr −0.01 to +0.01.
+- **Real images** (owner, 23:28 and 23:30; section below) tie with numeric tables:
+  - PNG melody sketches: r 0.51 (Haiku) and 0.48 (Sonnet), against 0.53-0.54 for tables + rules.
+  - Spectrogram + pitch line: 0.46.
+  - None of them beats the code. Images cost ~2× the time per call.
 - **Recommendation**: the score comes from code (`teach_retrieve.predict(mode="blend")`) and the lengths always come
   from code. The LLM gets that draft plus 3 example tables plus the rules, and edits **pitch only**, for what the
   corpus can't know: the actor's accent, irony, a deliberate sing-song. On corpus lines the draft-editing LLM keeps
@@ -110,6 +114,59 @@ emotion; fitted per pool) + transplant residuals gives 0.78. Every LLM condition
 0.32-0.59. This matches abs: the dirg ×1.1/×1.25 rules made the rhythm worse than Edge's. **Never let the LLM write
 length factors.**
 
+## Real images (PNG) and spectrograms, 23:30-23:50
+
+Set-up:
+- Same 49 test lines, pool, metrics and rules. Fresh output folder: `~/.cache/lektor-bench/learn/teach-img/` (PNGs in
+  `img/`, answers in `raw/`, `results.json`).
+- n is 47, not 49: since this run the bank's low-alignment-score filter drops 2 test lines. All rows below were
+  re-scored on those 47.
+- Images are matplotlib PNGs in the listening page's style:
+  - the pitch line over time, each syllable from its start st to its end st, dotted joins between syllables;
+  - darker = louder (the bank's per-syllable dB);
+  - a grey line at the line median and the st scale on the y axis;
+  - syllables under their spans, stressed ones in capitals and bold; a syllable's width is its real duration.
+- One stacked PNG per test line, 3 retrieved examples.
+- The claude CLI opens them non-interactively: `claude -p --tools Read --allowedTools Read --add-dir <img dir>`, with
+  the path named in the prompt.
+  - Verified with one call: Haiku quoted an example's sentence, which appears only in the image, and named the right
+    peak syllable.
+  - No API key was used.
+- Calls: 27 Haiku (F, G, H), 9 Haiku (S), 9 Sonnet (F), plus 1 check. That makes 216 LLM calls for the whole study.
+
+| condition | model | n | r | RMSE | sd ratio | end MAE | end dir | dur r | r_cons | pz |
+|---|---|---|---|---|---|---|---|---|---|---|
+| (F) rules + 3 example PNGs | haiku | 47 | 0.51 | 2.47 | 0.93 | 2.68 | 0.66 | 0.44 | 0.47 | 0.93 |
+| (F) rules + 3 example PNGs | sonnet | 41 | 0.48 | 2.56 | 1.01 | 3.40 | 0.58 | 0.47 | 0.52 | 1.02 |
+| (G) code's draft drawn above the 3 example PNGs, edit pitch only | haiku | 47 | 0.52 | 2.40 | 0.77 | 2.49 | 0.72 | 0.79 | 0.48 | 0.95 |
+| (H) F + the same examples as tables | haiku | 38 | 0.61 | 2.20 | 1.04 | 2.51 | 0.70 | 0.53 | 0.47 | 0.92 |
+| (S) rules + 3 spectrograms (0-5 kHz) with pitch line | haiku | 47 | 0.46 | 2.56 | 0.98 | 2.91 | 0.59 | 0.46 | 0.41 | 0.91 |
+| for reference, same 47: rules + tables | haiku / sonnet | 43 / 47 | 0.54 / 0.54 | 2.26 / 2.44 | 0.76 / 0.86 | 1.78 / 2.76 | 0.72 / 0.69 | 0.53 / 0.59 | 0.49 / 0.52 | 0.86 / 0.93 |
+| ASCII sketches | haiku | 41 | 0.30 | 2.60 | 0.46 | 2.91 | 0.65 | 0.39 | 0.32 | 1.05 |
+| no LLM: blend | – | 47 | 0.52 | 2.36 | 0.74 | 2.44 | 0.76 | 0.79 | 0.51 | 0.97 |
+| bare | haiku | 47 | 0.13 | 2.90 | 0.67 | 3.90 | 0.55 | 0.34 | 0.12 | 1.19 |
+
+Paired on the 23 lines all conditions scored, differences against the blend (mean ± SE):
+- F Haiku +0.00 ± 0.05
+- F Sonnet −0.05 ± 0.04
+- G −0.00 ± 0.00
+- H +0.01 ± 0.04
+- S −0.03 ± 0.07
+- rules + tables Sonnet +0.01 ± 0.03
+
+H's 0.61 is a subset effect: it answered only the 38 easier lines.
+
+Reading:
+- A real image is as good as numeric tables, and far better than ASCII art (0.30). Haiku also kept the syllable count
+  better with images: 0 unusable answers in F/G/S.
+- Sonnet did not gain from images.
+- The spectrogram adds nothing for melody (slightly worse, within noise). Formants and voicing seem to be noise for
+  this task.
+- Given a draft (G, and the text draft conditions), the LLM keeps it almost unchanged: |Δr| ≈ 0.002. That is safe,
+  but it also shows the LLM adds no corpus knowledge beyond the code.
+- Images make sense only for a human or an LLM to *see* the actor next to the Polish draft. They don't teach Polish
+  melody better than numbers do.
+
 ## Recommendation for the dirg score prompt
 
 1. Compute the draft in code: `teach_retrieve.predict(polish_text, emotion, pool, mode="blend", accent=<actor's
@@ -122,8 +179,8 @@ length factors.**
    actor's information as today. Ask for pitch edits only, with a reason, and keep the draft where the actor gives no
    reason. Output rows must start with the syllable (`["syl", s, e]`), so a miscounted answer can be realigned
    (`teach_eval.fit_rows`). Haiku is enough: Sonnet was not better here.
-3. Don't use ASCII contour sketches, "pick a candidate", or a revision round against corpus contours: each was
-   measured, and none gained.
+3. Don't use ASCII contour sketches, spectrograms, "pick a candidate", or a revision round against corpus contours:
+   each was measured, and none gained. PNG melody sketches tie with tables, so use either.
 4. Question, exclamation and call lines: nEMO has none. Keep the rule ends (yes/no rise on the final syllable) until a
    question corpus is in the bank.
 

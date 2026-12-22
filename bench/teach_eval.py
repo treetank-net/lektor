@@ -18,7 +18,10 @@ Leakage: for each test utterance the example pool excludes its sentence (in ever
 
 Conditions: bare, rules, fewnum, fewviz, pick (retrieval + transplant, the LLM picks one of k and may nudge <= 2
 values); fewrules / vizrules (rules + examples); draft (the code's blend as a draft + 3 tables + rules, LLM edits
-pitch); no-LLM baselines: flat, ruletpl, nn (nearest transplanted), knn (mean of 5 transplants), knn3, blend (knn +
+pitch); image conditions (PNG via matplotlib, opened by the claude CLI's Read tool; run with a python that has
+matplotlib, e.g. ~/.cache/lektor-bench/learn/teach/venv): imgF rules + 3 example melody PNGs, imgG the code's draft
+drawn on top of the 3 examples + its numbers (edit pitch only), imgH imgF + the tables, imgS the examples as
+spectrograms (0-5 kHz) with the pitch line; no-LLM baselines: flat, ruletpl, nn (nearest transplanted), knn (mean of 5 transplants), knn3, blend (knn +
 rule template, teach_retrieve's default), durlet (letters only), ceil (same sentence by another speaker: leaky).
 Corpus-derived data (bank, predictions) stays in OUT (~/.cache), never in the repo.
 """
@@ -141,6 +144,119 @@ def sketch_score(sy, score):
                   [p[2] for p in score])
 
 
+def _panel(ax, title, labels, stressed, t0, t1, st0, st1, db=None):
+    """One melody sketch in the listening page's style: pitch line over time (each syllable from its start st at 20%
+    to its end st at 80% of its span, joined across syllables), darker where louder, the line median as a grey line,
+    the syllables under their nuclei (stressed in capitals, bold), st scale on the y axis."""
+    import matplotlib.colors as mc
+    ax.axhline(0, color="0.6", lw=1, zorder=0)
+    pts = []
+    for a, b, p, q in zip(t0, t1, st0, st1):
+        if p is None or q is None:
+            pts.append(None)
+            continue
+        pts.append([(a + 0.2 * (b - a), p), (a + 0.8 * (b - a), q)])
+    dbs = [d for d in (db or []) if d is not None]
+    lo, hi = (min(dbs), max(dbs)) if dbs else (0, 1)
+    prev = None
+    for k, seg in enumerate(pts):
+        if seg is None:
+            prev = None
+            continue
+        lvl = 0.0 if not dbs or db[k] is None else (db[k] - lo) / max(1e-6, hi - lo)
+        col = mc.to_hex((0.75 - 0.7 * lvl, 0.75 - 0.7 * lvl, 0.95 - 0.35 * lvl)) if dbs else "#1f3b99"
+        xs, ys = zip(*seg)
+        ax.plot(xs, ys, color=col, lw=3.2, solid_capstyle="round")
+        if prev is not None:
+            ax.plot([prev[0], xs[0]], [prev[1], ys[0]], color="0.55", lw=1, ls=":")
+        prev = (xs[-1], ys[-1])
+    for lab, st, a, b in zip(labels, stressed, t0, t1):
+        ax.text((a + b) / 2, -10.6, lab.upper() if st else lab, ha="center", va="top", fontsize=9,
+                fontweight="bold" if st else "normal")
+        ax.axvline(a, color="0.92", lw=0.6, zorder=0)
+    ax.set_ylim(-10, 10)
+    ax.set_yticks(range(-8, 9, 4))
+    ax.set_ylabel("st vs median", fontsize=8)
+    ax.set_xlim(t0[0] - 0.03, t1[-1] + 0.03)
+    ax.set_xticks([])
+    ax.set_title(title, fontsize=9, loc="left")
+
+
+WAV_DIR = Path.home() / ".cache/lektor-bench/corpora/nEMO/wav"
+
+
+def _spec_panel(ax, title, labels, stressed, t0, t1, st0, st1, db=None, wav=None):
+    """Spectrogram 0-5 kHz of the recording (grey scale) with the pitch line (st, right axis) and syllable labels."""
+    import wave
+    with wave.open(str(wav)) as w:
+        sr = w.getframerate()
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float)
+    n, hop = 512, 120
+    win = np.hanning(n)
+    fr = np.array([np.abs(np.fft.rfft(win * x[i:i + n])) for i in range(0, len(x) - n, hop)]).T
+    f = np.fft.rfftfreq(n, 1 / sr)
+    S = 20 * np.log10(fr[f <= 5000] + 1e-3)
+    S = np.clip(S, S.max() - 70, None)
+    ax.imshow(S, origin="lower", aspect="auto", cmap="Greys", extent=[0, len(x) / sr, 0, 5000])
+    ax.set_ylabel("Hz", fontsize=8)
+    ax.set_yticks([0, 2500, 5000])
+    ax.set_xlim(t0[0] - 0.03, t1[-1] + 0.03)
+    ax.set_xticks([])
+    ax.set_title(title, fontsize=9, loc="left")
+    a2 = ax.twinx()
+    prev = None
+    for a, b, p, q in zip(t0, t1, st0, st1):
+        if p is None or q is None:
+            prev = None
+            continue
+        xs, ys = (a + 0.2 * (b - a), a + 0.8 * (b - a)), (p, q)
+        a2.plot(xs, ys, color="#d62020", lw=3)
+        if prev is not None:
+            a2.plot([prev[0], xs[0]], [prev[1], ys[0]], color="#d62020", lw=1, ls=":")
+        prev = (xs[-1], ys[-1])
+    a2.axhline(0, color="#d62020", lw=0.6, alpha=0.5)
+    a2.set_ylim(-10, 10)
+    a2.set_yticks(range(-8, 9, 4))
+    a2.set_ylabel("pitch st vs median (red)", fontsize=8)
+    for lab, st, a, b in zip(labels, stressed, t0, t1):
+        ax.text((a + b) / 2, -150, lab.upper() if st else lab, ha="center", va="top", fontsize=9,
+                fontweight="bold" if st else "normal")
+        ax.axvline(a, color="#3070ff", lw=0.6, alpha=0.6)
+
+
+def render_png(path, panels):
+    """panels: [(title, labels, stressed, t0, t1, st0, st1, db)] stacked vertically into one PNG."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axs = plt.subplots(len(panels), 1, figsize=(7.5, 1.9 * len(panels)), squeeze=False)
+    for ax, pn in zip(axs[:, 0], panels):
+        if len(pn) > 8:
+            _spec_panel(ax, *pn)
+        else:
+            _panel(ax, *pn)
+    fig.tight_layout(h_pad=1.6)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=90)
+    plt.close(fig)
+
+
+def panel_u(e, title):
+    sy = e["syl"]
+    return (title, [s["syl"] for s in sy], [s["stressed"] for s in sy], [s["t0"] for s in sy], [s["t1"] for s in sy],
+            [s["st0"] for s in sy], [s["st1"] for s in sy], [s.get("db") for s in sy])
+
+
+def panel_score(sy, score, title, syl_s=0.15):
+    t, t0, t1 = 0.0, [], []
+    for p in score:
+        t0.append(t)
+        t += p[2] * syl_s
+        t1.append(t)
+    return (title, [s["syl"] for s in sy], [s["stressed"] for s in sy], t0, t1, [p[0] for p in score],
+            [p[1] for p in score], None)
+
+
 def ex_header(e):
     return f'"{e["text"]}" ({e["emotion"]}, {e.get("gender", "?")}, {len(e["syl"])} syllables)'
 
@@ -184,8 +300,23 @@ def examples_for(u, utts, k=K_EX):
 
 def prompt(cond, batch, utts):
     parts = [INTRO]
-    if cond in ("rules", "fewrules", "vizrules", "draft"):
+    if cond in ("rules", "fewrules", "vizrules", "draft", "imgF", "imgG", "imgH", "imgS"):
         parts.append(RULES)
+    if cond == "imgS":
+        parts.append("Images: open every image named [IMAGE path] with your Read tool before answering. Each shows "
+                     "real recordings of OTHER Polish sentences by real speakers in the same emotion and of similar "
+                     "length, as a spectrogram (0-5 kHz, darker = more energy; formants and voicing visible) with "
+                     "the pitch line in red (semitones against the line median, right axis), each syllable under "
+                     "its stretch (stressed ones in capitals; blue lines = syllable starts), its width = how long "
+                     "the syllable lasted. Use them as the model of how such a line moves; map them onto the line's "
+                     "own syllables, aligning the ends (the last stress and the final syllable).")
+    if cond in ("imgF", "imgG", "imgH"):
+        parts.append("Images: open every image named [IMAGE path] with your Read tool before answering. Each shows "
+                     "real recordings of OTHER Polish sentences by real speakers in the same emotion and of similar "
+                     "length: pitch (semitones against the line median, grey line = 0) over time, darker = louder, "
+                     "each syllable under its stretch of the line (stressed ones in capitals), and its width is how "
+                     "long the syllable lasted. Use them as the model of how such a line moves; map them onto the "
+                     "line's own syllables, aligning the ends (the last stress and the final syllable).")
     if cond in ("fewnum", "fewviz", "fewrules", "vizrules"):
         parts.append("For each line you get recordings of OTHER Polish sentences spoken by real speakers in the same "
                      "emotion and of similar length, measured the same way. Real Polish speech: use them as the "
@@ -201,6 +332,31 @@ def prompt(cond, batch, utts):
             exs = examples_for(u, utts)
             b += "\n  examples (pitch sketch: rows = semitones, each syllable a run of # as long as it lasts):\n" + \
                 "\n".join("  " + ex_header(e) + "\n" + indent(sketch_u(e), 4) for e in exs)
+        elif cond == "imgS":
+            exs = examples_for(u, utts)[:3]
+            panels = [panel_u(e, f"example {j + 1}: " + ex_header(e)) + (WAV_DIR / f"{e['file_id']}.wav",)
+                      for j, e in enumerate(exs)]
+            png = OUT / "img" / f"{cond}-{u['file_id_anon']}.png"
+            render_png(png, panels)
+            b += f"\n  [IMAGE {png}]"
+        elif cond in ("imgF", "imgG", "imgH"):
+            exs = examples_for(u, utts)[:3]
+            panels = []
+            if cond == "imgG":
+                pool = pool_for(u, utts)
+                sy = target_sy(u)
+                d = tr.predict(sy, u["emotion"], pool, tr.fit_dur(pool), k=5, gender=u.get("gender"), mode="blend")
+                exs = [e for e in pool if e["file_id"] in d["examples"]][:3]
+                panels.append(panel_score(sy, d["score"], f"DRAFT for line {u['file_id_anon']} (from code)"))
+                b += "\n  DRAFT score from code (top panel of the image; usually right in shape):\n" + "\n".join(
+                    f"    {i + 1}:{x['syl']} {json.dumps(p_[:2])} len {p_[2]}" for i, (x, p_) in enumerate(zip(sy, d["score"])))
+            panels += [panel_u(e, f"example {j + 1}: " + ex_header(e)) for j, e in enumerate(exs)]
+            png = OUT / "img" / f"{cond}-{u['file_id_anon']}.png"
+            render_png(png, panels)
+            b += f"\n  [IMAGE {png}]"
+            if cond == "imgH":
+                b += "\n  the same examples as tables (syllable, start st, end st, length factor):\n" + "\n".join(
+                    "  " + ex_header(e) + "\n" + indent(table(e), 4) for e in exs)
         elif cond == "draft":
             pool = pool_for(u, utts)
             sy = target_sy(u)
@@ -220,7 +376,7 @@ def prompt(cond, batch, utts):
                 sc = tr.transplant(sy, e, u["emotion"], coef)
                 b += f"\n  [{j}] from {ex_header(e)}\n" + indent(sketch_score(sy, sc), 4) + "\n    " + json.dumps(sc)
         parts.append(b)
-    if cond == "draft":
+    if cond in ("draft", "imgG"):
         parts.append("Keep the draft unless the line's words or emotion call for a change (e.g. which word carries the "
                      "main accent, how deep the end falls, how wide the range is for this emotion); change pitch only, "
                      "keep the length factors.")
@@ -245,7 +401,11 @@ def call_llm(model, text, key):
     if raw.exists():
         return raw.read_text()
     SCRATCH.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(["nice", "-n", "19", "timeout", "600", "claude", "-p", "--model", model, "--tools", "",
+    if "[IMAGE " in text:  # image conditions: the CLI opens PNGs with its Read tool, confined to the image dir
+        tools = ["--tools", "Read", "--allowedTools", "Read", "--add-dir", str(OUT / "img")]
+    else:
+        tools = ["--tools", ""]
+    r = subprocess.run(["nice", "-n", "19", "timeout", "900", "claude", "-p", "--model", model, *tools,
                         "--no-session-persistence"], input=text, capture_output=True, text=True, cwd=SCRATCH)
     if r.returncode != 0:
         raise RuntimeError(f"{key}: rc {r.returncode} {r.stderr[-300:]}")

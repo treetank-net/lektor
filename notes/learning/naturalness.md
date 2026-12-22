@@ -1,0 +1,140 @@
+# Naturalness benchmark ("VMAF for speech")
+
+Agent mos, 2026-12-22. Owner: "a benchmark that tells us whether the sound is natural, like VMAF for video".
+Code: `bench/naturalness.py` (score clips), `bench/naturalness_report.py` (validation table),
+`bench/naturalness_aligned.py` (per-syllable check against a corpus bank), `bench/naturalness_formants.py`
+(spectral and formant diagnostics). Venv `~/.cache/lektor-bench/venv/mos`
+(CPU torch, ~0.8 GB) + model downloads ~0.4 GB (UTMOS) and a few MB (DNSMOS, Distill-MOS, SQUIM).
+Raw scores (cache, not in repo): `~/.cache/lektor-bench/learn/mos/`.
+
+## 1. Candidates (published facts, not measured here unless stated)
+
+| predictor | what it predicts | trained on | language | CPU fit | used |
+|---|---|---|---|---|---|
+| UTMOS22 strong | listener MOS of TTS/VC naturalness, 1-5 | BVCC (English TTS/VC listening tests) | English | yes, ~1 s/clip | **yes** |
+| UTMOSv2 | same, VoiceMOS 2024 | BVCC + more, SSL + spectrogram ensemble | English (+ some Chinese) | slow, large | no |
+| DNSMOS P.835 | SIG (speech distortion), BAK (noise), OVRL; plus P.808 MOS | noisy / enhanced speech ratings | language-blind signal model | tiny ONNX | **yes** |
+| NISQA v2 / NISQA-TTS | MOS + noisiness, coloration, discontinuity, loudness / TTS naturalness | telephony + English TTS | mostly English; cross-lingual error grows (arXiv 2502.13004) | yes | no (time); "discontinuity" would suit PSOLA glitches, next candidate |
+| torchaudio SQUIM objective | no-reference estimates of STOI, PESQ, SI-SDR | simulated noisy/reverberant speech | signal-level | yes | **yes** |
+| SQUIM subjective | MOS given any clean (non-matching) reference | BVCC-like MOS | English | yes | no (needs a reference voice) |
+| Distill-MOS | speech-quality MOS, 1-5 | distilled from an XLS-R (multilingual SSL) quality model | multilingual SSL base, quality labels mostly telephony | small, fast | **yes** |
+| Audiobox Aesthetics | production quality / complexity, enjoyment, usefulness | Meta, speech+music+sound | language-blind | WavLM-sized | no (scope) |
+| SQuId (Google) | naturalness in 65 locales | 1M+ ratings | multilingual | weights not public | no |
+
+No predictor validated on Polish was found. All of them judge the SIGNAL (artefacts, noise, voice quality, "sounds
+like a good TTS"); none was trained to hear a wrong melody or wrong syllable timing in a given language.
+
+## 2. What the tool computes
+
+`naturalness.py FILES/DIRS --out x.json [--metrics utmos,dnsmos,distill,squim,prosody] [--threads 2]`
+
+- Signal: `utmos`, `dns_sig/bak/ovrl/p808`, `distill`, `sq_stoi/sq_pesq/sq_sisdr`: higher = better.
+- Prosody, text-free and language-agnostic (`pros`): syllable nuclei = intensity peaks in voiced frames
+  (pitch from `pitch_track.track`), then rate, rhythm irregularity (`ioi_sd`, `ioi_max` = one oddly stretched or
+  squeezed syllable), final lengthening, pitch range, neighbour-nucleus pitch jumps, final movement, 10 ms pitch
+  glitches (`micro`), voiced share. `pdist` = RMS of robust z-scores against a reference corpus (lower = more
+  corpus-like). Reference: 800 nEMO clips (none of the 60 test clips), `learn/mos/prosody_ref_nemo.json`.
+  Measured: the detector finds 4.6 nuclei/s where the aligned bank has 6.0 syl/s, so it sees ~3 of 4 syllables.
+- Prosody, aligned (`naturalness_aligned.py REF_BANK CLIPS_BANK`): needs the text; both sides aligned with
+  `pl_align.py` (bank format v2). Per syllable a duration z: with `--model` the residual of patterns' within-line
+  model (position + phone count, `pl_prosody_model.json`) over its residual SD; without it a robust z of
+  log(duration / line's median syllable) within class (line-final, penultimate, word-final, other) x letter count.
+  `odd_share` = share of syllables with |z| > 2 (lower = better). Melody shape: 8-point syllable contour minus its
+  mean, mean RMS distance (st) to the 5 nearest corpus lines (`shape_knn`; `tail_knn` for the last 4 syllables). Plus the line's largest neighbour-syllable pitch step as a corpus
+  percentile, duration CV, range, end movement.
+
+## 3. Validation (measured, 2026-12-22, laptop CPU, 2 threads)
+
+Sets: 30 nEMO clips (focus 24 + 6, all 9 speakers, 6 emotions); 14 film lines in four versions: the English
+original (demucs vocals, noisy 1968 track), raw Edge pl-PL cut at `NNNN-edge.cut` (Edge was spoken with a trailing
+helper word that the pipeline cuts off), `dirgpre` (Edge after the dirg PSOLA melody/timing edit) and `c-dirg`
+(dirgpre after Chatterbox voice conversion). Older variants in listen/rezyser (c-bank, c-dir*, c-neu*, c-mono*,
+c-timdir*, c-phr1-old, dirm*pre: 27 kinds x 14) were NOT scored: the full run was stopped to free the shared laptop.
+
+### 3a. Signal MOS: mean ± SD (higher = better)
+
+| set | n | UTMOS | Distill-MOS | DNSMOS OVRL | DNSMOS SIG | DNSMOS BAK | SQUIM PESQ | SQUIM SI-SDR dB |
+|---|---|---|---|---|---|---|---|---|
+| human nEMO | 30 | 3.28±0.49 | 3.56±0.73 | 2.98±0.29 | 3.44±0.19 | 3.71±0.32 | 3.37±0.51 | 24.6±3.2 |
+| film original (EN) | 14 | 1.74±0.46 | 2.86±0.36 | 2.47±0.37 | 3.38±0.15 | 2.75±0.57 | 1.67±0.47 | 9.4±6.9 |
+| Edge raw (cut) | 14 | 3.80±0.25 | 3.60±0.56 | 3.15±0.14 | 3.38±0.12 | 4.09±0.11 | 3.49±0.27 | 24.9±1.9 |
+| dirgpre (PSOLA) | 14 | 2.77±0.28 | 3.32±0.71 | 2.99±0.16 | 3.23±0.16 | 4.02±0.11 | 2.81±0.49 | 18.1±4.1 |
+| c-dirg (PSOLA+VC) | 14 | 2.95±0.30 | 3.30±0.36 | 2.98±0.16 | 3.30±0.11 | 3.92±0.16 | 3.50±0.31 | 25.5±3.3 |
+
+Paired over the same 14 lines (same Polish text), Edge -> PSOLA: UTMOS -1.02, worse on **14/14** lines; SQUIM
+SI-SDR -6.8 dB (14/14), PESQ -0.69 (13/14), DNSMOS SIG -0.15 (11/14), Distill-MOS -0.29 (8/14, noise level).
+PSOLA -> VC: UTMOS +0.17 (better on 7/14); SQUIM recovers fully (VC resynthesises the waveform, hiding PSOLA
+artefacts from SQUIM; UTMOS still sees them).
+
+Does a metric rank human > Edge > our modified clips? **None ranks human above Edge**: every model rates clean
+Edge at or above the emotional, room-recorded nEMO speech (UTMOS 3.80 vs 3.28). Edge > modified holds clearly for
+UTMOS and SQUIM (PSOLA only), weakly for DNSMOS SIG. Film originals score lowest on everything (noise, not prosody).
+
+Kept: **UTMOS** (main number; the only one that drops 14/14 on PSOLA and stays low after VC) and **SQUIM SI-SDR**
+(artefact detector for PSOLA output before VC). DNSMOS SIG as an optional secondary. Dropped: Distill-MOS (no
+separation), DNSMOS BAK/OVRL (noise, not naturalness), SQUIM STOI (saturated at 0.98-0.99), text-free `pdist`
+(AUC 0.40-0.67, its nucleus detector misses 1 in 4 syllables).
+
+### 3b. Prosody vs the nEMO bank (aligned, text known; `naturalness_aligned.py --model`)
+
+Reference: bank.jsonl minus focus-24; human test = focus-24 (patterns' duration model was fitted on a bank that
+included them: small leak). Lower = more corpus-like; AUC = P(our line worse than a human line), 0.5 = same.
+
+| measure | human 24 | Edge cut | dirgpre | c-dirg |
+|---|---|---|---|---|
+| syllables with duration |z| > 2 (patterns' model, residual SD 0.216 log) | 0.00 | 0.15 (AUC 0.86) | 0.08 (0.63) | 0.08 (0.66) |
+| duration z RMS | 0.89 | 1.48 (0.89) | 1.11 (0.74) | 1.17 (0.83) |
+| melody shape: RMS st to 5 nearest corpus lines (8-point contour) | 0.80 | 1.35 (0.70) | 1.40 (0.66) | 1.31 (0.64) |
+| last 4 syllables, same | 0.23 | 0.42 (0.76) | 0.40 (0.71) | 0.45 (0.75) |
+| largest neighbour-syllable pitch step, st (corpus p99 11.2) | 4.2 | 6.8 (0.72) | 5.5 (0.59) | 5.4 (0.59) |
+| mean within-syllable glide, st | 1.58 | 2.87 | 1.52 | 1.47 |
+
+Medians. By these corpus statistics the dirg lines are closer to nEMO than raw Edge is; they do not reproduce the
+owner's "tragiczna melodia". Edge's duration outliers are mostly its squeezed last syllable (no final lengthening,
+because of the trailing helper word). Concrete dirgpre outliers to listen to (z of syllable duration): 6 "nie" +2.5;
+10 "kiej" -2.8 and a 12.3 st step; 38 "ła"/"by" -3.0/-2.5; 42 "jak" +2.3, "ma" -2.1, 12.0 st step; 57 "patrz"
++2.6, "i(dzie)" -2.4; 59 "u(ciekam)" +2.2, "kam" -2.0.
+
+### 3c. Spectral / formant part (no reference; `naturalness_formants.py`, z vs 400 nEMO clips by voice class)
+
+Features: vowel-space dispersion (Bark), F2 jitter in nuclei, F1/F2 wiggle in long vowels, spectral flux at
+syllable joins vs inside syllables, 4-8 kHz / 0.1-4 kHz energy ratio, spectral tilt (dB/octave), HNR level and SD.
+Against human (|z|, AUC): all between 0.33 and 0.79, mostly ~0.5: **no reliable separation**. Paired on the same
+lines it does show what each step does (measured medians):
+- PSOLA (Edge -> dirgpre): HNR +2.5 dB on 14/14 lines (more periodic, "buzzy"), high-band ratio -0.3 dB.
+- VC (dirgpre -> c-dirg): high-band ratio -6.3 dB on 12/14 (duller), tilt +1.1 dB/oct, HNR SD -0.7 (0/14 up),
+  vowel-space dispersion -0.16 Bark (11/14 smaller: slightly mumbled).
+Useful as diagnostics of a processing step, not as a naturalness score.
+
+## 4. Composite proposal
+
+Absolute scores mix voice/recording quality with naturalness (clean Edge beats real people), so judge a modified
+line **against the raw TTS of the same text** (paired), plus corpus gates:
+
+1. Signal: dUTMOS = UTMOS(line) - UTMOS(raw TTS, same text). Gate: dUTMOS >= -0.3 (measured: dirgpre -1.02 mean,
+   range -1.33..-0.40, 0/14 pass; c-dirg 1/14; the noise of UTMOS on repeated similar clips is not measured yet). Before VC also SI-SDR(SQUIM)
+   >= raw - 3 dB.
+2. Prosody (needs the text + aligner adapter for the language): share of syllables with |duration z| > 2 <= 0.11
+   (human p90), largest neighbour step <= corpus p99 (11.2 st here), melody-shape kNN <= 1.93 st (human p90).
+3. One number for ranking variants: N = dUTMOS - 0.5 * (failed prosody gates). Estimate, not fitted: there are no
+   human ratings to fit weights to. The owner's A/B choices on the listening page are the cheapest labels to collect.
+
+What it cannot see: whether the accent falls on the word the meaning needs; whether the tune fits the sentence type
+and emotion (nEMO has only statements; 4 of our 14 lines are questions); whether the melody matches the actor;
+listener taste. UTMOS is English-trained and voice-quality-driven; nothing here is validated on Polish ratings.
+
+## 5. Commands
+
+```
+B=~/.cache/lektor-bench
+# signal MOS (+ text-free prosody features), 2 threads by default
+nice -n 19 $B/venv/mos/bin/python bench/naturalness.py FILES_OR_DIRS --metrics utmos,squim --out x.json
+python3 bench/naturalness_report.py x.json [more.json]          # table, AUC vs human, paired Edge->PSOLA->VC
+# aligned prosody (clips aligned with pl_align.py into a bank-format jsonl first)
+$B/venv/mos/bin/python bench/naturalness_aligned.py REF_BANK.jsonl CLIPS_BANK.jsonl \
+    --model $B/learn/patterns/pl_prosody_model.json --out y.json
+# spectral/formant diagnostics
+$B/venv/mos/bin/python bench/naturalness_formants.py REF_BANK REF_WAVDIR CLIPS_BANK CLIPS_WAVDIR --exclude ids.json
+```
+Data: `$B/learn/mos/` (scores_small.json, scores_edgecut.json, aligned/bank.jsonl, aligned_scores.json,
+spectral_scores.json, prosody_ref_nemo.json).

@@ -74,3 +74,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 22:37 dirg + dirgfit with a 90 ms end fade on Edge; 4 VC takes each, ~4 min, Encode resumed 22:40:56 (safety timer stopped).
 - 23:41 dirg (W), dirgfit (F) and dirk (corpus score, K) with the new rhythm (line end / last penult / comma only) and pl_syl syllables; 4 VC takes each, ~6 min, Encode resumed (see log; safety timer stopped).
 - 23:48 abs corpus VC batch (20 nEMO items: transplanted focus clips + Edge controls, refs = other sentences of the same speaker), ~1 min, Encode resumed 23:49:55 (safety timer stopped).
+- 00:37 cross VC batch (score x voice sample, 24 items, bench/cross_vc.py), 60 s, Encode 8ec9653e resumed 00:38:38 (safety timer stopped).

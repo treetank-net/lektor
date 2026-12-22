@@ -131,3 +131,9 @@ as an optional external tool.
 - Per-line-reference dub of 2:00–8:00 done on jmpc (9 min). The 500 was Chatterbox crashing on very short text; fixed
   with a retry. Dialogue-dash split works (candy / "Nie." from two references). Names respelled deterministically from
   the context pass (one line still had "Johnny" in this render).
+
+### 2026-12-22 02:15
+Night summary in `notes/morning-2026-12-22.md`: VC moves only timbre (pitch/melody stay the source's) -> per-character
+voice profile + register shift + prosody layer + VC; Whisper Polish language-ID works as an accent detector, CER and
+speaker similarity do not match the ear; Canora (Kokoro PL) is a viable local source; Edge Multilingual voices are
+accented; context padding implemented (bench/context_pad.py), effect for the owner's ear. No jmpc runs until the owner says.

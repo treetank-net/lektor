@@ -73,6 +73,58 @@ def pl_vowel_pos(word):
     return [(k + 0.5) / len(w) for k in nuc] or [0.5]
 
 
+def f0_sensitive(snd):
+    """Pitch for the ACTOR's track (owner, 16:37: quiet stretches drew no melody): voicing threshold 0.25 instead of
+    Praat's 0.45 (line 57: 55 % -> 90 % of frames), frames over 30 dB under the loudest dropped (noise)."""
+    p = snd.to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=500, voicing_threshold=0.25,
+                        silence_threshold=0.02)
+    t, f = p.xs(), p.selected_array["frequency"]
+    it = snd.to_intensity(minimum_pitch=100, time_step=0.01)
+    db = np.array([it.get_value(x) or -100 for x in t])
+    db = np.nan_to_num(db, nan=-100.0)
+    f = np.where(db > np.max(db) - 30, f, 0.0)
+    # octave errors: a frame more than 7 st off the median of its voiced neighbours (+-0.15 s) is dropped
+    st = np.where(f > 0, 12 * np.log2(np.where(f > 0, f, 1.0)), np.nan)
+    out = f.copy()
+    for k in range(len(f)):
+        if f[k] > 0:
+            w = st[max(k - 15, 0):k + 16]
+            if np.isfinite(w).sum() >= 5 and abs(st[k] - np.nanmedian(w)) > 7:
+                out[k] = 0.0
+    return t, out
+
+
+def pl_syllables(word):
+    """A Polish word split into written syllables, one per vowel nucleus (as pl_vowel_pos): a single consonant goes
+    to the next syllable, of a cluster the first stays ("Bar-ba-ro", "cie-bie")."""
+    w = re.sub(r"[^\wąćęłńóśźż]", "", word.lower())
+    nuc = [k for k, c in enumerate(w) if c in VOWELS and not (c == "i" and k + 1 < len(w) and w[k + 1] in VOWELS)]
+    if len(nuc) <= 1:
+        return [w or word]
+    cuts = []
+    for a_, b_ in zip(nuc, nuc[1:]):
+        gap = b_ - a_ - 1
+        cuts.append(a_ + 1 + (1 if gap >= 2 else 0))
+    pts = [0] + cuts + [len(w)]
+    return [w[x:y] for x, y in zip(pts, pts[1:])]
+
+
+SCORE_PROMPT = """You are a dubbing director adapting an actor's deliberate MELODY (a taunting sing-song) from English onto the
+Polish line. Below: the actor's melody simplified to straight segments (time, pitch in semitones against his median,
+the word being said), his words with how much he drew each out against a neutral reading, then the Polish syllables
+(Edge's neutral reading, its length in seconds) with the director's phrases.
+{item}
+First write the GUIDELINES of the actor's melody as 3-5 short points about its shape and pace (where it is low, how
+slowly or steeply it climbs, where the peak sits, how it drops, what stays level or drawn out), independent of the
+English words. Then write the SCORE that applies those guidelines to the Polish syllables: for every Polish syllable
+in order [start pitch, end pitch, length factor] - pitch in semitones against the line median (same scale as the
+actor), the length factor against Edge's syllable (1 = as Edge, 1.6 = drawn out). Keep the gesture, not the English
+timing: a slow climb over the first words climbs slowly over the Polish words that stand there, the peak lands on the
+Polish syllable that carries that moment, a drawn-out name is drawn out (its last vowel included: it must stay
+audible). Polish stress is on the penultimate syllable. Reply only JSON:
+{{"guidelines": ["..."], "score": [[s, e, f], ...]}}"""
+
+
 def intensity(snd):
     it = snd.to_intensity(minimum_pitch=100, time_step=0.01)
     v = it.values[0]
@@ -577,7 +629,7 @@ def build(a):
                 return None
             y = np.interp(tt_, tt_[v], 12 * np.log2(ff_[v])) - med_
             return np.convolve(np.pad(y, 7, mode="edge"), np.ones(15) / 15, mode="valid")
-        to_, fo_ = f0_track(orig)
+        to_, fo_ = f0_sensitive(orig)
         en_c = smooth_contour(to_, fo_, so["med"])
         tp_, fp_ = f0_track(tts2)
         pl_c = smooth_contour(tp_, fp_, 0.0)
@@ -1117,9 +1169,75 @@ def build(a):
                                       "g5", round(g5, 2), file=sys.stderr)
                             save(resynth_full(tts2, lambda t, hz: 2 ** ((base + tgt(t)) / 12), d5),
                                  out / f"{int(i):04d}-dirm5.wav", gain)
+                            # "dirg" (owner, 16:36: "maybe guidelines, and the agent's hints to recreate them on the
+                            # Polish text"): an LLM writes the guidelines of the actor's simplified melody, then a
+                            # score per Polish syllable [start, end pitch, length]; rendered exactly (lines within each
+                            # syllable, joined across consonants), replacing Edge's melody, legato as "dirm5"; the last
+                            # syllable's vowel lifted to the word's loudness (Edge fades a final "o": "Barbar(o)")
+                            sylls = []
+                            for k, (w, s_, e_) in enumerate(words2):
+                                cs = [s_ + q * (e_ - s_) for q in pl_vowel_pos(w)]
+                                bd = [s_] + [(x + y) / 2 for x, y in zip(cs, cs[1:])] + [e_]
+                                txt = pl_syllables(w)
+                                if len(txt) != len(cs):
+                                    txt = [w] + [""] * (len(cs) - 1)
+                                sylls += [(k, txt[q], bd[q], bd[q + 1]) for q in range(len(cs))]
+                            cache = out / f"score-{int(i):04d}.json"
+                            if not cache.exists():
+                                segs_t = []
+                                for a_, b_ in zip(sx, sy):
+                                    wd = next((w for w, s_, e_ in orig_words if s_ - 0.05 <= a_ <= e_ + 0.1), "-")
+                                    segs_t.append(f"{a_:.2f}s {b_:+.1f}st ({wd})")
+                                item = (f"EN: {ln.get('text', '')}\nactor melody: " + "; ".join(segs_t) + "\nactor words: "
+                                        + " ".join(f"{w}({s_:.2f}-{e_:.2f}s x{float(rho[j]):.2f})"
+                                                   for j, (w, s_, e_) in enumerate(orig_words))
+                                        + "\nPL: " + ln["say"] + "\nPL syllables: "
+                                        + " ".join(f"{n_}:{t_}[{words2[k][0]}] {b1 - b0:.2f}s"
+                                                   for n_, (k, t_, b0, b1) in enumerate(sylls))
+                                        + "\ndirector: " + json.dumps(dplan.get("phrases"), ensure_ascii=False))
+                                r_ = subprocess.run(a.score_llm.split(), input=SCORE_PROMPT.format(item=item),
+                                                    capture_output=True, text=True, check=True).stdout
+                                cache.write_text(json.dumps({"item": item, **json.loads(re.search(r"\{.*\}", r_, re.S)[0])},
+                                                            ensure_ascii=False, indent=1))
+                            sc_ = json.loads(cache.read_text())
+                            score = sc_["score"]
+                            if len(score) == len(sylls):
+                                pts = []
+                                for (k, t_, b0, b1), (st0, st1, ff) in zip(sylls, score):
+                                    pts += [(b0 + 0.2 * (b1 - b0), float(st0)), (b1 - 0.2 * (b1 - b0), float(st1))]
+                                gx, gy = [p_[0] for p_ in pts], [p_[1] for p_ in pts]
+                                gy = list(np.array(gy) - float(np.median(gy)))
+                                fac = lambda t: next((float(np.clip(ff, 0.7, 2.0)) for (k, t_, b0, b1), (_, _, ff)
+                                                      in zip(sylls, score) if b0 <= t < b1), 1.0)
+                                dg = []
+                                for t in np.arange(0.005, tts2.xmax, 0.01):
+                                    inside = words2[0][1] < t < words2[-1][2] and not any(e - 0.02 < t < e + 0.25
+                                                                                         for e in ends_)
+                                    if vv5(t):
+                                        dg.append((float(t), fac(t)))
+                                    elif sil(t) and inside:
+                                        dg.append((float(t), 0.35))
+                                    else:
+                                        dg.append((float(t), min(fac(t), 1.0)))
+                                sg = resynth_full(tts2, lambda t, hz: 2 ** ((base + float(np.interp(t, gx, gy))) / 12), dg)
+                                # lift the fading final vowel: frames in the last 0.35 s of voicing raised towards
+                                # (loudest - 6 dB), at most +12 dB, smoothly
+                                tq, iq = intensity(sg)
+                                pq = sg.to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=500)
+                                vq = np.array([(pq.get_value_at_time(t) or 0) > 0 for t in tq])
+                                if vq.any():
+                                    tl = tq[np.where(vq)[0][-1]] + 0.04
+                                    top = float(np.max(iq)) - 6
+                                    gq = np.where((tq > tl - 0.35) & (tq <= tl), np.clip(top - iq, 0, 12), 0.0)
+                                    gq = np.convolve(gq, np.ones(5) / 5, mode="same")
+                                    xs = np.arange(sg.values.shape[1]) / sg.sampling_frequency + sg.xmin
+                                    sg = parselmouth.Sound(sg.values * 10 ** (np.interp(xs, tq, gq) / 20),
+                                                           sg.sampling_frequency)
+                                save(sg, out / f"{int(i):04d}-dirg.wav", gain)
                 elif dplan and words2:
                     import shutil
                     shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirm5.wav")
+                    shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirg.wav")
                 if dplan and words2 and dplan.get("melody") != "adapt":  # "dirm25" = "dirn25" off adapted lines
                     import shutil
                     shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirm25.wav")
@@ -1194,6 +1312,7 @@ def main():
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p.add_argument("--llm", default="claude -p --model haiku")
     p.add_argument("--amount", type=float, default=1.0, help="share of the English word pattern to impose")
+    p.add_argument("--score-llm", default="claude -p --model sonnet", help="writes the melody score of adapted lines")
     a = ap.parse_args()
     {"en": en, "en_fa": en_fa, "direct": direct, "build": build}[a.cmd](a)
 

@@ -17,9 +17,16 @@ for i in ids:
         f = d / f"{int(i):04d}-{c}.wav"
         if not f.exists():
             continue
-        p = parselmouth.Sound(str(f)).to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=500)
+        snd = parselmouth.Sound(str(f))
+        # (owner, 16:37: the quieter second half of line 57 drew no line) Praat's default voicing threshold 0.45 found
+        # pitch in 55 % of its frames, 0.25 in 90 %; frames over 30 dB under the loudest are not counted (noise)
+        p = snd.to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=500, voicing_threshold=0.25,
+                            silence_threshold=0.02)
         t, hz = p.xs(), p.selected_array["frequency"]
-        v = hz > 0
+        it = snd.to_intensity(minimum_pitch=100, time_step=0.01)
+        db = np.array([it.get_value(x) or -100 for x in t])
+        v = (hz > 0) & (db > np.nanmax(db) - 30)
+        hz = np.where(v, hz, 0)
         if v.sum() < 5:
             continue
         st = np.full_like(hz, np.nan)

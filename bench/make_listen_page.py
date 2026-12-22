@@ -151,7 +151,7 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 15:40, najnowsze)",
+        "Reżyser intonacji (2026-12-22 16:00, najnowsze)",
         "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo, koniec każdego "
         "członu i pauzę między członami (brak / krótka ~0,04 s / normalna ~0,3 s / długa ~0,6 s); poprawki słownie, "
         "np. „20: Dobra? mocniej w górę” (42 już poprawiona ręcznie). Tłumaczenie stare. "
@@ -163,16 +163,25 @@ if (rz / "rows2.json").exists():
         "wysokość aktora z miejsca (n + ½)/N odpowiadających angielskich słów: schodki po sylabach, nie rozciągnięta "
         "krzywa, w 80 %; końce członów dalej wg reżysera; słowa przeciągnięte jak u aktora („Barbara” ×1,55 względem "
         "neutralnego czytania). Baza: neutralna 25 %, jak w „reżyser na 25 %”, który podobał się najbardziej. "
-        "W pozostałych kwestiach obie kolumny reżysera są identyczne.</p>",
+        "W pozostałych kwestiach kolumny reżysera są identyczne.</p>"
+        "<p><b>16:00, po rysunku (płasko + szpic na „ciebie”, średnie tempo, przerwa w „Barbaro”):</b> sylaby polskie "
+        "liczone z pisowni (wykrywanie z głośności znalazło 3 z 5 w „Idą po ciebie”), wysokość rampą między sylabami "
+        "zamiast schodków, długość każdej sylaby jak u odpowiadającej sylaby aktora, rozciągane tylko odcinki "
+        "dźwięczne (rozciągnięte zwarcie „rb” było przerwą w „Barbaro”). Dwie wersje: <b>tempo Edge'a</b> i <b>tempo "
+        "aktora</b> (całość dłuższa do 1,4×: aktor mówi tę kwestię 2,35 s, Edge 1,65 s, u nas teraz 1,9 s). Pomiar po "
+        "podmianie barwy, wysokość kolejnych sylab w 52: oryginał −2,2 −1,9 +0,1 +1,9 +3,9 +5,2 | +0,2 −0,3; tempo "
+        "Edge'a −1,3 −0,8 −0,1 +2,9 +5,1 | −0,5 +1,5; tempo aktora +0,2 +0,4 −2,7 +2,4 +2,3 | −0,6 −2,7 +1,5 "
+        "(podmiana barwy spłaszczyła szczyt, przed nią było +4,7).</p>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
-         ("reżyser na 25 %", "c-dirn25"), ("reżyser na 25 % + melodia adaptowana", "c-dirm25"),
-         ("rytm + wzorzec, końce wg reżysera (15:20)", "c-timdir"), ("reżyser ×1,8 na 25 % (15:20)", "c-dir25x")], rz,
+         ("reżyser na 25 %", "c-dirn25"), ("+ melodia adaptowana, tempo Edge'a", "c-dirm25v2"),
+         ("+ melodia adaptowana, tempo aktora", "c-dirm25"),
+         ("rytm + wzorzec, końce wg reżysera (15:20)", "c-timdir")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "
         "= zgodnie z planem (dla mono: płasko), <span class='end bad'>czerwony</span> = wbrew. Mierzy tylko sam koniec. "
         f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, "
-        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser ×1,8 {sc.get('c-dir25x', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, z melodią adaptowaną {sc.get('c-dirm25', '?')}.</small></p>")
+        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, z melodią adaptowaną {sc.get('c-dirm25v2', '?')} / {sc.get('c-dirm25', '?')}.</small></p>")
 mo = listen / "mono"
 if (mo / "rows.json").exists():
     table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",

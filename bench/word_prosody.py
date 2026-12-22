@@ -972,9 +972,16 @@ def build(a):
                 # at 80 %; the director's accents are dropped there (the tune carries them), its end tones stay
                 # (from the level the tune reaches). Words may be longer as the actor drew them out (up to 1.5x).
                 # Other lines: identical to "dirn25".
-                if dplan and words2 and dplan.get("melody") == "adapt" and en_c is not None and sy_:
-                    cen_ = [((x0_ + x1_) / 2, x0_, x1_) for x0_, x1_, *_ in sy_]
-                    kt2, kv2 = [], []
+                if dplan and words2 and dplan.get("melody") == "adapt" and en_c is not None:
+                    # v2 (owner, 15:48, drawing: the actor climbs SLOWLY over "They're coming to get you" and speeds
+                    # up, peak at "you", Barbra level; ours was flat with a spike on "ciebie", even tempo and a gap
+                    # inside "Barbaro"). Polish syllables from the spelling (intensity nuclei found 3 of 5 in "Idą po
+                    # ciebie"); the n-th of N maps onto the actor's syllables of the phrase at the same ordinal place
+                    # (forced-aligned words, intensity nuclei); pitch is interpolated LINEARLY between syllable
+                    # centres (a ramp, not steps); each syllable's length follows the actor's syllable there
+                    # (relative to his mean in the phrase), stretching only voiced audio (a stretched stop closure
+                    # was the gap in "Barbaro").
+                    pc_, pv_, sd_ = [], [], []  # Polish syllable centre, pitch, (start, end, factor)
                     for ph in dplan.get("phrases") or []:
                         k0, k1 = [min(max(int(x), 0), len(words2) - 1) for x in ph["words"]]
                         js = [al[k] for k in range(k0, k1 + 1) if k < len(al) and al[k] is not None
@@ -982,51 +989,66 @@ def build(a):
                         if not js:
                             continue
                         ea_, eb_ = orig_words[min(js)][1], orig_words[max(js)][2]
-                        t0p, t1p = words2[k0][1], words2[k1][2]
-                        ss_ = [c for c in cen_ if t0p - 0.02 <= c[0] <= t1p + 0.05]
-                        for n_, (c_, x0_, x1_) in enumerate(ss_):
-                            et = ea_ + (n_ + 0.5) / len(ss_) * (eb_ - ea_)
-                            mm = (to_ >= et - 0.05) & (to_ <= et + 0.05)
-                            lv = float(np.median(en_c[mm])) if mm.any() else float(np.interp(et, to_, en_c))
-                            kt2 += [x0_, x1_ + 1e-3]
-                            kv2 += [0.8 * lv, 0.8 * lv]
-                    if os.environ.get("DIRM_DEBUG"):
-                        print("DIRM", i, [(ph["words"]) for ph in dplan["phrases"]], al, [w for w, *_ in words2],
-                              [round(v, 1) for v in kv2[::2]], file=sys.stderr)
-                    if kt2:
-                        o_ = np.argsort(kt2)
-                        mel = np.interp(tg, np.array(kt2)[o_], np.array(kv2)[o_])
-                        mel = np.convolve(np.pad(mel, 3, mode="edge"), np.ones(7) / 7, mode="valid")
+                        es_ = [sy for sy in en_syl if ea_ - 0.05 <= sy[2] <= eb_ + 0.05] or [(ea_, eb_, (ea_ + eb_) / 2)]
+                        md_ = float(np.mean([e - s for s, e, _ in es_]))
+                        pls = []
+                        for k in range(k0, k1 + 1):
+                            w, s_, e_ = words2[k]
+                            ps_ = pl_vowel_pos(w)
+                            cs = [s_ + q * (e_ - s_) for q in ps_]
+                            bd = [s_] + [(x + y) / 2 for x, y in zip(cs, cs[1:])] + [e_]
+                            pls += [(c, bd[q], bd[q + 1]) for q, c in enumerate(cs)]
+                        N_, M_ = len(pls), len(es_)
+                        mp_ = float(np.mean([e - s for _, s, e in pls]))
+                        for n_, (c, s0_, s1_) in enumerate(pls):
+                            u = (n_ + 0.5) / N_ * M_ - 0.5
+                            q0 = int(np.clip(np.floor(u), 0, M_ - 1))
+                            q1 = min(q0 + 1, M_ - 1)
+                            fr = float(np.clip(u - q0, 0, 1))
+                            ptc = lambda sy: float(np.median(en_c[(to_ >= sy[2] - 0.04) & (to_ <= sy[2] + 0.04)])) \
+                                if ((to_ >= sy[2] - 0.04) & (to_ <= sy[2] + 0.04)).any() else float(np.interp(sy[2], to_, en_c))
+                            pc_.append(c)
+                            pv_.append(0.8 * ((1 - fr) * ptc(es_[q0]) + fr * ptc(es_[q1])))
+                            d_en = (1 - fr) * (es_[q0][1] - es_[q0][0]) + fr * (es_[q1][1] - es_[q1][0])
+                            sd_.append((s0_, s1_, float(np.clip(((d_en / md_) / ((s1_ - s0_) / mp_)) ** 0.7,
+                                                                0.75, 1.6))))
+                    if pc_:
+                        mel = np.interp(tg, pc_, pv_)
                         mel -= float(np.median(mel))
                         curve = mel.copy()
                         k_ = 0
-                        while k_ < len(own):  # each phrase-final word: the director's end movement from the tune
+                        while k_ < len(own):  # each phrase-final word: the director's end movement added
                             if own[k_] > 0.5:
                                 e2 = k_
                                 while e2 < len(own) and own[e2] > 0.5:
                                     e2 += 1
-                                # the tune stays (its peak may sit on that word: "ciebie"), the director's end
-                                # movement is added on top
                                 curve[k_:e2] = mel[k_:e2] + tmpl[k_:e2] - tmpl[k_]
                                 k_ = e2
                             else:
                                 k_ += 1
-                        curve = np.convolve(np.pad(curve, 4, mode="edge"), np.ones(9) / 9, mode="valid")
-                        # longer words as the actor drew them out: timing factors with a stronger exponent
-                        mdur_a, prev_e = [], 0.0
-                        for k, (w, s_, e_) in enumerate(words2):
-                            j = al[k] if k < len(al) else None
-                            fw = g
-                            if j is not None and j < len(orig_words) and e_ - s_ >= 0.05:
-                                # how much the actor drew the word out against a neutral English reading (relative
-                                # to his tempo in the line): "Barbara" x1.6
-                                fw = float(np.clip(rho[j], 0.85, 1.5)) * g
-                            if s_ - prev_e > 0.04:
-                                mdur_a += [(prev_e + 0.01, g), (s_ - 0.01, g)]
-                            mdur_a += [(s_ + 0.005, fw), (e_ - 0.005, fw)]
-                            prev_e = e_
-                        mdur_a += [(prev_e + 0.01, g), (tts2.xmax, g)]
-                        mdur_a.sort()
+                        curve = np.convolve(np.pad(curve, 3, mode="edge"), np.ones(7) / 7, mode="valid")
+                        if os.environ.get("DIRM_DEBUG"):
+                            print("DIRM", i, [round(v, 1) for v in pv_], [round(f, 2) for *_, f in sd_],
+                                  file=sys.stderr)
+                        # the actor's own tempo for the line (he says it in 2.35 s, Edge Polish in 1.65 s: the same
+                        # climb crammed into less time sounded "medium tempo"), up to 1.4x; pauses not stretched
+                        sp_en = orig_words[-1][2] - orig_words[0][1]
+                        sp_pl = words2[-1][2] - words2[0][1]
+                        vf_ = [ff * (sl - s0) for s0, sl, ff in sd_]
+                        cur = sum(vf_) / max(sum(sl - s0 for s0, sl, _ in sd_), 0.1)
+                        g_a = float(np.clip(sp_en / max(sp_pl * cur, 0.1), 0.9, 1.4))
+                        # duration tier every 10 ms: the syllable's factor on voiced frames, at most 1 elsewhere
+                        mdur_a = []
+                        for t in np.arange(0.005, tts2.xmax, 0.01):
+                            f_ = 1.0
+                            for s0_, s1_, ff in sd_:
+                                if s0_ <= t < s1_:
+                                    f_ = ff
+                                    break
+                            if not bool(np.interp(t, tp_, vv_.astype(float)) > 0.5):
+                                mdur_a.append((float(t), min(f_, 1.0) * g))
+                            else:
+                                mdur_a.append((float(t), f_ * g_a))
 
                         def dm25(t, hz, f=nk_, c=curve):
                             return 2 ** ((base + float(np.clip(np.interp(t, tg, c), -10, 12)) + f(t, hz)) / 12)

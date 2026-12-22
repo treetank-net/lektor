@@ -55,3 +55,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 15:10 timdir + dir25x, VC 2 x ~41 s, Encode resumed (safety timer stopped); superseded by the pause version.
 - 15:16 timdir + dir25x with the director's pauses, VC 2 x ~41 s, Encode resumed 15:17:35 (safety timer stopped).
 - 15:36 dirm25 (actor melody adapted where the director marks it), VC ~41 s, Encode resumed 15:37:36 (safety timer stopped).
+- 15:52 dirm25 v2 (syllables from spelling, linear ramp, actor syllable tempo), VC ~41 s, Encode resumed 15:53:10 (safety timer stopped).
+- 15:58 dirm25 v3 (actor's tempo for the line, voiced only, up to 1.4x), VC ~41 s, Encode resumed 15:59:20 (safety timer stopped).

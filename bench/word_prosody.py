@@ -81,6 +81,14 @@ def f0_sensitive(snd):
     return t, hz
 
 
+def clip_span(ln, words):
+    """The actor's audio for a line: the cue widened to the forced-aligned words, 0.3 s either side (owner, 17:29: 9 of
+    14 ASR cues started after the first word; line 54 lost "They're" and read as "coming for you" = "I'm coming")."""
+    s0 = min(ln["start"], words[0][1] if words else 1e9) - 0.3
+    s1 = max(ln["end"], words[-1][2] if words else 0) + 0.3
+    return max(0.0, s0), s1
+
+
 def pl_syllables(word):
     """A Polish word split into written syllables, one per vowel nucleus (as pl_vowel_pos): a single consonant goes
     to the next syllable, of a cluster the first stays ("Bar-ba-ro", "cie-bie")."""
@@ -96,8 +104,7 @@ def pl_syllables(word):
     return [w[x:y] for x, y in zip(pts, pts[1:])]
 
 
-SCORE_PROMPT = """You are a dubbing director adapting an actor's deliberate MELODY (a taunting sing-song) from English onto the
-Polish line. Below: the actor's melody simplified to straight segments (time, pitch in semitones against his median,
+SCORE_PROMPT = """You are a dubbing director adapting an actor's MELODY from English onto the Polish line. Below: the actor's melody simplified to straight segments (time, pitch in semitones against his median,
 the word being said), his words with how much he drew each out against a neutral reading, then the Polish syllables
 (Edge's neutral reading, its length in seconds) with the director's phrases.
 {item}
@@ -109,7 +116,12 @@ actor), the length factor against Edge's syllable (1 = as Edge, 1.6 = drawn out)
 last as long as the actor's phrase, so the factors only say which syllables take more of that time. Keep the gesture, not the English
 timing: a slow climb over the first words climbs slowly over the Polish words that stand there, the peak lands on the
 Polish syllable that carries that moment, a drawn-out name is drawn out (its last vowel included: it must stay
-audible). Polish stress is on the penultimate syllable. Reply only JSON:
+audible). Polish stress is on the penultimate syllable.
+The director's "melody" says what kind of line it is. "adapt": the actor's tune is a deliberate effect (a taunting
+sing-song, a chant, a spooky drawl): follow its shape closely. "own": an ordinary line: keep the actor's energy (where
+he peaks, how wide he moves, which word he lifts, where he slows down) but it must sound like natural Polish: the end
+tones of the director's phrases win over the English ones (a yes/no question rises at the very end, a statement or a
+rhetorical question falls or stays level), and each phrase's nucleus carries its accent. Reply only JSON:
 {{"guidelines": ["..."], "score": [[s, e, f], ...]}}"""
 
 
@@ -290,8 +302,8 @@ def direct(a):
     items = []
     for i, words in enw.items():
         ln = lines[i]
-        o0 = ln["start"] - 0.3
-        orig = load(a.vocals, o0, ln["end"] - ln["start"] + 0.6)
+        o0, o1 = clip_span(ln, words)
+        orig = load(a.vocals, o0, o1 - o0)
         so = stats(orig)
         t, f = f0_track(orig)
         ne = json.loads((out / f"{int(i):04d}-edge-en.json").read_text())
@@ -405,9 +417,10 @@ def build(a):
     report = []
     for i in enw:
         ln, p = lines[i], prof[lines[i]["spk"]]
-        orig = load(a.vocals, ln["start"] - 0.3, ln["end"] - ln["start"] + 0.6)
+        o0, o1 = clip_span(ln, enw_fa.get(i) or enw[i])
+        orig = load(a.vocals, o0, o1 - o0)
         # forced-aligned edges when there (Whisper's are off by 0.2-0.3 s); same words, same indices
-        orig_words = [(w, s - (ln["start"] - 0.3), e - (ln["start"] - 0.3)) for w, s, e in (enw_fa.get(i) or enw[i])]
+        orig_words = [(w, s - o0, e - o0) for w, s, e in (enw_fa.get(i) or enw[i])]
         tts = load(out / f"{int(i):04d}-edge.mp3")
         so, stt = stats(orig), stats(tts)
         lev_o = word_levels(orig, orig_words, f0_track, db_of)
@@ -672,7 +685,7 @@ def build(a):
         # towards the cue length (0.8-1.1x).
         if en_c is not None and pl_c is not None:
             if i in enw_fa:  # forced-aligned word edges (Whisper's are off by 0.2-0.3 s)
-                orig_words = [(w, s_ - (ln["start"] - 0.3), e_ - (ln["start"] - 0.3)) for w, s_, e_ in enw_fa[i]]
+                orig_words = [(w, s_ - o0, e_ - o0) for w, s_, e_ in enw_fa[i]]
             ti_o, iv_o = intensity(orig)
             vo = lambda t: bool(np.interp(t, to_, (fo_ > 0).astype(float)) > 0.5)
             t_end = min(orig_words[-1][2] + 0.4, orig.xmax)
@@ -1104,7 +1117,11 @@ def build(a):
                 # the 150 ms smoothed voiced contour), mapped onto the Polish line through the phrase edges, and it
                 # REPLACES Edge's melody (no per-word movement left); legato: voiced audio stretched towards the
                 # actor's length of the line (up to 1.6x), silences inside a phrase squeezed to a third.
-                if dplan and words2 and dplan.get("melody") == "adapt" and en_c is not None:
+                # (owner, 17:29: melody correction on every clip) segments and "dirg" for every line, "dirm5" adapted only
+                if dplan and words2 and en_c is not None:
+                    import shutil  # fallback when a step below cannot run (too few voiced frames, score mismatch)
+                    shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirm5.wav")
+                    shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirg.wav")
                     vo_ = fo_ > 0
                     e0_, e1_ = orig_words[0][1], orig_words[-1][2]
                     mk = vo_ & (to_ >= e0_ - 0.05) & (to_ <= e1_ + 0.1)
@@ -1155,8 +1172,12 @@ def build(a):
                             if os.environ.get("DIRM_DEBUG"):
                                 print("DIRM5", i, [(round(float(a), 2), round(float(b), 1)) for a, b in zip(sx, sy)],
                                       "g5", round(g5, 2), file=sys.stderr)
-                            save(resynth_full(tts2, lambda t, hz: 2 ** ((base + tgt(t)) / 12), d5),
-                                 out / f"{int(i):04d}-dirm5.wav", gain)
+                            if dplan.get("melody") == "adapt":
+                                save(resynth_full(tts2, lambda t, hz: 2 ** ((base + tgt(t)) / 12), d5),
+                                     out / f"{int(i):04d}-dirm5.wav", gain)
+                            else:
+                                import shutil
+                                shutil.copy(out / f"{int(i):04d}-dirn25.wav", out / f"{int(i):04d}-dirm5.wav")
                             # "dirg" (owner, 16:36: "maybe guidelines, and the agent's hints to recreate them on the
                             # Polish text"): an LLM writes the guidelines of the actor's simplified melody, then a
                             # score per Polish syllable [start, end pitch, length]; rendered exactly (lines within each
@@ -1182,7 +1203,9 @@ def build(a):
                                         + "\nPL: " + ln["say"] + "\nPL syllables: "
                                         + " ".join(f"{n_}:{t_}[{words2[k][0]}] {b1 - b0:.2f}s"
                                                    for n_, (k, t_, b0, b1) in enumerate(sylls))
-                                        + "\ndirector: " + json.dumps(dplan.get("phrases"), ensure_ascii=False))
+                                        + "\ndirector: melody " + str(dplan.get("melody") or "own") + ", type "
+                                        + str(dplan.get("type")) + ", phrases "
+                                        + json.dumps(dplan.get("phrases"), ensure_ascii=False))
                                 r_ = subprocess.run(a.score_llm.split(), input=SCORE_PROMPT.format(item=item),
                                                     capture_output=True, text=True, check=True).stdout
                                 cache.write_text(json.dumps({"item": item, **json.loads(re.search(r"\{.*\}", r_, re.S)[0])},
@@ -1218,14 +1241,18 @@ def build(a):
                                 for k0, k1, j0, j1 in phs_:
                                     ph = {"words": [k0, k1]}
                                     p0, p1 = words2[k0][1], words2[k1][2]
-                                    want = orig_words[max(j0, j1)][2] - orig_words[min(j0, j1)][1]
+                                    # spoken time: the actor's words plus his gaps, each gap counted up to 0.15 s
+                                    # (line 42: a 3.5 s span with long pauses stretched the Polish 2x)
+                                    ws_ = orig_words[min(j0, j1):max(j0, j1) + 1]
+                                    want = sum(e_ - s_ for _, s_, e_ in ws_) + sum(
+                                        min(max(b[1] - a_[2], 0.0), 0.15) for a_, b in zip(ws_, ws_[1:]))
                                     fv = fu = 0.0
                                     for t in np.arange(p0, p1, 0.01):
                                         if vv5(t):
                                             fv += 0.01 * fac0(t)
                                         else:
                                             fu += 0.01 * min(fac0(t), 1.0)
-                                    sc = float(np.clip((want - fu) / max(fv, 0.05), 1.0, 2.0))  # never shorter than the score
+                                    sc = float(np.clip((want - fu) / max(fv, 0.05), 1.0, 1.6))  # never shorter than the score
                                     ph_s.append((p0, p1, sc))
                                     if os.environ.get("DIRM_DEBUG"):
                                         print("DIRG", i, ph["words"], "pl", round(p1 - p0, 2), "actor", round(want, 2),

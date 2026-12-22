@@ -63,3 +63,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 17:02 dirg v2 (scores regenerated from the shared pitch tracker, peak climb on 'you' now seen), VC ~41 s, Encode resumed 17:04:09 (safety timer stopped).
 - 17:14 dirg v3 (each phrase as long as the actor's), VC ~41 s, Encode resumed 17:16:10 (safety timer stopped).
 - 17:16 dirg v3, 4 VC takes per line (seeds 0-3) to pick the one closest to the source melody, VC ~3 min, Encode resumed 17:19:50 (safety timer stopped).
+- 17:36 dirg on all 14 lines (actor clips widened to the aligned words, phrase lengths without long pauses), 4 VC takes, ~3 min, Encode resumed 17:39:47 (safety timer stopped).

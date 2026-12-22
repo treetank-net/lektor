@@ -174,34 +174,33 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 16:50, najnowsze)",
+        "Reżyser intonacji (2026-12-22 17:40, najnowsze)",
         "<p>Pod każdym odtwarzaczem <b>melodia</b>: linia = wysokość głosu w czasie (w górę = wyżej, szara linia = "
         "średnia wysokość tej kwestii, przerwy = cisza lub głoski bezdźwięczne); im ciemniejsza, tym głośniej. Pasek "
         "pod spodem = głośność (ciemno = głośno, biało = cisza). Czas w wierszu na wspólnej "
         "skali, więc dłuższa kwestia zajmuje szerzej.</p>"
         "<ul><li><b>rytm + wzorzec</b>: dotychczasowy faworyt (melodia Edge'a, akcenty i rytm aktora).</li>"
         "<li><b>reżyser na 25 %</b>: melodia z planu reżysera (etykiety pod tekstem) na spokojnej bazie.</li>"
-        "<li><b>melodia aktora uśredniona</b> (nowe, 16:30): w 52 i 54 (reżyser uznał melodię aktora za celowy efekt) "
-        "melodia aktora uproszczona do kilku prostych odcinków (rampa, spadek, równo) i podłożona ZAMIAST melodii "
-        "Edge'a, bez jego ruchów na każdym słowie; głoski dźwięczne przeciągnięte do długości kwestii u aktora, "
-        "przerwy między słowami w członie skrócone (legato zamiast szczekania). W pozostałych kwestiach identyczna z "
-        "„reżyser na 25 %”.</li>"
-        "<li><b>melodia wg wytycznych agenta</b> (nowe, 16:50): agent dostaje uproszczoną melodię aktora (z czulszą "
-        "detekcją: ciche fragmenty i przeskoki o oktawę poprawione), pisze jej wytyczne słowami, potem partyturę na "
-        "polskie sylaby (wysokość na początku i końcu każdej sylaby, jej długość); renderowana dokładnie, bez melodii "
-        "Edge'a; ostatnia samogłoska podgłośniona (Edge wycisza końcowe „o” w „Barbaro”). Wytyczne poniżej.</li>"
+        "<li><b>melodia wg wytycznych agenta</b> (17:40, teraz we wszystkich kwestiach): agent dostaje melodię "
+        "aktora (ten sam pomiar co wykresik), pisze jej wytyczne słowami, potem partyturę na polskie sylaby "
+        "(wysokość na początku i końcu sylaby, jej długość). W 52 i 54 (reżyser: celowa melodia) trzyma się kształtu "
+        "aktora; w pozostałych bierze jego energię, ale końce fraz wg reżysera (polskie pytanie, stwierdzenie). "
+        "Każda fraza trwa tyle, co u aktora (bez jego długich pauz, najwyżej 1,6× dłużej niż Edge); z 4 podejść "
+        "podmiany głosu wybrane to, którego melodia jest najbliższa zamierzonej. Klipy oryginału przycięte wg słów "
+        "(wcześniej 9 z 14 zaczynało się za późno, np. 54 bez „They're”).</li>"
         "<li><b>głos Edge'a</b>: to samo przed podmianą głosu na głos aktora (Chatterbox).</li></ul>"
-        + "".join(f"<p><small><b>Wytyczne agenta, {k}:</b> " + " ".join(html.escape(g) for g in json.load(open(rz / f"score-00{k}.json"))["guidelines"]) + "</small></p>"
-                  for k in ("52", "54") if (rz / f"score-00{k}.json").exists()),
+        + "<details><summary>Wytyczne agenta dla każdej kwestii</summary>" + "".join(
+            f"<p><small><b>{int(f.stem[6:])}:</b> " + " ".join(html.escape(g) for g in json.load(open(f))["guidelines"])
+            + "</small></p>" for f in sorted(rz.glob("score-*.json"))) + "</details>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec", "c-bank"),
-         ("reżyser na 25 %", "c-dirn25"), ("melodia uśredniona (16:30)", "c-dirm5"),
+         ("reżyser na 25 %", "c-dirn25"),
          ("melodia wg wytycznych agenta", "c-dirg"), ("to samo, głos Edge'a (przed podmianą głosu)", "dirgpre")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "
         "= zgodnie z planem (dla mono: płasko), <span class='end bad'>czerwony</span> = wbrew. Mierzy tylko sam koniec. "
         f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, "
-        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, melodia uśredniona {sc.get('c-dirm5', '?')}, wg wytycznych {sc.get('c-dirg', '?')}.</small></p>")
+        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, wg wytycznych {sc.get('c-dirg', '?')}.</small></p>")
 mo = listen / "mono"
 if (mo / "rows.json").exists():
     table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",

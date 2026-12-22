@@ -60,3 +60,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 16:16 dirm25 v4 (adapted lines keep the actor's ends; no actor-tempo stretch), VC ~41 s, Encode resumed 16:17:11 (safety timer stopped).
 - 16:25 dirm5 (actor melody simplified to straight segments, replaces Edge's; legato), VC ~41 s, Encode resumed 16:26:42 (safety timer stopped).
 - 16:45 dirg (LLM guidelines + per-syllable score of the actor's melody, sensitive actor pitch), VC ~41 s, Encode resumed 16:46:12 (safety timer stopped).
+- 17:02 dirg v2 (scores regenerated from the shared pitch tracker, peak climb on 'you' now seen), VC ~41 s, Encode resumed 17:04:09 (safety timer stopped).

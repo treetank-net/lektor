@@ -452,3 +452,20 @@ them (quoted a sentence that is only in the image). Per-syllable pitch r vs the 
 - Same lines: rules + tables 0.54 (Haiku and Sonnet) · ASCII sketches 0.30 · code-only blend 0.52 · bare 0.13.
 - Paired vs blend all within ±0.05 (SE 0.04-0.07). Images = tables > ASCII art; spectrograms add nothing for
   melody; lengths from the LLM stay poor (0.44-0.53 vs code 0.79). Table in notes/learning/teach.md. 216 LLM calls total.
+
+## 00:00 abs — best dub-time recipe so far: mix 0.3 Edge + 0.7 teach blend; spectra; PSOLA limits; notes done
+- **Test (held-out sentences)**: target st = 0.3 × Edge's own syllable st + 0.7 × teach `blend`, slope transfer at
+  full strength. corr 0.41 (Edge 0.34, blend alone 0.34), st_mae 2.16 (2.84), end right 0.73 (0.48; ceiling 0.78).
+  With lengths half-way from Edge's to blend's: dur 0.25 (Edge 0.28), corr 0.40, end 0.70. Train: corr 0.34 vs
+  Edge 0.22, end 0.75. The only source that beats Edge on shape, range and end at once.
+- **Spectra** (12 focus clips, syllable-warped against the human): PSOLA moves us CLOSER spectrally: log-mel L1
+  9.63 → 9.03-9.20 dB with the true score, and MCD-style −4 (11/12 lines closer). Most of it is the pitch.
+- **Formants**: PSOLA moves F1/F2 by ~20-30 Hz below a 7 st shift, ~40-70 Hz beyond it. Stretch > 1.6× flattens
+  the consonant-vowel F2 transitions by ~18 %. Zofia's front vowels are fronter than nEMO women's (/e/ F2 2,090 vs
+  1,730). PNGs: `~/.cache/lektor-bench/learn/abs/png/<fid>.png` (6 focus clips: human / Edge / true score / blend,
+  linear spectrogram 0-5 kHz on the human's syllable axis, F1-F3 dots, pitch in cyan) + panel wavs next to them.
+- **PSOLA limits** (uniform sweep): compression < 0.67× costs 1.4-5 dB of HNR and +2-3 pitch jumps per second;
+  stretch > 1.5× gives +3-6 dB HNR (buzzy, over-periodic). Pitch reached within 0.5 st up to ±12 st.
+  → recommended per-syllable limits 0.67-1.5× and ±8 st.
+- Full write-up: `notes/learning/abs.md`. The VC batch is still waiting in `learn/abs/vc-in/` (REQUEST →coordinator,
+  23:00); `abs_loop.py vcmeasure` measures it when `vc-out/` appears.

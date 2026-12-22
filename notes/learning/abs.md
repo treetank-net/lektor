@@ -41,8 +41,9 @@ Code: `bench/abs_loop.py` (venv/od). Data and per-utterance results stay in `~/.
      (higher is better).
    - `jumps`: pitch jumps > 2.5 st between 10 ms frames, per voiced second (PSOLA glitches; the human median is ~1.7).
    - `hnr`: median harmonics-to-noise in dB (higher is cleaner).
-   The grid runs use the time-mapped spans (fast). The final rows force-align the output again (`--realign`), so the
-   duration error is what PSOLA actually delivered.
+   The score tables use the time-mapped spans (Edge's spans mapped through the duration tier: fast, but they
+   measure the intended lengths). The spectral/formant run (section 3) force-aligns every output again, so there
+   the spans are what PSOLA really delivered. `run --realign` does the same for any table row.
 
 Sets: train = the team's 24 focus clips + 16 more (40, all 9 speakers, 6 emotions); test = 40 clips of OTHER
 sentences (no sentence in common with train). Retrieval pools exclude the target's sentence and speaker.
@@ -89,12 +90,16 @@ lines whose end direction is right, higher is better.
 | teach blend (½ mean5 + ½ rule template), pitch only 0.75 | 2.18 | 0.34 | 0.45 | 0.28 | 0.65 |
 | teach blend, pitch 0.75 + lengths half-way from Edge's | 2.21 | 0.33 | 0.48 | 0.25 | 0.65 |
 | **mix: 0.3 × Edge's melody + 0.7 × blend, pitch 1.0** | **2.16** | **0.41** | 0.79 | 0.28 | **0.73** |
+| mix 0.3, + lengths half-way from Edge's to blend's | 2.18 | 0.40 | 0.80 | **0.25** | 0.70 |
+| mix 0.5 (half Edge, half blend) | 2.26 | 0.38 | 1.00 | 0.28 | 0.68 |
 | true score, 1.0 (ceiling) | 0.75 | 0.90 | 0.99 | 0.00 | 0.78 |
 
 Train (40 clips; it contains the 24 focus clips that teach's pilot picked its variant on, so it is optimistic):
 - Edge alone: corr 0.22, st_mae 3.05;
 - blend, pitch only at 0.75: corr 0.42, st_mae 1.80, end 0.65;
 - the true score: corr 0.89.
+- mix 0.3: corr 0.34, st_mae 1.99, end 0.75; mix 0.5: corr 0.31, end 0.70. Train confirms 0.3 > 0.5. Two weights
+  were tried on test, so the test row carries a mild selection effect.
 
 Findings:
 - **Edge's own melody already carries much of the line's shape** (test corr 0.34). No retrieved or template score

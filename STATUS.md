@@ -97,6 +97,12 @@ as an optional external tool.
       Owner 00:09: the target device will NOT hold the corpus, only a compact digest that works best for our method:
       measure accuracy vs. size (full bank -> per-utterance descriptors -> clustered templates per syllable count /
       accent position / end type / emotion), no audio needed; check what the CC BY-NC-SA licence allows for a digest.
+      State 2026-12-23 00:50 (owner's blind ratings, notes/learning/naturalness.md): voice sample fine, film score is the weak
+      part (~-0.8 of 5), rating follows pitch range (n=6: 3.6 st -> 2.0 ... 5.8 st -> 4.0). NEXT: (1) same 6 film lines,
+      film voice, 4 melodies: Edge's own / one corpus sentence, no averaging / blend widened to normal range / actor's melody;
+      (2) automatic measures, each checked first against the owner's 30 ratings + 14 pairs: actor match (accent place, range,
+      end direction, pauses), melody critic (real vs mismatched melody, pitch + lengths only), emotion match original vs dub;
+      (3) cut endings are in the source before VC (Edge "tak" cut); "ibis" needs phonetic spelling for Edge.
 - [ ] K. Final `REPORT.md` + `report.html` (samples), message to owner
 
 ## Log (newest last, one line per wake-up that did something)

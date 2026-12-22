@@ -151,31 +151,34 @@ rz = listen / "rezyser"
 if (rz / "rows2.json").exists():
     sc = json.load(open(rz / "score.json")) if (rz / "score.json").exists() else {}
     table_lines(
-        "Reżyser intonacji (2026-12-22 15:05, najnowsze)",
+        "Reżyser intonacji (2026-12-22 15:20, najnowsze)",
         "<p>Reżyser (LLM z polskimi regułami) ustala dla każdej kwestii typ zdania, najmocniejsze słowo i koniec każdego "
         "członu; z aktora bierze tylko, które słowo jest najmocniejsze. Plan jest pod tekstem kwestii; poprawki słownie, "
         "np. „20: Dobra? mocniej w górę” (42 już poprawiona ręcznie). Tłumaczenie stare. "
         "<b><a href='prozogram/index.html'>Prozogram: wysokość sylaba po sylabie</a></b>.</p>"
-        "<p><b>Nowe (15:05): bardziej neutralna baza bez robota.</b> Ruch głosu Edge'a rozdzielony na dwie warstwy: "
-        "<i>poziomy sylab</i> (która sylaba wyżej, która niżej) i <i>ruch wewnątrz sylaby</i> (to, co daje życie; jego "
-        "brak = robot). Poziomy ściśnięte do 25 %, ruch wewnątrz zostaje, poza ostatnią sylabą przed pauzą: tam Edge "
-        "chowa swoje opadnięcie końca zdania, więc i ten ruch ściśnięty do 30 %. Po podmianie barwy Chatterbox dokłada "
-        "własne końcówki (np. 54 „Barbaro” −8,9 półtonu), stąd wersje <b>+ korekta</b>: wysokość po podmianie barwy "
-        "dociągnięta do bazy sprzed niej (nie spłaszczona jak robot).</p>"
-        "<p><small>Pomiar, średnio na 14 kwestiach, po podmianie barwy (zakres poziomów sylab / sylaby ze słyszalnym "
-        "ruchem; aktor 5,9 st / 21 %): neutralna 100 % 5,2 / 4 %, neutralna 25 % + korekta 2,0 / 5 %, reżyser na 25 % "
-        "4,3 / 8 %. Końce neutralnej 25 % + korekta: 12 z 14 w granicach ±2 półtonu (wyjątki 7 +2,0 i 57 −5,8). "
-        "Robotyczne mono i reżyser na robotycznej bazie zdjęte z tabeli (odrzucone 14:05).</small></p>",
+        "<p><b>Nowe (15:20)</b>, po uwadze „reżyser daje mało modulacji, drętwo”:</p>"
+        "<ul><li><b>rytm + wzorzec, końce wg reżysera</b>: wszystko jak w „rytm + wzorzec wg emocji” (melodia Edge'a, "
+        "akcenty i rytm aktora), tylko ostatnie słowo każdego członu przejmuje ruch końca z planu reżysera, od wysokości, "
+        "na której „rytm + wzorzec” jest tuż przed nim.</li>"
+        "<li><b>reżyser ×1,8 na 25 %</b>: reżyser na neutralnej bazie 25 %, akcenty i końce 1,8 raza mocniejsze.</li>"
+        "<li><b>+ korekta</b>: wysokość po podmianie barwy dociągnięta do wersji sprzed niej (Chatterbox dokłada "
+        "własne końcówki, np. 52 „Barbaro” −7 zamiast równo).</li>"
+        "<li><b>Pauzy wg reżysera</b> (nowe, w obu nowych wersjach): reżyser mówi też, jaka przerwa między członami "
+        "(brak / krótka ~0,04 s / normalna ~0,3 s / długa ~0,6 s). W 52 i 54 sam dał krótką przed „Barbaro”: cisza "
+        "0,10 s → 0,04 s.</li>"
+        "<li>reżyser na 25 % z 15:05 dla porównania (bez pauz reżysera).</li></ul>"
+        "<p><small>Pomiar przed podmianą barwy, średnio na 14 kwestiach (zakres poziomów sylab / skoki między sylabami): "
+        "rytm + wzorzec 6,2 / 2,7 st, rytm + wzorzec z końcami reżysera 4,8 / 2,1, reżyser ×1,8 5,3 / 2,6, reżyser na "
+        "25 % 3,6 / 1,8; aktor (oryginał) 5,9 / 2,5.</small></p>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"),
-         ("neutralna 100 % (14:15)", "c-neu"), ("neutralna 25 % + korekta", "c-neu25f"),
-         ("reżyser na neutralnej (14:15)", "c-dirn"), ("reżyser na 25 %", "c-dirn25"),
-         ("reżyser na 25 % + korekta", "c-dirn25f")], rz,
+         ("rytm + wzorzec, końce wg reżysera", "c-timdir"), ("to samo + korekta", "c-timdirf"),
+         ("reżyser ×1,8 na 25 %", "c-dir25x"), ("reżyser na 25 % (15:05)", "c-dirn25")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "
         "= zgodnie z planem (dla mono: płasko), <span class='end bad'>czerwony</span> = wbrew. Mierzy tylko sam koniec. "
         f"Zgodnych na 14: rytm+wzorzec {sc.get('c-bank', '?')}, "
-        f"reżyser na neutralnej {sc.get('c-dirn', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}, reżyser na 25 % + korekta {sc.get('c-dirn25f', '?')}.</small></p>")
+        f"rytm + wzorzec z końcami reżysera {sc.get('c-timdir', '?')} (+ korekta {sc.get('c-timdirf', '?')}), reżyser ×1,8 {sc.get('c-dir25x', '?')}, reżyser na 25 % {sc.get('c-dirn25', '?')}.</small></p>")
 mo = listen / "mono"
 if (mo / "rows.json").exists():
     table("Monotonny lektor + intonacja aktora (2026-12-22 12:05)",

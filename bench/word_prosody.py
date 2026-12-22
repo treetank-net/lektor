@@ -31,15 +31,19 @@ Polish rules: statements fall at the end; yes/no questions (also one-word ones l
 the last stressed syllable to the end; wh-questions (co, gdzie, kto, dlaczego, jak...) fall; rhetorical questions and
 reproaches fall or stay level, never rise; a clause before a comma that continues the sentence ends level or slightly
 rising; an exclamation or command falls sharply after a high accent; a vocative or name at the end ("..., Barbaro")
-continues the tone of what precedes it at low level. Use the actor's English delivery (pitch of each word relative to
+continues the tone of what precedes it at low level. Pauses: between phrases the pause is part of the tune; a name or
+vocative after a phrase ("Idą po ciebie, Barbaro") follows with a SHORT pause, as do tight run-on clauses; a full stop
+or a change of thought takes a normal or long pause; the actor's own pauses (shown as |0.4s|) are a hint, not a rule:
+Polish words differ. Use the actor's English delivery (pitch of each word relative to
 his line in semitones, length against a neutral reading, final movement) only for WHICH word carries the main accent
 and how intense the line is, not for the end tones: English tune is not Polish tune.
 {items}
 For each line reply with phrases (split the Polish words at clause boundaries; indexes refer to the numbered Polish
 words), for each phrase the index of its nucleus (main accent) word and its end tone: "fall", "rise", "level" or
-"cont" (slight rise, continuation); plus "type" (statement / yesno / wh / rhetorical / exclamation / call) and
+"cont" (slight rise, continuation), and "pause_after": the pause before the next phrase, "none" (<0.05 s),
+"short" (~0.04 s, a link without a breath), "normal" (~0.3 s) or "long" (~0.6 s) (omit it on the line's last phrase); plus "type" (statement / yesno / wh / rhetorical / exclamation / call) and
 "emph" (indexes of other clearly stressed words, maybe empty), "why" (a few words, Polish).
-Reply with only JSON: {{"<line id>": {{"type": "...", "phrases": [{{"words": [first, last], "nucleus": i, "end": "..."}}],
+Reply with only JSON: {{"<line id>": {{"type": "...", "phrases": [{{"words": [first, last], "nucleus": i, "end": "...", "pause_after": "..."}}],
 "emph": [...], "why": "..."}}, ...}}"""
 
 
@@ -253,12 +257,23 @@ def direct(a):
             p_ = f"{float(np.median(12 * np.log2(f[m])) - so['med']):+.1f}st" if m.sum() >= 3 else "unvoiced"
             r_ = f" x{(e_ - s_) / max(ne[k][2] - ne[k][1], 0.05):.1f}" if len(ne) == len(words) else ""
             desc.append(f"{w}({p_}{r_})")
+            if k + 1 < len(words) and words[k + 1][1] - e_ > 0.12:
+                desc.append(f"|{words[k + 1][1] - e_:.1f}s|")
         items.append(f"line {i}\n EN: {ln.get('text', '')}\n actor: {' '.join(desc)}; final movement "
                      f"{final_move(orig, f0_track)} st\n PL: " + " ".join(f"{k}:{w}" for k, (w, _, _) in enumerate(pl)))
     r = subprocess.run(a.llm.split(), input=DIRECTOR_PROMPT.format(items="\n".join(items)), capture_output=True,
                        text=True, check=True).stdout
     d = json.loads(re.search(r"\{.*\}", r, re.S)[0])
     d = {re.sub(r"\D", "", k): v for k, v in d.items()}
+    if a.pauses_only and (out / "director.json").exists():
+        # keep the existing (hand-corrected) plan, take only the new pauses for phrases with the same words
+        old = json.load(open(out / "director.json"))
+        for i, x in old.items():
+            new = {tuple(ph["words"]): ph.get("pause_after") for ph in (d.get(i) or {}).get("phrases", [])}
+            for ph in x["phrases"]:
+                if new.get(tuple(ph["words"])):
+                    ph["pause_after"] = new[tuple(ph["words"])]
+        d = old
     (out / "director.json").write_text(json.dumps(d, ensure_ascii=False, indent=1))
     for i in d:
         print(i, d[i].get("type"), [(ph.get("nucleus"), ph.get("end")) for ph in d[i].get("phrases", [])],
@@ -453,14 +468,59 @@ def build(a):
             seg = ox[int(t0 * orig.sampling_frequency):int(t1 * orig.sampling_frequency)]
             fr = [seg[k:k + hop] for k in range(0, len(seg) - hop, hop)]
             return 0.01 * sum(1 for f_ in fr if db_of(f_) < thr)
+        tx_hop = int(0.01 * sr)
+        tthr = stt["db"] - 25
+
+        def tts_silence(pe, s_):
+            """The silent stretch (10 ms frames under Edge's level - 25 dB) around a word boundary: [start, end] s."""
+            fr = lambda t: db_of(x[int(t * sr):int(t * sr) + tx_hop]) < tthr
+            c = (pe + s_) / 2
+            if not fr(c):
+                for d_ in np.arange(0.01, 0.2, 0.01):
+                    if fr(c + d_):
+                        c += d_
+                        break
+                    if c - d_ > 0 and fr(c - d_):
+                        c -= d_
+                        break
+                else:
+                    return c, c
+            q0 = q1 = c
+            while q0 > 0.01 and fr(q0 - 0.01):
+                q0 -= 0.01
+            while q1 < len(x) / sr - 0.02 and fr(q1 + 0.01):
+                q1 += 0.01
+            return q0, q1 + 0.01
         words2, shift_t, pieces, last = [], 0.0, [], 0
+        # the director's pause between phrases (owner, 15:11: "Idą po ciebie, Barbaro" wants a shorter pause before
+        # the name) overrides the actor's silence there
+        PAUSE = {"none": 0.0, "short": 0.04, "normal": 0.3, "long": 0.6}  # silence, s (short: was 0.12, ~ what Edge had)
+        dpause = {int(ph["words"][1]): PAUSE[ph["pause_after"]] for ph in (director.get(i) or {}).get("phrases", [])
+                  if ph.get("pause_after") in PAUSE}
         for k, (w, s_, e_) in enumerate(plw[i]):
             if k:
                 pe = plw[i][k - 1][2]
                 g_pl = max(s_ - pe, 0.0)
                 jp, jc = (al[k - 1] if k - 1 < len(al) else None), (al[k] if k < len(al) else None)
-                if jp is not None and jc is not None and jc > jp and jc < len(orig_words):
-                    target = min(silence(orig_words[jp][2], orig_words[jc][1]), 0.8)
+                paired = jp is not None and jc is not None and jc > jp and jc < len(orig_words)
+                if (k - 1) in dpause:
+                    # the director's pause is set on the REAL silence in Edge's audio around the boundary (Edge's
+                    # word boundaries hold part of it: "short" first came out longer than before)
+                    q0, q1 = tts_silence(pe, s_)
+                    target, have = dpause[k - 1], q1 - q0
+                    cut = int(((q0 + q1) / 2) * sr)
+                    if target > have + 0.03:
+                        pieces += [x[last:cut], np.zeros(int((target - have) * sr))]
+                        last = cut
+                        shift_t += target - have
+                    elif target < have - 0.03:
+                        rm = have - target
+                        pieces.append(x[last:cut - int(rm * sr / 2)])
+                        last = cut + int(rm * sr / 2)
+                        shift_t -= rm
+                elif paired:
+                    target = (dpause[k - 1] if (k - 1) in dpause
+                              else min(silence(orig_words[jp][2], orig_words[jc][1]), 0.8))
                     cut = int((pe + g_pl / 2) * sr)
                     if target > g_pl + 0.08:
                         pieces += [x[last:cut], np.zeros(int((target - g_pl) * sr))]
@@ -883,6 +943,47 @@ def build(a):
                         def dn25(t, hz, f=nk_):
                             return 2 ** ((base + float(np.clip(np.interp(t, tg, tmpl), -8, 10)) + f(t, hz)) / 12)
                         save(resynth_full(tts2, dn25, mdur), out / f"{int(i):04d}-dirn25.wav", gain)
+                        # "dir25x" (owner, 15:09: the director sounds stiff, little modulation next to "rytm +
+                        # wzorzec"): the same with the template's accents and end tones 1.8x stronger
+                        def dx25(t, hz, f=nk_):
+                            return 2 ** ((base + float(np.clip(1.8 * np.interp(t, tg, tmpl), -10, 12)) + f(t, hz)) / 12)
+                        save(resynth_full(tts2, dx25, mdur), out / f"{int(i):04d}-dir25x.wav", gain)
+
+                # "timdir" (owner, 15:09): keep "rytm + wzorzec" (= "timing": Edge's melody, the actor's word
+                # accents and rhythm) everywhere except each phrase's last word, where the director's end tone takes
+                # over: from the pitch "timing" has just before that word, the template's movement (relative to its
+                # value at the word's start), plus 30 % of Edge's movement inside the syllables
+                if dplan and words2:
+                    tf_ = stress_fn(make_spans(words2), off2)
+                    hz_ = lambda t: float(np.interp(t, tp_[vv_], fp_[vv_]))
+                    own_b = own > 0.5
+                    segs_, k_ = [], 0
+                    while k_ < len(own_b):
+                        if own_b[k_]:
+                            e2 = k_
+                            while e2 < len(own_b) and own_b[e2]:
+                                e2 += 1
+                            segs_.append((tg[k_], tg[e2 - 1]))
+                            k_ = e2
+                        else:
+                            k_ += 1
+                    refs_ = []
+                    for a2, b2 in segs_:
+                        ts_ = [t for t in tp_[vv_] if a2 - 0.3 <= t <= a2]
+                        ref = (float(np.median([12 * np.log2(tf_(t, hz_(t))) for t in ts_])) if ts_
+                               else 12 * np.log2(tf_(a2, hz_(a2))))
+                        refs_.append((a2, b2, ref, float(np.interp(a2, tg, tmpl))))
+
+                    def tdir(t, hz):
+                        st_t = 12 * np.log2(tf_(t, hz))
+                        w_ = float(np.interp(t, tg, own_s))
+                        for a2, b2, ref, t0v in refs_:
+                            if a2 - 0.1 <= t <= b2 + 0.1:
+                                ins = float(np.interp(t, tp_, res_ - lvl_))
+                                st_d = ref + float(np.interp(t, tg, tmpl)) - t0v + 0.3 * ins
+                                return 2 ** ((w_ * st_d + (1 - w_) * st_t) / 12)
+                        return 2 ** (st_t / 12)
+                    save(loud(resynth_full(tts2, tdir, durs), cent2), out / f"{int(i):04d}-timdir.wav", gain)
 
             # "mono": the flattened base alone, the reference for the claim that the base is flat
             save(resynth_full(tts2, lambda t, hz: 2 ** ((base + 0.5 * jit(t, 12 * np.log2(hz))) / 12), mdur),
@@ -912,6 +1013,7 @@ def main():
     p = sub.add_parser("direct")
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p.add_argument("--llm", default="claude -p --model sonnet")
+    p.add_argument("--pauses-only", action="store_true", help="keep director.json, add only the pauses")
     p = sub.add_parser("build")
     p.add_argument("vocals"), p.add_argument("plan"), p.add_argument("out")
     p.add_argument("--llm", default="claude -p --model haiku")

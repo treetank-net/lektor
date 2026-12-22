@@ -52,3 +52,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 14:12 neutral base v2 (per-phrase linear detrend) neu + dirn, VC 2 x ~40 s, Encode resumed 14:13:52 (safety timer stopped).
 - 14:51 neutral base 50/25 % (syllable levels squeezed, inside-syllable movement kept) neu50, neu25, dirn25, VC 3 x ~41 s, Encode resumed 14:54:05 (safety timer stopped).
 - 14:57 neutral base 50/25 % v2 (phrase-final syllable squeezed too) neu50, neu25, dirn25, VC 3 x ~42 s, Encode resumed ~14:59 (safety timer stopped).
+- 15:10 timdir + dir25x, VC 2 x ~41 s, Encode resumed (safety timer stopped); superseded by the pause version.
+- 15:16 timdir + dir25x with the director's pauses, VC 2 x ~41 s, Encode resumed 15:17:35 (safety timer stopped).

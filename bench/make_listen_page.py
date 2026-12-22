@@ -119,6 +119,10 @@ if (sl / "rows.json").exists():
            ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
            ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
            ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+_fitp = base / "out/film/word-prosody-fit/length.json"
+FIT = json.load(open(_fitp)) if _fitp.exists() else {}  # the length-budget translation per line (length_translate.py)
+
+
 def table_lines(title, intro, cols, d, legend=""):
     """One block per line: the Polish text full width, English and the director's plan under it, then a grid of
     players with the measured end movement under each (green = agrees with the plan, red = against it)."""
@@ -162,10 +166,13 @@ def table_lines(title, intro, cols, d, legend=""):
             v = e.get("v", "")
             v = "" if v in ("", "-") else f"{float(v):+.1f}"
             src = f"{d.name}/{i:04d}-{n}.wav"
+            fit = FIT.get(str(i)) if n == "c-dirgfit" else None
             h.append(f"<div class=cell><div class=ch>{c}</div>"
                      + (f"<audio controls preload=none src='{src}'></audio>" if (d / f"{i:04d}-{n}.wav").exists() else "")
                      + (sketch(cl[n], dur) if n in cl else "")
-                     + f"<div class='end {cls}'>{('koniec ' + v + ' st') if v else ''}</div></div>")
+                     + f"<div class='end {cls}'>{('koniec ' + v + ' st') if v else ''}</div>"
+                     + (f"<div class=ch><b>{html.escape(fit['say'])}</b> (czas mowy ×{fit.get('ratio', '?')} aktora)</div>"
+                        if fit and fit.get("say") else "") + "</div>")
         h.append("</div></div>")
     h.append("</div>")
 
@@ -191,13 +198,19 @@ if (rz / "rows2.json").exists():
         "dźwięczna (Edge szeptał „północ(y)”, „Barbar(o)”, więc końcowy ton nie miał na czym siedzieć), "
         "załamanie głosu aktora w 7 pominięte, „w”/„z” bez samogłoski doklejone do następnej sylaby, "
         "59 z własnym (szeptanym) nagraniem aktora jako wzorcem barwy.</li>"
-        "<li><b>głos Edge'a</b>: to samo przed podmianą głosu na głos aktora (Chatterbox).</li></ul>"
+        "<li><b>głos Edge'a</b>: to samo przed podmianą głosu na głos aktora (Chatterbox).</li>"
+        "<li><b>nowe tłumaczenie na długość aktora</b> (21:45): ta sama ścieżka (reżyser, partytura agenta, podmiana "
+        "głosu), ale na nowym tekście: LLM tłumaczy z budżetem sylab = czas mowy aktora (bez pauz > 0,3 s) × tempo "
+        "polskiego głosu, widząc całą scenę; potem Edge mówi kwestię, mierzę czas i kwestie odstające o ponad 15 % "
+        "wracają do poprawki. Pod wykresikiem: nowy tekst i jego czas mowy względem aktora (przed rozciąganiem). "
+        "38 wybrane ręcznie (LLM dał „Barb, msza rano, no!”).</li></ul>"
         + "<details><summary>Wytyczne agenta dla każdej kwestii</summary>" + "".join(
             f"<p><small><b>{int(f.stem[6:])}:</b> " + " ".join(html.escape(g) for g in json.load(open(f))["guidelines"])
             + "</small></p>" for f in sorted(rz.glob("score-*.json"))) + "</details>",
         [("oryginał", "0-oryginal"), ("rytm + wzorzec", "c-bank"),
          ("reżyser na 25 %", "c-dirn25"),
-         ("melodia wg wytycznych agenta", "c-dirg"), ("to samo, głos Edge'a (przed podmianą głosu)", "dirgpre")], rz,
+         ("melodia wg wytycznych agenta", "c-dirg"), ("to samo, głos Edge'a (przed podmianą głosu)", "dirgpre"),
+         ("to samo, nowe tłumaczenie na długość aktora", "c-dirgfit")], rz,
         "<p><small>Pod odtwarzaczem to POMIAR wyniku, nie polecenie: o ile półtonów zmienia się wysokość głosu na "
         "ostatnich 0,12 s względem 0,35 s przed nimi (+ = koniec rośnie, − = opada; ±1 ledwo słychać, +4 to wyraźne "
         "pytające wznoszenie, 12 = oktawa). Polecenia reżysera to etykiety pod tekstem. <span class='end ok'>zielony</span> "

@@ -442,7 +442,15 @@ def load_edge(out, i):
     snd = load(out / f"{int(i):04d}-edge.mp3")
     cf = out / f"{int(i):04d}-edge.cut"
     if cf.exists():
-        x = snd.values[0][:int(float(cf.read_text()) * snd.sampling_frequency)].copy()
+        # Edge's boundary of the trailing "tak" lies inside the last vowel ("Dobr(a)?" was cut, owner 21:26): cut in
+        # the quietest 10 ms within 0.03 s before to 0.12 s after it, the closure of its "t"
+        sr_, v_ = snd.sampling_frequency, snd.values[0]
+        c0 = float(cf.read_text())
+        hop = int(0.005 * sr_)
+        cand = [k for k in range(int((c0 - 0.03) * sr_), int((c0 + 0.12) * sr_), hop) if 0 <= k and k + 2 * hop < len(v_)]
+        if cand:
+            c0 = min(cand, key=lambda k: float(np.mean(v_[k:k + 2 * hop] ** 2))) / sr_ + 0.005
+        x = v_[:int(c0 * sr_)].copy()
         n = min(len(x), int(0.015 * snd.sampling_frequency))
         x[len(x) - n:] *= np.linspace(1, 0, n)
         snd = parselmouth.Sound(x, snd.sampling_frequency)

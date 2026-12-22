@@ -103,9 +103,22 @@ if (sl / "rows.json").exists():
            ("słowa → aktor", "c-words"), ("słowa + kształt → aktor", "c-shape"),
            ("+ szczyt na akcent → aktor", "c-stress"), ("+ rytm i pauzy → aktor", "c-timing"),
            ("+ rytm, wzorzec wg emocji → aktor", "c-bank"), ("słowa + kształt (bez barwy)", "shape")], sl)
+mo = listen / "mono"
+if (mo / "rows.json").exists():
+    table("Monotonny lektor + intonacja aktora (2026-12-22 12:05, najnowsze)",
+          "Baza: Edge spłaszczony do monotonu (styl reportażowy; zostają tylko drgania głosu krótsze niż ~40 ms), "
+          "więc jego własne opadanie na końcu („Barbaro”) znika: pomiar na kwestii 52, ostatni kawałek słowa: aktor "
+          "−0,6 półtonu, dotychczasowy rytm+wzorzec −3,6, nowe −1,2 / −0,7. Rytm jak w „rytm + wzorzec wg emocji” "
+          "(pauzy aktora, słowo 0,9–1,2×, tempo stałe w słowie), kwestia najwyżej lekko skrócona, nigdy rozciągana. "
+          "„słowa”: każde polskie słowo niesie ruch swojego angielskiego odpowiednika (szczyt na polskiej sylabie "
+          "akcentowanej), więc przy przestawionym szyku melodia idzie za słowem. „fraza”: melodia fraza v1 w czasie, "
+          "teraz na dokładnych granicach słów (wav2vec2). Dwa tłumaczenia: stare i Sonnet pod melodię (tekst Sonnet po strzałce).",
+          [("oryginał", "0-oryginal"), ("rytm + wzorzec wg emocji", "c-bank"), ("stare + fraza v1", "c-phr1-old"),
+           ("mono + słowa", "c-mword-old"), ("mono + fraza", "c-mphrase-old"),
+           ("Sonnet, mono + słowa", "c-mword-sonnet"), ("Sonnet, mono + fraza", "c-mphrase-sonnet")], mo)
 sy = listen / "sylaby"
 if (sy / "rows.json").exists():
-    table("Aktorstwo sylaba w sylabę (2026-12-22 11:45, najnowsze)",
+    table("Aktorstwo sylaba w sylabę (2026-12-22 11:45)",
           "Nowe podejście. (1) Granice angielskich słów z wymuszonego wyrównania wav2vec2 zamiast z Whispera (Whisper "
           "mylił się o 0,2–0,3 s: „Barbara” zaczynała się u niego na „bra”; <a href='granice/index.html'>spektrogramy "
           "z trzema podziałami</a>), sylaby z pików głośności. (2) To samo angielskie zdanie czyta neutralny Edge EN; "
@@ -227,7 +240,7 @@ if card.exists():
     h.append("</table>")
 
 # owner, 2026-12-22: sections we are not actively developing are folded; a block runs from one h2/h3 to the next
-ACTIVE = ("Lektor na filmie", "sylaba w sylabę", "Melodia całej frazy")
+ACTIVE = ("Lektor na filmie", "Monotonny lektor", "sylaba w sylabę", "Melodia całej frazy")
 import re
 page = "\n".join(h)
 parts = re.split(r"(?=<h[23]>)", page)

@@ -267,7 +267,8 @@ def build(a):
     for i in enw:
         ln, p = lines[i], prof[lines[i]["spk"]]
         orig = load(a.vocals, ln["start"] - 0.3, ln["end"] - ln["start"] + 0.6)
-        orig_words = [(w, s - (ln["start"] - 0.3), e - (ln["start"] - 0.3)) for w, s, e in enw[i]]
+        # forced-aligned edges when there (Whisper's are off by 0.2-0.3 s); same words, same indices
+        orig_words = [(w, s - (ln["start"] - 0.3), e - (ln["start"] - 0.3)) for w, s, e in (enw_fa.get(i) or enw[i])]
         tts = load(out / f"{int(i):04d}-edge.mp3")
         so, stt = stats(orig), stats(tts)
         lev_o = word_levels(orig, orig_words, f0_track, db_of)
@@ -626,6 +627,69 @@ def build(a):
                     snd = parselmouth.Sound(snd.values[0] * 10 ** (np.interp(tt, ct, cv) / 20), snd.sampling_frequency)
                 save(snd, out / f"{int(i):04d}-{name}.wav", gain)
             print("SYL", i, round(g, 2), dbg, file=sys.stderr)
+
+        # "mono" variants (owner, 11:59: syllable stretching overdid speed and drawl; "Barbaro" kept Edge's falling end
+        # while the actor's "Barbra" is level; wants a flat "reportage" reading with the original intonation added
+        # where it belongs, and intonation that follows reordered words). Base: Edge flattened to a monotone (only its
+        # jitter under ~40 ms kept, 50 %). Rhythm: the "timing" rhythm (actor's pauses, per-word 0.9-1.2x, constant
+        # inside a word), the line squeezed at most to 0.92x of Edge's, never slowed.
+        if en_c is not None and pl_c is not None:
+            def jitter(tt_, ff_):
+                v = ff_ > 0
+                if v.sum() < 5:
+                    return lambda t, st: 0.0
+                y = np.interp(tt_, tt_[v], 12 * np.log2(ff_[v]))
+                sm = np.convolve(np.pad(y, 2, mode="edge"), np.ones(5) / 5, mode="valid")
+                return lambda t, st: st - float(np.interp(t, tt_, sm))
+            jit = jitter(tp_, fp_)
+            pl_span = words2[-1][2] - words2[0][1] if words2 else tts2.xmax
+            g = float(np.clip((ln["end"] - ln["start"]) / max(pl_span, 0.1), 0.92, 1.0))
+            mdur, prev_e = [], 0.0
+            for (t0_, f_), (t1_, _) in zip(durs[::2], durs[1::2]):
+                if t0_ - prev_e > 0.04:
+                    mdur += [(prev_e + 0.01, g), (t0_ - 0.01, g)]
+                fw = float(np.clip(f_, 0.9, 1.2)) * g
+                mdur += [(t0_, fw), (t1_, fw)]
+                prev_e = t1_
+            mdur += [(prev_e + 0.01, g), (tts2.xmax, g)]
+            mdur.sort()
+            base = stt["med"] + shift
+
+            # "mword": every Polish word carries its English word's own pitch movement (actor, relative to the line),
+            # the English peak on the Polish stressed syllable; so a reordered word takes its melody with it. Words
+            # without a pair are interpolated from their neighbours.
+            wt = []
+            for k, (w, s_, e_) in enumerate(words2):
+                j = al[k] if k < len(al) else None
+                if j is None or j >= len(orig_words):
+                    continue
+                a0, a1 = orig_words[j][1], orig_words[j][2]
+                xs = np.linspace(0, 1, 21)
+                ev = np.interp(a0 + xs * (a1 - a0), to_, en_c)
+                vo_ = np.interp(a0 + xs * (a1 - a0), to_, (fo_ > 0).astype(float)) > 0.5
+                if vo_.sum() < 2:
+                    continue
+                pkx = float(xs[int(np.argmax(np.where(vo_, ev, -99)))]) if np.ptp(ev[vo_]) >= 1.5 else None
+                q = stress_pos(w)
+                for x_ in np.linspace(0.05, 0.95, 10):
+                    xe = float(np.interp(x_, [0, q, 1], [0, pkx, 1])) if pkx is not None and 0.05 < q < 0.95 else x_
+                    wt.append((s_ + x_ * (e_ - s_), float(np.interp(a0 + xe * (a1 - a0), to_, en_c))))
+            wt.sort()
+            if wt:
+                WT = np.array([t_ for t_, _ in wt])
+                WV = np.convolve(np.pad([v_ for _, v_ in wt], 2, mode="edge"), np.ones(5) / 5, mode="valid")
+
+                def mword(t, hz):
+                    return 2 ** ((base + a.amount * float(np.clip(np.interp(t, WT, WV), -8, 10)) +
+                                  0.5 * jit(t, 12 * np.log2(hz))) / 12)
+                save(resynth_full(tts2, mword, mdur), out / f"{int(i):04d}-mword.wav", gain)
+
+            # "mphrase": phrase v1's melody over time (anchors now forced-aligned), on the monotone base
+            if len(anchors) >= 2:
+                def mphrase(t, hz):
+                    en_rel = float(np.interp(np.interp(t, pa, ea), to_, en_c))
+                    return 2 ** ((base + a.amount * float(np.clip(en_rel, -8, 10)) + 0.5 * jit(t, 12 * np.log2(hz))) / 12)
+                save(resynth_full(tts2, mphrase, mdur), out / f"{int(i):04d}-mphrase.wav", gain)
         pairs = [(plw[i][k][0], enw[i][al[k]][0] if k < len(al) and al[k] is not None and al[k] < len(enw[i])
                   else None) for k in range(len(plw[i]))]
         report.append({"id": int(i), "say": ln["say"], "pairs": pairs, "pitch_offsets_st": [round(float(x), 1)

@@ -46,3 +46,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 09:55 phrase-contour variant x 3 translations (old / Sonnet / Codex), VC 3 x ~40 s, Encode resumed 09:57:42 (safety timer stopped).
 - 10:08 phrase v2 (no tempo jumps) x 3 translations, VC 3 x ~40 s, Encode resumed 10:10:47 (safety timer stopped).
 - 11:40 syllable-level acting transfer (syll / sylld), VC 2 x ~38 s, Encode resumed 11:42:33 (safety timer stopped).
+- 12:01 monotone-base variants (mword / mphrase) x 2 translations, VC 4 x ~40 s, Encode resumed 12:04:24 (safety timer stopped).

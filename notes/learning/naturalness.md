@@ -570,3 +570,8 @@ Second hearing (00:23): 55 both falls of "-ko" fine; 10 better with hills, canno
 irritates although closer to the actor: he hears the original as very breathy, which hides its melody, and asks for higher peaks over an unmoved bottom.
 Made, not heard: 60 with +6, +14, +1 (near the actor's +7, +14, +2) and +3, +15, -2; 56 with peaks +6/+10 and +8/+13, and two versions with whispered speech mixed in (`breathy`).
 Voice against noise in 56: actor 8.0 dB, ours 8.1, so this measure does NOT show the actor as breathier; it may miss what he hears. Mixed-in breath brings ours to about 2.5 dB.
+
+Third hearing (00:27): 60 the steep ones are good (default: +6, +14, +1, the less shifted). 56 mixed-in whisper sounds rough and slightly robotic: dropped. The clip itself is the
+problem ("z pustego i Salomon nie naleje"): it was a take sped up to 0.74 s that only slides down. Other takes existed: `one/0056-one-0` calm, 0.97 s; `full/0056-mix-3` high (+5.8 st)
+with 3 bends/s of its own; `full/0056-mix-2`. Hills put on all three (page `gorki.html`, not heard yet). Lesson for the recipe: choose the base take for shaping
+(unhurried, bends of its own, not a plain slide), then put on the hills; do not rescue a bad take.

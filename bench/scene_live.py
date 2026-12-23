@@ -16,6 +16,7 @@ import scene_full
 from scene_full import B, SR, T, VOC, rd, syl
 from scene_one import D as ONE, GLUED, KEEP, LEAD, NAMES, TAIL, db, pieces, place, speech_level, units
 LV = B / "learn/live"
+FIXED = (*KEEP, "58")  # 58: the third build's own clip, which the owner heard as good (23 December); the same in both scenes
 NEW42 = "Pamiętasz, jak byliśmy tu kiedyś, jeszcze jako małe dzieci?"  # the owner: the old text left out part of the original
 
 LIVE = {"S1": (("44", "45"), "S1"), "S0": (("53", "55"), "S0")}  # played film lines as the sample
@@ -115,9 +116,9 @@ def prep():
     if arm == "up":  # its own folder of takes: run "prep B up" only after pilot2report says PASS
         O = B / "learn/liveup/vc-in"
         (O / "ref").mkdir(parents=True, exist_ok=True)
-        high_refs(O, [u[0][0] for u in units() if u[0][1] != "R" and u[0][0] not in KEEP])
+        high_refs(O, [u[0][0] for u in units() if u[0][1] != "R" and u[0][0] not in FIXED])
     who = {t[0]: t for t in T}
-    base = [x for x in json.load(open(ONE / "vc-in/manifest.json"))["items"] if x["seed"] == 0 and "/R." not in x["ref"]]
+    base = [x for x in json.load(open(ONE / "vc-in/manifest.json"))["items"] if x["seed"] == 0 and "/R." not in x["ref"] and str(int(x["out"][:4])) not in FIXED]
     items = []
     for q in range(4):
         for x in base:
@@ -164,7 +165,7 @@ def pick():
     end = lambda j: U0[j + 1][0][2] if j + 1 < len(U0) else 268.0
     old = {}
     for j, u in enumerate(U0):  # the third build's choice, by its own cost
-        if u[0][0] not in KEEP and u[0][1] != "R":
+        if u[0][0] not in FIXED and u[0][1] != "R":
             c = [rate(f, u, end(j), W1[f.name]["words"], E1[f.name]) for f in sorted((ONE / "vc-out").glob(f"{int(u[0][0]):04d}-*.wav")) if f.name in W1]
             old[u[0][0]] = min(c, key=lambda q: q["cost"])
     text42()
@@ -276,6 +277,7 @@ def page():
 
 
 HIGH, CALM = ("55", "56", "58", "59"), ("10", "38")
+EXTRA = ("60",)  # described only, not part of the acceptance rule
 CAP, IGNORE = 5.0, 10.0  # the sample moves at most this far (st); an actor's height beyond IGNORE is taken for a tracking error
 
 
@@ -310,10 +312,10 @@ def pilot2():
     (O / "ref").mkdir(parents=True, exist_ok=True)
     for s in ("S0", "S1"):
         shutil.copy(B / f"learn/livep/vc-in/ref/{s}-wide.wav", O / "ref")
-    high_refs(O, HIGH + CALM)
+    high_refs(O, HIGH + CALM + EXTRA)
     base = {x["out"][:4]: x for x in json.load(open(ONE / "vc-in/manifest.json"))["items"] if x["seed"] == 0}
     items = [{**base[f"{int(i):04d}"], "seed": 200 + q, "ref": f"ref/{who[i]}-{'wide' if arm == 'wide' else 'up' + i}.wav", "out": f"{int(i):04d}-{arm}-{q}.wav"}
-             for q in range(2) for i in HIGH + CALM for arm in ("wide", "up")]
+             for ids in (HIGH + CALM, EXTRA) for q in range(2) for i in ids for arm in ("wide", "up")]  # the rule's clips first
     (O / "manifest.json").write_text(json.dumps({"items": items}, ensure_ascii=False))
     print(len(items), "clips")
 
@@ -325,17 +327,23 @@ def pilot2report():
     K, P, H, o = Spk(B), np.load(B / "learn/spk-profile.npz"), json.load(open(LV / "heights.json")), B / "learn/liveh/vc-out"
     W, E1, who = json.load(open(o / "stt.json")), np.load(ONE / "vc-out-voice.npz"), {f"{int(t[0]):04d}": t[1] for t in T}
     C = {s: (lambda m: m / np.linalg.norm(m))(np.mean([E1[f] for f in E1.files if who[f[:4]] == s], 0)) for s in ("S0", "S1")}
-    R = {}
-    for i in HIGH + CALM:
+    from slope_moves import shape
+    span, R = {u[0][0]: (None, u[0][2], u[-1][3]) for u in units()}, {}
+    for i in HIGH + CALM + EXTRA:
         s = who[f"{int(i):04d}"]
         for arm in ("wide", "up"):
             for q in range(2):
                 f = o / f"{int(i):04d}-{arm}-{q}.wav"
+                if not f.exists() and i in EXTRA:
+                    continue
                 x = rd(f)
                 e = K.emb(x, SR)
                 w = min([v for t, v in W[f.name]["words"] if not t.lower().startswith(NAMES)] or [0])
                 R[i, arm, q] = (float(med((f, 0, 0))) - H["zero"][s], float(e @ C[s]), float(e @ P[s]), w, liveliness(x))
-            print(i, s, arm, f"actor {H['actor'][i]:+.1f}, sample moved {shift(H['actor'][i]) if arm == 'up' else 0:+.1f}: height, voice (third build, film), word, range", *[[round(v, 2) for v in R[i, arm, q]] for q in range(2)])
+            print(i, s, arm, f"actor {H['actor'][i]:+.1f}, sample moved {shift(H['actor'][i]) if arm == 'up' else 0:+.1f}: height, voice (third build, film), word, range", *[[round(v, 2) for v in R[i, arm, q]] for q in range(2) if (i, arm, q) in R])
+        a = shape(span[i])
+        print("   description only: slope st/s and movement st, actor", np.round(a[:2], 1), "third build", np.round(shape((ONE / f"pick/{int(i):04d}.wav", 0, 0))[:2], 1),
+              *[f"{arm}-{q} {np.round(shape((o / f'{int(i):04d}-{arm}-{q}.wav', 0, 0))[:2], 1)}" for arm in ("wide", "up") for q in range(2) if (i, arm, q) in R])
     m = lambda ids, arm, k: np.array([np.nanmean([R[i, arm, q][k] for q in range(2)]) for i in ids])
     goal = np.array([shift(H["actor"][i]) for i in HIGH])
     up, wide = m(HIGH, "up", 0), m(HIGH, "wide", 0)

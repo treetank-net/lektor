@@ -482,3 +482,11 @@ Checked in numbers (`bench/slope_moves.py`; slope of the whole line, and the mov
 All 46 speeches: median slope -1.3 / -2.2 st/s, movement 7.5 / 6.4 st; ours moves less in 43 % of lines, so flatness is a fault of single lines, not of all.
 An unnormalised version of word stress still disagrees with him (27: "godzinę" 12 st, "zmianę" 7, "czasu" 4). No automatic word-stress rule for now.
 Stress should come from what the Polish sentence means ("nie zniesie"), not from the word that matches the actor's.
+
+## Changes to the plan after the owner's listening (2026-12-23 late evening, before any pilot clip exists)
+
+- 58 joins the clips that are the same in both scenes: 6, 20, 27, 52, 54, 57 (the owner's own) and 58 (the third build's). It stays in the height pilot as a measurement.
+- 60 is added to the pilot with both samples (4 clips, 28 in all). For every pilot take, the slope and movement of `bench/slope_moves.py` are printed next to the
+  actor's. Both are description only; the acceptance rule is unchanged and uses the same six speeches.
+- 58 sits 5 st below the actor's height and still sounds good to the owner. So a pass means only that the height can be reached without losing the voice or words. It
+  does not show better acting; the blind comparison of the scenes decides that.

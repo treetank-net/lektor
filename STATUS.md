@@ -172,3 +172,6 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-23 15:40 Owner: a scene half in English cannot be judged, and the actors' voices change. Whole scene in Polish is being voiced on jmpc
   (`bench/scene_full.py`, data `learn/full`), then a voice-evening test on the 14 chosen clips (`bench/even_voice.py`, `learn/even`).
   New measure: `bench/spk_sim.py`. Next: pick takes with it, mix, page `listen/cala`.
+- 2026-12-23 16:18 Owner's idea: turn the original down instead of muting it (lektor style, but with the characters' own voices). He expects
+  that to be clearly acceptable and a fit as an extra audio track in MagneticPlayer. The whole scene gets mixed both ways: full dub and
+  "original underneath". No change in the MagneticPlayer repo without his word.

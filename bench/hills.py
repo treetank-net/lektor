@@ -10,12 +10,12 @@ own = lambda i: B / f"learn/owner/curves-20261223/{i:04d}-good.wav"
 # hill = (word, letter, which one, st); version = (name, lift st, hills, loudness dB, (word, letter) where the last fall starts, st at the end)
 H55 = [(1, "a", 0, 3), (1, "u", 0, 6), (4, "e", 0, 6)]; H56 = [(0, "i", 0, 3), (2, "e", 0, 6)]; H10 = [(0, "o", 0, 4), (2, "e", 0, 6), (4, "o", 0, 4)]
 take = lambda n: B / f"learn/{n}.wav"  # 56: the old clip only slid down, the owner asked for one that is easier to shape (00:27)
-UP = [(0, "i", 0, 4), (2, "e", 0, 8)]
-L = [("56a", "S1", take("one/vc-out/0056-one-0"), "Idą po ciebie.", "Idą po ciebie: ujęcie spokojne i wolniejsze", .15, [
-        ("górki", 0, UP, 3, (2, "b"), -4), ("górki i całość o 4 półtony wyżej", 4, UP, 3, (2, "b"), -1)]),
-     ("56b", "S1", take("full/vc-out/0056-mix-3"), "Idą po ciebie.", "Idą po ciebie: ujęcie wysokie, samo ma zwroty", .12, [
-        ("lekkie górki", 0, [(0, "i", 0, 2), (2, "e", 0, 4)], 2, (2, "b"), 0), ("mocne górki", 0, [(0, "i", 0, 3), (2, "e", 0, 7)], 3, (2, "b"), -3)]),
-     ("56c", "S1", take("full/vc-out/0056-mix-2"), "Idą po ciebie.", "Idą po ciebie: trzecie ujęcie", .13, [("górki", 0, [(0, "i", 0, 2), (2, "e", 0, 7)], 3, (2, "b"), -4)]),
+# owner, 00:32: IDĄ is the only hill, then falling; a small one on CIE at most. Points = (word, letter, which, st), the last one is the end of the line
+IDA = [("IDĄ po ciebie, dalej zjazd", "points", [(0, "i", 0, 8), (0, "ą", 0, 8.5), (1, "o", 0, 3), (2, "e", 0, 1), -4], 3, None, 0),
+       ("IDĄ po ciebie i mała górka na „cie”", "points", [(0, "i", 0, 8), (0, "ą", 0, 8.5), (1, "o", 0, 2), (2, "e", 0, 4), -4], 3, None, 0)]
+L = [("56a", "S1", take("one/vc-out/0056-one-0"), "Idą po ciebie.", "IDĄ po ciebie: ujęcie spokojne i wolniejsze", .15, IDA),
+     ("56b", "S1", take("full/vc-out/0056-mix-3"), "Idą po ciebie.", "IDĄ po ciebie: ujęcie wysokie", .12, IDA),
+     ("56c", "S1", take("full/vc-out/0056-mix-2"), "Idą po ciebie.", "IDĄ po ciebie: trzecie ujęcie", .13, IDA),
      (55, "S0", None, "Przestań. Zachowujesz się jak dziecko.", "PRZEstań. ZAchoWUjesz się jak DZIECko.", .17, [
         ("o 3 półtony wyżej (ta, której słuchałeś)", 3, H55, 3, None, 0), ("to samo, „-ko” opada tak, jak narysowałeś", 3, H55, 3, (4, "k"), -2),
         ("to samo, „-ko” opada jeszcze niżej", 3, H55, 3, (4, "k"), -5)]),
@@ -50,6 +50,11 @@ for i, who, f, text, title, half, V in L:
         up = np.zeros(len(g)); w0, w1 = wl[0][0], wl[0][-1]
         if lift == "draw":
             d = np.interp(g, g0, np.interp(g0, [g0[0], (g0[0] + g0[-1]) / 2, g0[-1]], hl) - c0)
+        elif lift == "points":
+            from scipy.interpolate import PchipInterpolator
+            T_ = [at(a, b, k) for a, b, k, _ in hl[:-1]] + [g0[-1]]; Y = [v[3] for v in hl[:-1]] + [hl[-1]]
+            d = np.interp(g, g0, PchipInterpolator([g0[0] - .02] + T_, [Y[0] - 1] + Y)(g0) - c0)
+            up = np.clip(1 - np.maximum(g - T_[1], 0) / .12, 0, 1)
         else:
             soft = np.clip((g - at(0, "ń")) / .1, 0, 1) if i == 55 else 1  # the first word of 55 has its own good hill already
             U = [(np.where(abs(g - at(a, b, k)) < half, .5 + .5 * np.cos(np.pi * (g - at(a, b, k)) / half), 0), st) for a, b, k, st in hl]
@@ -62,7 +67,7 @@ for i, who, f, text, title, half, V in L:
             m = call(M, "To Manipulation", .01, 70, 500); pt = call(m, "Extract pitch tier"); new = call("Create PitchTier", "n", 0, M.xmax)
             for k in range(1, call(pt, "Get number of points") + 1):
                 x = call(pt, "Get time from index", k); hz = call(pt, "Get value at index", k)
-                if end and x >= at(*end) or lift == "draw": hz = MED[who, 1] * 2 ** (np.interp(x, g0, c0) / 12)  # creaky ends: from the smooth wave, not from the raw slips
+                if end and x >= at(*end) or lift in ("draw", "points"): hz = MED[who, 1] * 2 ** (np.interp(x, g0, c0) / 12)  # creaky ends: from the smooth wave, not from the raw slips
                 call(new, "Add point", x, hz * 2 ** (np.interp(x, g, d) / 12))
             call([m, new], "Replace pitch tier"); s = call(m, "Get resynthesis (overlap-add)"); s.values[:] *= 10 ** (np.interp(s.xs(), g, gain * up) / 20)
         if br: s = breathy(s, br[0])

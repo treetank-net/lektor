@@ -575,3 +575,6 @@ Third hearing (00:27): 60 the steep ones are good (default: +6, +14, +1, the les
 problem ("z pustego i Salomon nie naleje"): it was a take sped up to 0.74 s that only slides down. Other takes existed: `one/0056-one-0` calm, 0.97 s; `full/0056-mix-3` high (+5.8 st)
 with 3 bends/s of its own; `full/0056-mix-2`. Hills put on all three (page `gorki.html`, not heard yet). Lesson for the recipe: choose the base take for shaping
 (unhurried, bends of its own, not a plain slide), then put on the hills; do not rescue a bad take.
+
+00:32, owner on 56: IDĄ should be the only hill, then falling; at most a small one on CIE. Done on all three takes with one contour each (st: i +8, ą +8.5, po +3, cie +1, end -4;
+the second: po +2, cie +4). This differs from the actor's up-down-up-down: the hill follows the word that matters in the Polish sentence, not the actor's curve. Not heard yet.

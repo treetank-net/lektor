@@ -432,7 +432,7 @@ small = under 0.75 of his range):
   shape is not the actor's. So copying the gesture is not a goal in itself.
 - Three-wave fits (57, 59) are unreliable; the fit of his edit of 59 runs away (47 st) over a hole.
 
-## Livelier sample plus height: pilot and rule (2026-12-23 22:52, written before any of its takes existed; `bench/scene_live.py pilot2`)
+## Livelier sample plus height: pilot and rule (2026-12-23 22:48, written before any of its takes existed; `bench/scene_live.py pilot2`)
 
 The full generation of the new scene was stopped at 6 of 168 clips (kept in `learn/live/vc-out`). First a pilot, on 2026-12-24 after 08:00:
 

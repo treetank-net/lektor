@@ -281,3 +281,5 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
 - Voice evening with Chatterbox VC on those 14: mean 0.28 -> 0.31 (film sample) / 0.32 (Polish sample), worst 0.08 -> 0.20 / 0.24; melody
   moves 1.8-2.0 st on average (part may be pitch-tracking error). Helps only where the voice is far off (54, 57).
 - Whole scene mixed twice (`listen/cala`): dub, and original turned down by 14 dB. Whisper hears the Polish lines; slips on 5, 8, 17, 33, 40, 55, 58.
+- Spoiled line starts ("I dawno" for "Dawno", "Tak wiesz co" for "Wiesz co"): the clip opens with a loud remnant where the sample's last
+  word was cut close. Fix on trial: 0.35 s of silence at the end of the sample (`bench/scene_redo2.py`).

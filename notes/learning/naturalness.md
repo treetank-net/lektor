@@ -533,3 +533,6 @@ than the chart showed. `waves.strokes`: fewest corners that stay within 1 st of 
 - nEMO (`stroke_emotion.py`; share of pairs where the emotional reading is larger than the neutral one of the same speaker and sentence, 0.5 = no difference):
   steepness surprise .85, joy .69, sadness .56, fear .37, anger .36; bends .66, .59, .49, .39, .34. Height: .93, .90, .33, .95, .88. So strokes show surprise and joy; anger and fear are
   read FLATTER but higher there. Strokes and height have to be read together. nEMO is acted reading, see the owner's reservation above.
+
+Correction (23:57): 58 no longer shows that height alone does not decide. With the 777 Hz ceiling our 58 is high too (agent: +5.6 st, not +0.1, peak about 525 Hz).
+The owner's one liked line among the end lines is thus both high and steep. Same-words test: see `dub-measure.md`, section 8.

@@ -325,3 +325,6 @@ Two lines, both "Idą po ciebie, Barbaro." (52 calm start of the teasing, 54 moc
 - The owner hears 52 as mechanical: PSOLA moved syllables by up to 7.5 st. None of about 30 earlier takes comes near his curve (closest 2.8 st
   mean distance, all flat at "cie"; `bench/near_curve.py`). Trying: voice changer over his clip (`learn/hand`), X-Voice with his clip
   as the sample (`learn/handx`, `bench/hand_again.py`).
+
+- Voice changer over his clip (Chatterbox VC, laptop CPU, 4 versions): his melody stays (median distance 0.3-0.7 st, shape correlation 0.97), voice
+  likeness 0.43 -> 0.47-0.53, pitch jumps 1.3/s -> 0-0.6/s. The low "dą" comes back up by 1.3-3 st. Not yet heard by the owner (`listen/odswiezone`).

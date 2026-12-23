@@ -171,3 +171,20 @@ translation and the time fit, not only the melody. Owner is primed on line 52 (h
   4.0. It does separate group averages of our film scores (-0.4) from human ones (1.17). Mean step is the best guide so far,
   but it is one of four measures tried on 30 ratings, so treat it as a hint.
 - Current film scores after VC: range 4.4 st, step 0.9 st; human recordings 6.1 / 1.6.
+
+## Four melodies, blind (2026-12-23 09:17, `bench/four_page.py`, 6 film lines, one listener, 1-5, higher = more human)
+
+- Edge's own melody 4.5, current corpus blend widened to a normal range (7.5 st) 4.5, one corpus sentence 4.2, the actor's
+  contour 3.8. Closest to the original (4 optional picks): Edge 3, widened 1. The owner stopped picking: hard to judge by ear.
+- The old flat blend got 3.2 on five of these lines on the previous page; widened 4.6, Edge 4.6 on the same five. Different
+  page and Edge's own lengths now, so not a clean comparison.
+
+## Pronunciation: voice conversion spoils the Polish r (2026-12-23, `bench/r_check.py`, `gop.py`, `r_fix.py`)
+
+- r evidence = MMS aligner log-prob of "r" minus the best of "l"/"w" (higher = clearer). 15 r's, median: Edge before VC 10.7,
+  after VC with a clean Polish voice 7.8, with the film (English) sample 5.5. "naprawdę" 12.2 -> -1.4, "strasznie" 11.8 -> 3.2:
+  the words the owner had flagged by ear ("naphawdę", "stlasznie").
+- Fixes, 12 lines x 3 seeds, mean r / share of weak r (< 3): now 6.7 / 10 %; Polish prompt in the actor's voice (built from our
+  own outputs) 6.7 / 17 %, with its embedding too 7.0 / 16 %; source slowed 1.35x and brought back 7.2 / 10 %; Polish prompt +
+  each r slowed 2x 6.0 / 16 %. No overall winner, all differences small; large per word ("strasznie" -0.9..3.6 now, 11.1..11.8 slowed).
+- The measure is not yet checked against the owner's ear (`listen/er`).

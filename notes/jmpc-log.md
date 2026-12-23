@@ -76,3 +76,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 23:48 abs corpus VC batch (20 nEMO items: transplanted focus clips + Edge controls, refs = other sentences of the same speaker), ~1 min, Encode resumed 23:49:55 (safety timer stopped).
 - 00:37 cross VC batch (score x voice sample, 24 items, bench/cross_vc.py), 60 s, Encode 8ec9653e resumed 00:38:38 (safety timer stopped).
 - 08:39 four-melodies VC batch (56 items, bench/four_melodies.py), 92 s, Encode 8ec9653e resumed 08:41:01 (safety timer stopped).
+- 09:21 rfix VC batch (180 items: r through VC, bench/r_fix.py): OOM after 105 items, Encode resumed 09:25:16; refs kept off the GPU, resumed 09:29, 152 s, Encode resumed 09:31:49 (safety timer stopped both times).

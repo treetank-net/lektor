@@ -119,5 +119,148 @@ def prep():
     print(len(items), "items")
 
 
+NAMES = ("dżoni", "barbar", "pitsburg")  # Whisper does not know our spelling
+
+
+def level(x):
+    h = int(0.01 * SR)
+    e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12)
+    return e - e.max()
+
+
+def pick(src="vc-out", tag="mix", out="pick"):
+    """Reject takes with a cut end or a lost word, then the nearest voice and melody win."""
+    import parselmouth
+    from build_xv import shape, warp
+    from spk_sim import Spk
+    K, P = Spk(B), np.load(B / "learn/spk-profile.npz")
+    W = json.load(open(L / src / "stt.json"))
+    (L / out).mkdir(exist_ok=True)
+    sims, R = [], {}
+    for n, who, a, b, en, pl in T:
+        i, c = int(n), []
+        try:
+            act = shape(parselmouth.Sound(rd(VOC, a - 0.05, b + 0.05), SR))
+        except ValueError:
+            act = None
+        for f in sorted((L / src).glob(f"{i:04d}-{tag}-*.wav")):
+            x = rd(f)
+            w = min([v for t, v in W[f.name]["words"] if not t.lower().startswith(NAMES)] or [0])
+            try:
+                d = warp(act, shape(parselmouth.Sound(x, SR))) if act is not None else 0
+            except ValueError:
+                d = 9
+            v = float(K.emb(x, SR) @ P[who]) if who in P else 0
+            e = float(level(x)[-3:].mean())
+            c.append({"f": f.name, "sim": round(v, 2), "melody": round(float(d), 1), "word": w, "end": round(e), "x": x,
+                      "cost": 0.25 * d - 2 * v + (2 if e > -20 else 0) + max(-w - 2, 0)})
+        c.sort(key=lambda q: q["cost"])
+        z = c[0]
+        bad = [t for t, q in (("CUT", z["end"] > -20), ("WORD", z["word"] < -3), ("VOICE", who != "R" and z["sim"] < 0.25)) if q]
+        if who != "R":
+            sims.append(z["sim"])
+        print(n, who, z["f"][5:-4], "voice", z["sim"], "melody", z["melody"], "word", z["word"], "end", z["end"], *bad,
+              "| other:", *[(q["f"][-5], q["sim"], q["melody"], q["word"], q["end"]) for q in c[1:]])
+        y = z["x"].copy()
+        m = int(0.03 * SR)
+        y[-m:] *= np.linspace(1, 0, m)
+        parselmouth.Sound(0.9 * y / np.abs(y).max(), SR).save(str(L / out / f"{i:04d}.wav"), "WAV")
+        R[n] = {k: z[k] for k in ("f", "sim", "melody", "word", "end")} | {"bad": bad}
+    json.dump(R, open(L / out / "pick.json", "w"))
+    print("voice mean %.2f worst %.2f, flagged %d of %d" % (np.mean(sims), min(sims), sum(bool(r["bad"]) for r in R.values()), len(R)))
+
+
+def mix():
+    """Two versions: dub (English voices out, background stays) and lektor (the original turned down under the Polish voices)."""
+    import subprocess
+    import parselmouth
+    F, T0, T1 = 44100, 12.0, 268.0
+    O = B / "listen/cala"
+    O.mkdir(parents=True, exist_ok=True)
+
+    def st(p):
+        s = parselmouth.Sound(str(p))
+        s = s if s.sampling_frequency == F else s.resample(F)
+        return s.values if s.n_channels == 2 else np.repeat(s.values, 2, 0)
+    voc, bg = st(VOC), st(VOC.with_name("no_vocals.wav"))
+    n = min(voc.shape[1], bg.shape[1])
+    voc, bg = voc[:, :n], bg[:, :n]
+    mono = voc.mean(0)
+
+    def loud(x):
+        h = int(0.01 * F)
+        e = (x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1)
+        return float(np.sqrt(e[e > e.max() * 0.01].mean()))
+
+    def dip(g, a, b, to, r):
+        a, b, r = max(int((a - r) * F), 0), min(int((b + r) * F), n), int(r * F)
+        w = np.full(b - a, to)
+        w[:r], w[-r:] = np.linspace(1, to, r), np.linspace(to, 1, r)
+        g[a:b] = np.minimum(g[a:b], w)
+    chosen = json.load(open(B / "listen/cala/use.json")) if (B / "listen/cala/use.json").exists() else {}
+    gd, gl, ad, al, rows, over = np.ones(n), np.ones(n), np.zeros(n), np.zeros(n), [], []
+    dip(gd, 67.3, 72.3, 0.0, 0.05)  # radio: "testing... back on"
+    ref = np.median([loud(mono[int(t[2] * F):int(t[3] * F)]) for t in T if t[1] != "R"])
+    for k, (i, who, a, b, en, pl) in enumerate(T):
+        p = B / chosen[i] if i in chosen else L / f"pick/{int(i):04d}.wav"
+        x = st(p).mean(0)
+        h = int(0.01 * F)
+        e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12)
+        v = np.where(e > e.max() - 38)[0]
+        x = x[max(v[0] - 1, 0) * h:(v[-1] + 3) * h]
+        m = int(0.02 * F)
+        x[:m // 4] *= np.linspace(0, 1, m // 4)
+        x[-m:] *= np.linspace(1, 0, m)
+        d, u = len(x) / F, loud(x)
+        act = loud(mono[int(a * F):int(b * F)])
+        nxt = T[k + 1][2] if k + 1 < len(T) else T1
+        if a + d > nxt:
+            over.append((i, round(a + d - nxt, 2)))
+        # dub: the actor's own loudness, held within 6 dB of the scene's; lektor: even loudness, may start a little after the actor
+        s = int(a * F)
+        ad[s:s + len(x)] += x * float(np.clip(act, ref / 2, ref * 2)) / u
+        dip(gd, a - 0.2, max(b + 0.25, a + d), 0.0, 0.05)
+        late = float(np.clip(nxt - (a + d) - 0.05, 0, 0.25))
+        s = int((a + late) * F)
+        al[s:s + len(x)] += x * float(np.clip(act, ref * 0.8, ref * 1.5)) * 1.15 / u
+        dip(gl, a + late, max(b, a + late + d), 10 ** (-14 / 20), 0.15)
+        rows.append((i, who, a, pl))
+    left = mono * gd
+    q = int(0.1 * F)
+    e = np.sqrt((left[int(T0 * F):int(T1 * F)][:(int((T1 - T0) * F) // q) * q].reshape(-1, q) ** 2).mean(1))
+    print("overruns (s):", over)
+    print("English stem still audible in the dub at (s):", [round(T0 + j * 0.1, 1) for j in np.where(e > ref * 0.35)[0]])
+    jobs = []
+    for name, y in (("dubbing", bg + voc * gd + ad), ("lektor", (bg + voc) * gl + al)):
+        print(name, "peak", round(float(np.abs(y).max()), 2))
+        y = y * min(1, 0.95 / np.abs(y).max())
+        parselmouth.Sound(y, F).save(str(O / f"{name}.wav"), "WAV")
+    v = O / "obraz.mp4"
+    if not v.exists():
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(T0), "-to", str(T1), "-i", str(B / "clips/notld-dvd/scene-2m-8m.mp4"), "-an", "-c:v",
+                        "libx264", "-crf", "23", "-preset", "veryfast", "-threads", "6", str(v)], check=True)
+    for name in ("dubbing", "lektor"):
+        jobs.append(subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-i", str(v), "-ss", str(T0), "-to", str(T1), "-i", str(O / f"{name}.wav"),
+                                      "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
+                                      str(O / f"{name}.mp4")]))
+    assert all(j.wait() == 0 for j in jobs)
+    page(rows, T0)
+
+
+def page(rows, T0):
+    import html
+    who = {"S0": "Barbra", "S1": "Johnny", "R": "radio"}
+    li = "".join(f'<p><button data-t="{max(a - T0 - 1, 0):.1f}">{int(a - T0) // 60}:{int(a - T0) % 60:02d}</button> <b>{who[w]}:</b> {html.escape(p)}</p>'
+                 for _, w, a, p in rows)
+    (B / "listen/cala/index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><title>Cała scena</title><style>:root{{color-scheme:light dark}}
+body{{font:17px/1.5 system-ui;margin:20px auto;max-width:1150px;padding:0 16px}}.w{{display:flex;gap:24px;flex-wrap:wrap}}.v{{position:sticky;top:12px;align-self:flex-start}}
+video{{width:640px;max-width:100%;display:block}}p{{margin:6px 0}}button{{font:inherit;padding:3px 14px;cursor:pointer;margin-right:6px}}button.on{{background:#2563eb;color:#fff}}
+.l{{flex:1;min-width:300px}}</style><h1>Cała scena po polsku</h1><div class="w"><div class="v"><p id="m"></p><video controls preload="auto"></video></div><div class="l">{li}</div></div>
+<script>const v=document.querySelector("video"),M=[["dubbing","Pełny dubbing"],["lektor","Oryginał przyciszony"]],m=document.getElementById("m");
+function go(n){{const t=v.currentTime,p=!v.paused;v.src=n+".mp4";v.onloadedmetadata=()=>{{v.currentTime=t;if(p)v.play()}};[...m.children].forEach(b=>b.classList.toggle("on",b.dataset.n==n))}}
+M.forEach(([n,t])=>{{const b=document.createElement("button");b.textContent=t;b.dataset.n=n;b.onclick=()=>go(n);m.append(b)}});
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{{v.currentTime=+b.dataset.t;v.play()}});go("dubbing")</script></html>""")
+
+
 if __name__ == "__main__":
     globals()[sys.argv[1]]()

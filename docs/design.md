@@ -17,7 +17,12 @@ Whether that track is a lektor or a dub is the user's choice per run; both are f
 |---|---|---|---|
 | `lektor` | one narrator (any voice, cloned or stock) | kept, ducked under the narrator (−14 dB, owner: OK) | TTS |
 | `voiceover` | one per gender (pitch + LLM) | kept, ducked | TTS ×2 |
+| `cast` | one per character, cloned (added 2026-12-23) | kept, ducked: the actor's own playing stays audible | diarization, cloning TTS; no separation |
 | `dub` | one per speaker, cloned from that speaker's own lines (diarization) | replaced: accompaniment from separation + new voices | separation, speaker codec, cloning TTS |
+
+The modes are rungs of rising accuracy and cost (owner, 2026-12-23): from the traditional lektor up to a dub. **The full dub is
+the goal**; `cast` is an accepted half-way step. Each rung reuses the one below: the script and the clips made for `cast` go into `dub`,
+which adds separation, more takes per line and stricter checks (same voice, melody, ending).
 
 ## Context (owner, 2026-12-21: "Whisper is accurate, but the situation gets lost")
 

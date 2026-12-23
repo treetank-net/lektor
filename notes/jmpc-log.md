@@ -81,3 +81,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 10:22 v2 build, second run (84 takes, same scripts), 213 s, Encode 8ec9653e resumed 10:26:04 (safety timer stopped).
 - 11:33-12:02 X-Voice install (venv/xv borrowing torch from venv/cbx, private espeak-ng build in ext/espeak, model 1.36 GB); lektor-bench 11 GB in total.
 - 11:59 X-Voice test (36 items planned), stopped by hand at 20 items, 334 s: GPU at 91-92 C (fan 98 %, 130 W, clock down to 550 of 1443 MHz, shutdown limit 96 C). Encode 8ec9653e resumed 12:05:51 (safety timer stopped); 71 C half a minute later. CPU was at 68 C. From now on: GPU jobs in short batches with a temperature guard.
+- 12:34 X-Voice build of 14 lines (84 items planned), stopped by its 1500 s limit at 52 items (temperature guard pauses at 84 C), Encode 8ec9653e resumed 13:00:13 (safety timer stopped).

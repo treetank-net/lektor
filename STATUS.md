@@ -162,3 +162,6 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-23 10:30 Build v2 (Edge's melody, slowed before VC, 6 takes + Whisper, actor's pauses) is on the main page as
   "nowa wersja", waiting for the owner's ear. Research note `notes/dubbing-weaknesses.md`: next candidates X-Voice (Polish
   text straight to the actor's voice), Seed-VC V1, and the Whisper P(Polish) logit as an accent judge.
+- 2026-12-23 13:10 X-Voice (Polish text straight to the actor's voice) beats Edge + VC on Polish sounds in two blind pages. All 14
+  lines built (`bench/build_xv.py`), page `listen/czternascie` (best in Polish / closest to the original) waits for the owner.
+  Long GPU jobs on jmpc: temperature guard, the card reached 92 C.

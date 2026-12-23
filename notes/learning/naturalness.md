@@ -229,3 +229,9 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   melody "does not go with the message": it takes over the English line's melody.
 - Next: Edge's melody (and syllable lengths) put on X-Voice (`bench/xv_melody.py`): distance from Edge's melody 2.2 -> 0.3 st
   (line 6) and 2.2 -> 0.6 st (line 10). Not rated yet.
+
+- Second blind page (12:33): X-Voice untouched, the take closest to Edge's melody of 6: sounds 2.0, accent 2.0, audio 2.0; with
+  Edge's melody put on it 2.0 / 1.0 / 1.0; melody and tempo 2.0 / 0.5 / 0.0; today's chain 1.5 / 1.5 / 1.5. So: choose among takes,
+  never bend the clip. "Accent" asked only whether it is natural Polish, NOT whether it matches the original (the owner, 12:41).
+- Choosing takes by Edge's melody is wrong for played lines ("They're coming to get you, Barbara"): there the actor's shape is the
+  model (`bench/build_xv.py model_of`). Distance to the actor on 52: Edge 4.2 st, best X-Voice take 1.7 st.

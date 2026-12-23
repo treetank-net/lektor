@@ -232,6 +232,35 @@ they are the hard examples missing here. It needs no ratings.
   round 2 and 3 had been preselected by the pitch shape or by hand, which makes good and bad takes harder to tell apart.
 - That the measures fail for everyone. His choice of "goes into the film" also weighs wording and faults.
 - How the measures do on professional dubs: only 7 lines of that kind.
+- How far the owner agrees with himself: that was never measured (no line was shown to him twice for this purpose), so we do not
+  know the highest agreement any measure could reach.
+- Whether he judges a clip alone at all. He says he may judge a line relative to its neighbours in the scene, and no measure of a
+  single clip sees the neighbours.
 
 Scripts: `bench/measure_feats.py`, `measure_natural.py`, `measure_pairs.py`, `measure_owner.py`, `measure_head.py`. Data and
 results: `~/.cache/lektor-bench/measure/`.
+
+## 8. The same-words test
+
+### 8.1 Rules, written on 2026-12-23 at 22:15, before any score existed
+
+- **Question:** given the original line, does the measure prefer the human translation over a neutral synthetic reading of the
+  *same words*, when both have gone through the same voice changer?
+- **Lines:** DRAL, English originals with Spanish and Japanese versions. A speaker needs at least 7 lines whose translated clip lasts 1 to 9 s.
+  Spanish: 7 speakers drawn at random (seed 1), up to 8 random lines each. Japanese: all lines of all four such speakers. DRAL has
+  no transcripts, so Whisper medium writes the words down. A line is left out if Whisper is unsure (mean log-probability of
+  -1 or lower) or hears fewer than 8 letters (Japanese: 5 characters). It is also left out if, after the voice changer, Whisper's text of
+  *either* version differs from the target text in more than 40 % of characters (Japanese 50 %, because spelling varies). Last, a
+  speaker left with fewer than 4 lines is dropped. About 40 lines per language are expected.
+- **Good version:** the human translation. **Poor version:** Edge reading the same text (Mexican Spanish or Japanese voice of the same
+  sex), with its speed set so that it lasts as long as the human clip. Both then go through Chatterbox VC with the
+  same voice sample and the same seed. The sample is made of other lines of that speaker, never the line itself.
+- **Primary measure:** cosine similarity to the original with the speaker's average removed, XLSR layer 9 plus HuBERT layer 24. The average is taken
+  separately for originals, human versions and synthetic versions. A constant difference between human and synthetic sound
+  is thus removed and cannot decide the result.
+- **Pass mark:** the share of lines where the human version wins has a 95 % interval (Wilson, over lines) entirely above 0.5 in
+  Spanish **and** in Japanese. Anything else is a failure. Lines of one speaker are not independent, so an interval over speakers is reported too.
+- **Secondary, reported whatever they show:** each model alone; one common average for both versions; voice kept.
+- **Controls:** length only; pitch shape; wider melody wins; and the primary measure against a *wrong* original of the same
+  speaker, which should give about 0.5. If it does not, the measure likes human clips in general, not the matching delivery.
+- One seed, one attempt. Anything added later is labelled exploratory.

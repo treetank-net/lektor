@@ -1,6 +1,6 @@
 """X-Voice (Polish text spoken directly in the actor's cloned voice, no voice conversion) from a manifest, on jmpc.
 (venv/xv) xvoice_run.py IN_DIR OUT_DIR
-IN_DIR/manifest.json: {"items": [{ref, ref_text, ref_lang, text, dur (s, speech length or null), seed, out}]}
+IN_DIR/manifest.json: {"items": [{ref, ref_text, ref_lang, text, dur (s, speech length or null), seed, out, cfg?, cfg2?}]}  cfg = pull towards the sample, cfg2 = towards the text
 Libraries used only for training or for Asian languages are replaced with stubs. espeak-ng is a private build of the
 commit X-Voice pins (ext/espeak); its own prepare_ipa.sh is not used: it needs root and deletes the system copy."""
 import json, os, sys, time, types
@@ -81,7 +81,7 @@ for it in json.load(open(src / "manifest.json"))["items"]:
     torch.manual_seed(it["seed"])
     w, sr, _ = U.infer_xvoice_process(
         str(src / it["ref"]), it["ref_text"].strip() + " ", [it["text"]], rl, [[("pl", it["text"])]], "ipa_v6", tok,
-        model, voc, ids, nfe_step_value=it.get("steps", 32), cfg_strength_value=3.0, layered=True, cfg_strength2_value=4.0,
+        model, voc, ids, nfe_step_value=it.get("steps", 32), cfg_strength_value=it.get("cfg", 3.0), layered=True, cfg_strength2_value=it.get("cfg2", 4.0),
         fix_duration_value=n + it["dur"] if it.get("dur") else None, post_processing=True, device_name=dev)
     w = w[0] if isinstance(w, list) else w
     sf.write(str(f), w, sr)

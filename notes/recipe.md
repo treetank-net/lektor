@@ -19,3 +19,21 @@ what is left, not one number for "good".
 
 Test for another language without the owner: same scene, same rules, nothing tuned, one native speaker marks only the lines that bother
 them. If most lines pass as they did in Polish, the recipe carries over.
+
+## Melody: how to give a flat line emotion (2026-12-24, worked out with the owner)
+
+Heard by one listener on five Polish lines, so a working hypothesis. It corrects rule 4: bending a finished clip hurt when the actor's whole curve was laid over it,
+but a few hills on the right syllables were "a big improvement".
+
+1. **Take first.** Choose an unhurried, clean take that has movement of its own. A bad take cannot be saved (56: the same hills irritated on the old clip, were "very good" on others).
+2. **Line.** One nearly straight line per phrase gives the direction: where the sentence is going. A new one starts at a comma or full stop where the voice jumps ("Barbara", "huh?").
+3. **Hills.** Emotion is the distance from that line: peaks AND valleys. Raising everything is not enough, though a higher voice adds drama. Aim at about the actor's own distance
+   (liked versions 0.8 to 1.9 of it, disliked mostly under half, one at 0.85).
+4. **Place.** The word with the same meaning as the one the actor stresses, on the syllable the target language stresses, unless the sentence naturally wants another word.
+5. **End.** An unstressed last syllable falls (Polish "dziec-ko"), even where the original ends on a stressed one ("child").
+6. **Kind of line.** Sing-song or teasing lines live by the line itself (52), ordinary emotion by the hills. Mark lines plain / emotional / put on; do not tune the strength on the last kind.
+7. **Limit.** Shifts over about 7 st start to sound distorted; then look for another take.
+8. **Tempo** is used for stress too and is not on the charts yet: syllables per second, and how much each syllable is longer than usual.
+
+For another language: 1 to 4, 6 and 8 should carry over; the stressed syllable (4), the fall of the end (5) and the numbers must be checked again.
+Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's distance, unlabelled.

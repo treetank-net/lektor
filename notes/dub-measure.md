@@ -335,3 +335,25 @@ themselves, not a dubbing actor. A flat reading is also a much worse rival than 
 5 st cap the sample moves differently only in 53 (3.8 -> 5.0) and 55 (4.6 -> 5.0); **no line's move changes by over 2 st**. The cap and the acceptance rule stay.
 Our own clip of 58, which the owner heard as good, was also measured wrongly: +0.1 -> +5.6 st. Praat's two pitch methods, both searched up to 800 Hz, agree on a peak of about 525 Hz. So it *does* sit high, and the earlier
 remark that it sounds good without height no longer holds.
+
+### 8.5 Blurring before measuring: result (exploratory, scored 2026-12-24 at 00:01) [ours]
+
+Settings as fixed in 8.2, same lines as 8.3. The cutoff rule gave 500 Hz (highest speaker's 99th percentile of pitch: 453 Hz). Share of lines where the human version wins.
+
+| | Spanish, 52 | Japanese, 37 |
+|---|---|---|
+| *primary measure, full sound* | *0.65 (0.52-0.77)* | *0.76 (0.60-0.87)* |
+| muffled at 500 Hz, same measure | 0.65 (0.52-0.77) | 0.73 (0.57-0.85) |
+| pitch curve blurred over 0.2 s (syllable) | 0.62 (0.48-0.74) | 0.62 (0.46-0.76) |
+| pitch curve, 0.5 s (word) | 0.71 (0.58-0.82) | 0.65 (0.49-0.78) |
+| pitch curve, 1.5 s (phrase) | 0.58 (0.44-0.70) | 0.68 (0.52-0.80) |
+| loudness curve, 0.2 s | 0.60 (0.46-0.72) | 0.49 (0.33-0.64) |
+| loudness curve, 0.5 s | 0.63 (0.50-0.75) | 0.54 (0.38-0.69) |
+| loudness curve, 1.5 s | 0.63 (0.50-0.75) | 0.51 (0.36-0.67) |
+
+- **Muffling loses almost nothing**: 34 against 34 lines and 27 against 28. It is the only one of the seven with an interval above 0.5 in both languages. So most of what
+  the measure uses survives below 500 Hz. That fits the owner's idea, but does not prove it: some of the vowels' own sound also lies below 500 Hz.
+- **It is not better than the full sound either**, so there is no reason to switch.
+- **Simple pitch curves come close** (0.58 to 0.71), with no width best in both languages. The differences between widths are far smaller than the intervals.
+- **Loudness curves**: weak in Spanish, at guessing in Japanese.
+- These are 14 extra comparisons; four have intervals above 0.5, and one could do so by luck.

@@ -588,3 +588,15 @@ version +14, +7.5, +8.5; louder where the melody stands above the line. A fall g
 He begins to hear some distortion, perhaps from a tired ear. Default 56c dramatic (shift -4 to +7 st; 56b -8 to +7). So hills work on 4 lines of 4 (55, 10, 60, 56), one listener, by hand.
 Chosen clips saved in `learn/owner/hills-20261224/` (55, 60, 56 b and c, 10 mild). To do with fresh ears: hear them inside the scene; check the distortion (try the voice
 refresher, or a take that needs less shifting); then an automatic version: important words from the Polish sentence, hills on their stressed syllables, a gentle fall, last syllable down.
+
+## What the picture means (2026-12-24 00:39-00:45, with the owner)
+
+- Distance from the blue line (5th to 95th percentile, st), actor / ours disliked / ours liked: 55 8 / 2 / 10; 58 7 / - / 11; 60 5 / 3 and 5 / 7-10; 10 5 / 5 / 8-10; 56 8 / 4 / 8.
+  Hypothesis found after the ratings, on 4 ordinary lines: ours must leave the line at least as far as the actor. To test blind on new lines: hills at 0.7, 1.0 and 1.3 of the actor's.
+  Against it: old 56 had 8 and irritated (bad take); 56c "almost perfect" has 3; 52 works by its line alone (3).
+- Place of the hills: the word with the same MEANING as the actor's (coming = idą, you = ciebie, acting, child), on its stressed Polish syllable, unless the Polish sentence prefers
+  another (10: "this" -> "nie zniesie"). This restores the rule withdrawn at 23:14, with that exception.
+- 54 and 56 are played unnaturally ON PURPOSE (Johnny teasing her): not to be used for setting the strength; mark lines as plain / emotional / put on.
+- The owner's edits of 52 and 54 are a SKETCH: he overdid the distortion and stretched the words on purpose, so that the melody could be drawn and read. So their length (4.0 s against
+  the actor's 2.4) and distortion are not his wish for the final clip. The blue line is often the melody itself, the hills are its notes, syllable by syllable.
+  Known in the literature as a superposition: a slow phrase part plus fast accents (Fujisaki's model of pitch).

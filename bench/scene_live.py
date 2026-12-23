@@ -17,6 +17,7 @@ import scene_full
 from scene_full import B, SR, T, VOC, rd, syl
 from scene_one import D as ONE, GLUED, KEEP, LEAD, NAMES, TAIL, db, pieces, place, speech_level, units
 LV = B / "learn/live"
+TOP = {"S0": 777, "S1": 500, "R": 500}  # pitch ceiling, Hz: 3 times the usual height, at least 500 (waves.py); her shouts pass 500
 FIXED = (*KEEP, "58")  # 58: the third build's own clip, which the owner heard as good (23 December); the same in both scenes
 NEW42 = "Pamiętasz, jak byliśmy tu kiedyś, jeszcze jako małe dzieci?"  # the owner: the old text left out part of the original
 
@@ -97,10 +98,10 @@ def pilotreport():
         print(a, len(v), np.round(np.nanmean(v, 0), 2))
 
 
-def liveliness(x):
+def liveliness(x, top=450):
     """Melody range, 5th to 95th percentile in semitones, after a 50 ms median filter (single-frame octave errors must not count)."""
     from scipy.signal import medfilt
-    f = parselmouth.Sound(np.asarray(x, float), SR).to_pitch(time_step=0.01, pitch_floor=70, pitch_ceiling=450).selected_array["frequency"]
+    f = parselmouth.Sound(np.asarray(x, float), SR).to_pitch(time_step=0.01, pitch_floor=70, pitch_ceiling=top).selected_array["frequency"]
     s = 12 * np.log2(medfilt(f, 5)[medfilt(f, 5) > 0])
     return float(np.percentile(s, 95) - np.percentile(s, 5)) if len(s) > 10 else 0.0
 
@@ -162,7 +163,7 @@ def pick():
         v, w, cut = float(e @ C[u[0][1]]), min([q for t, q in ws if not t.lower().startswith(NAMES)] or [0]), float(db(x)[-8:-2].max())
         why = [n for n, q in (("CUT", cut > -22), ("WORD", w < -3.5), ("GLUED", any(q > GLUED for q in lv)), ("LATE", stop > end + 0.15)) if q]
         cost = 3 * (1 - v) + max(-w - 2, 0) * 0.5 + (2 if cut > -22 else 0) + max(stop - end, 0) * 3 + sum(0.5 for q in lv if q > GLUED)
-        return {"f": str(f.relative_to(B)), "P": P, "at": at, "voice": round(v, 3), "word": round(w, 2), "range": round(liveliness(x), 1), "why": why, "cost": cost}
+        return {"f": str(f.relative_to(B)), "P": P, "at": at, "voice": round(v, 3), "word": round(w, 2), "range": round(liveliness(x, TOP[u[0][1]]), 1), "why": why, "cost": cost}
     end = lambda j: U0[j + 1][0][2] if j + 1 < len(U0) else 268.0
     old = {}
     for j, u in enumerate(U0):  # the third build's choice, by its own cost
@@ -288,8 +289,8 @@ def heights():
     from line_height import med
     U = [u for u in units() if u[0][1] in ("S0", "S1")]
     with ProcessPoolExecutor(2) as ex:
-        a = list(ex.map(med, [(None, u[0][2], u[-1][3]) for u in U]))
-        o = list(ex.map(med, [(ONE / f"pick/{int(u[0][0]):04d}.wav", 0, 0) for u in U]))
+        a = list(ex.map(med, [(None, u[0][2], u[-1][3], TOP[u[0][1]]) for u in U]))
+        o = list(ex.map(med, [(ONE / f"pick/{int(u[0][0]):04d}.wav", 0, 0, TOP[u[0][1]]) for u in U]))
     z = lambda v, s: float(np.nanmedian([q for q, u in zip(v, U) if u[0][1] == s]))
     R = {"zero": {s: z(o, s) for s in ("S0", "S1")}, "actor": {u[0][0]: round(float(q - z(a, u[0][1])), 1) for q, u in zip(a, U)},
          "third build": {u[0][0]: round(float(q - z(o, u[0][1])), 1) for q, u in zip(o, U)}}
@@ -304,13 +305,13 @@ POOLED_EN = {"6": "Well, if it really bugged you, Johnny, you wouldn't do it.", 
 
 def actor(u):
     from said import english, said
-    return said(parselmouth.Sound(rd(VOC, u[0][2], u[-1][3]), SR), english(" ".join(t[4] or POOLED_EN[t[0]] for t in u)))
+    return said(parselmouth.Sound(rd(VOC, u[0][2], u[-1][3]), SR), english(" ".join(t[4] or POOLED_EN[t[0]] for t in u)), TOP[u[0][1]])
 
 
 def ours(f, u):
     from abs_loop import words_of
     from said import said
-    return said(parselmouth.Sound(rd(f), SR), " ".join(" ".join(words_of(t[5])) for t in u))
+    return said(parselmouth.Sound(rd(f), SR), " ".join(" ".join(words_of(t[5])) for t in u), TOP[u[0][1]])
 
 
 def heights2():
@@ -368,7 +369,7 @@ def pilot2report():
                 x = rd(f)
                 e = K.emb(x, SR)
                 w = min([v for t, v in W[f.name]["words"] if not t.lower().startswith(NAMES)] or [0])
-                R[i, arm, q] = (float(med((f, 0, 0))) - H["zero"][s], float(e @ C[s]), float(e @ P[s]), w, liveliness(x))
+                R[i, arm, q] = (float(med((f, 0, 0, TOP[s]))) - H["zero"][s], float(e @ C[s]), float(e @ P[s]), w, liveliness(x, TOP[s]))
             print(i, s, arm, f"actor {H['actor'][i]:+.1f}, sample moved {shift(H['actor'][i]) if arm == 'up' else 0:+.1f}: height, voice (third build, film), word, range", *[[round(v, 2) for v in R[i, arm, q]] for q in range(2) if (i, arm, q) in R])
         print("   description only, while words are spoken: slope st/s and movement st, actor", two(actor(U[i])), "third build", two(ours(ONE / f"pick/{int(i):04d}.wav", U[i])),
               *[f"{arm}-{q} {two(ours(o / f'{int(i):04d}-{arm}-{q}.wav', U[i]))}" for arm in ("wide", "up") for q in range(2) if (i, arm, q) in R])

@@ -1,5 +1,5 @@
 """Pitch of a line only while words are spoken (the owner, 23 December, line 56: the scene's own sounds have pitch too). The rule of bench/wave_page.py:
-align the words, keep frames inside a word +-0.03 s. said(sound, text) -> dict(height: median pitch in semitones over 1 Hz, slope st/s, moves st)."""
+align the words, keep frames inside a word +-0.03 s. said(sound, text, pitch ceiling) -> dict(height: median pitch in semitones over 1 Hz, slope st/s, moves st)."""
 import re, sys
 from pathlib import Path
 import numpy as np
@@ -10,14 +10,15 @@ def english(t):
     return " ".join(re.sub(r"[^a-z' ]", " ", t.lower()).split())
 
 
-def said(snd, text):
+def said(snd, text, top=500):
     from abs_loop import analyse
     from melody_repr_weight import weight
+    from pitch_track import track
     nan = {"height": np.nan, "slope": np.nan, "moves": np.nan}
     if snd.xmax < 0.25:
         return nan
     a = analyse(snd, text)
-    t, hz, db = a["t"], a["hz"], a["db"]
+    t, hz, db = track(snd, top)
     m = np.zeros(len(t), bool)
     for p, e in a["words"]:
         m |= (t >= p - 0.03) & (t <= e + 0.03)

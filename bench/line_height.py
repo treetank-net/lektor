@@ -14,11 +14,11 @@ def med(job):
     from pitch_track import track
     from scene_full import VOC, SR, rd
     import parselmouth
-    f, a, b = job
+    f, a, b, *top = job  # top: pitch ceiling, Hz; her shouts pass 500 (line 60)
     s = parselmouth.Sound(rd(VOC, a, b), SR) if f is None else parselmouth.Sound(str(f)).convert_to_mono()
     if s.xmax < 0.25:
         return np.nan
-    t, hz, db = track(s)
+    t, hz, db = track(s, *top)
     k = (hz > 0) & (weight(db, t) > .4)
     return 12 * np.log2(np.median(hz[k])) if k.sum() >= 15 else np.nan
 
@@ -28,7 +28,8 @@ if __name__ == "__main__":
     U = [u for u in units() if u[0][1] in ("S0", "S1")]
     ids = [int(u[0][0]) for u in U]
     w = np.array([u[0][1] == "S0" for u in U])
-    jobs = [(None, u[0][2], u[-1][3]) for u in U] + [(B / f"learn/one/pick/{i:04d}.wav", 0, 0) for i in ids]
+    top = [777 if q else 500 for q in w]  # 3 times the usual height, at least 500, as in waves.py
+    jobs = [(None, u[0][2], u[-1][3], h) for u, h in zip(U, top)] + [(B / f"learn/one/pick/{i:04d}.wav", 0, 0, h) for i, h in zip(ids, top)]
     with ProcessPoolExecutor(3) as ex:
         v = np.array(list(ex.map(med, jobs)))
     a, o = v[:len(U)], v[len(U):]

@@ -19,8 +19,10 @@ and is always weaker.
    French, against 50 % by guessing. No training was needed for that; training on Spanish-English added nothing clear. On the
    owner's rounds of similar takes, the same measures did no better than guessing.
 4. **Simple combination (C): no gain that holds.** It was best on one question (10.7 of 14) and near guessing on the others.
-5. **Recommended:** a chain of cheap rejects, then a short list for a native ear. Before any learned measure is trusted, it must
-   pass a test with takes of the *same words* (section 6).
+5. **Same words, human against a flat synthetic reading (added 23 December, section 8): passed**, 34 of 52 lines in Spanish and 28 of 37 in Japanese. The measure
+   notices a flat reading more often than not. It still does not choose between similar takes.
+6. **Recommended:** a chain of cheap rejects, then a short list for a native ear. Before any learned measure is trusted, it must
+   pass a test with takes of the *same words* (section 6); it has now passed the easy form of it, against a flat reading.
 
 ## 1. What is published
 
@@ -288,3 +290,48 @@ the Gaussian (4 standard deviations). This replaces the unweighted smoothing wit
 Reason: in one X-Voice clip of line 54 the pitch dips by about 4.5 semitones for about 50 ms inside the closure of a "d", some 13 dB quieter than the vowels
 around it. The dip is real in the signal, the owner cannot hear it, and an unweighted curve treats it as melody. The weighting needs no
 aligner, so it works in any language. The control "pitch shape" stays as it was. Loudness curves are not affected.
+
+### 8.3 Result, scored on 2026-12-23 at 23:43 [ours]
+
+**Passed in both languages.** Share of lines where the measure prefers the human version; 0.5 is guessing, higher is better. Brackets: 95 % interval over lines.
+
+| Measure | Spanish, 52 lines, 7 speakers | Japanese, 37 lines, 4 speakers |
+|---|---|---|
+| **primary: both models, voice removed** | **34 = 0.65 (0.52-0.77)** | **28 = 0.76 (0.60-0.87)** |
+| the same, interval over speakers | 0.56-0.75 | 0.63-0.83 (only 4 speakers) |
+| XLSR alone | 0.67 (0.54-0.79) | 0.81 (0.66-0.91) |
+| HuBERT alone | 0.69 (0.56-0.80) | 0.62 (0.46-0.76) |
+| one common average for both versions | 0.69 (0.56-0.80) | 0.65 (0.49-0.78) |
+| voice kept (can hear which one is synthetic) | 0.92 (0.82-0.97) | 0.84 (0.69-0.92) |
+| control: length only | 0.38 (0.27-0.52) | 0.54 (0.38-0.69) |
+| control: pitch shape | 0.64 (0.50-0.75) | 0.61 (0.45-0.75) |
+| control: the wider melody wins | 0.40 (0.28-0.54) | 0.46 (0.31-0.62) |
+| control: wrong originals, average of all others | 0.35 (0.23-0.48) | 0.24 (0.13-0.40) |
+
+- **The Spanish pass is narrow**: the interval starts at 0.52. The measure is wrong on about one line in three there, one in four in Japanese.
+- **The control with wrong originals did not give the 0.5 announced in 8.1, because it was badly designed.** Once the speaker's average is removed, a line's likeness to
+  all other originals together is the mirror image of its likeness to its own. The control therefore repeats the main result upside down and
+  proves nothing. *Exploratory replacement, chosen after seeing this:* shuffle the originals among the lines of each speaker, 20 000 times. The average rate is then 0.50,
+  and a result as good as the real one comes up in 2.1 % of shuffles in Spanish and 0.14 % in Japanese. So the right original matters.
+- **Length does not explain it**: the synthetic version lasted 0.86 to 1.04 of the human one (5th to 95th percentile). Nor does a wider melody.
+- **Left out: 6 of 95 lines** (2 Spanish, 4 Japanese), all because Whisper lost the words of the *human* version after the voice changer, never the synthetic one.
+  All 178 clips that were scored passed Whisper's word check. Nobody listened to them.
+- **Pitch limit**: pitch was searched up to 500 Hz. Some frame lies between 450 and 500 Hz in 40 of 156 Spanish and 31 of 111 Japanese clips; over 5 % of the voiced frames
+  do in 4 and 4. This touches only the pitch rows, not the primary measure.
+
+**What it shows.** With the words, the voice and the length held equal, the measure still tells a person re-enacting the line from a neutral reading more often than not, in
+two languages, without ratings or training.
+
+**What it does not show.** That it can choose between two similar takes: on the owner's rounds 2 and 3 such measures were at guessing (section 4), and nothing here changes that.
+That it hears good acting: it hears a delivery *like the original*, which may include pauses, hesitations and stress. Both speakers here are the same person repeating
+themselves, not a dubbing actor. A flat reading is also a much worse rival than the takes we choose from.
+
+**Consequence.** By the rule in section 6 the route is not dropped. It may be used to flag flat takes, still not to name the winner. Training on such pairs is the next step it allows; not started.
+
+### 8.4 Correction to the pitch tracker for part B, 2026-12-23 at 23:53, before any clip of the height pilot existed
+
+`bench/pitch_track.py` looked for pitch only up to 500 Hz, and Barbra goes higher when she shouts (about 570 Hz in line 60). Her ceiling is now 777 Hz, three times her usual
+259 Hz; Johnny's stays 500. Her usual height does not change. The actress's height: 53 +3.8 -> +5.8 st, 55 +4.6 -> +5.2, 58 +6.9 -> +8.5, 60 +7.4 -> +9.7, 16 and 40 by 0.2 or less. With the
+5 st cap the sample moves differently only in 53 (3.8 -> 5.0) and 55 (4.6 -> 5.0); **no line's move changes by over 2 st**. The cap and the acceptance rule stay.
+Our own clip of 58, which the owner heard as good, was also measured wrongly: +0.1 -> +5.6 st. Three trackers agree on a peak of about 525 Hz. So it *does* sit high, and the earlier
+remark that it sounds good without height no longer holds.

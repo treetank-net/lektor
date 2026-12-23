@@ -436,7 +436,7 @@ small = under 0.75 of his range):
 
 The full generation of the new scene was stopped at 6 of 168 clips (kept in `learn/live/vc-out`). First a pilot, on 2026-12-24 after 08:00:
 
-- Six speeches: 55, 56, 58, 59 (actor 4.6 to 6.9 st above his or her median) and two calm ones as a control, 10 and 38 (actor 3.5 and 4.6 st below).
+- Six speeches: 55, 56, 58, 59 (actor 5.2 to 8.5 st above his or her median with the corrected pitch ceiling) and two calm ones as a control, 10 and 38 (actor 3.5 and 4.6 st below).
 - Two ways, 2 takes each with the same seeds, 24 clips: the stretched sample, and the same sample also moved by the actor's height for that speech.
   PSOLA touches the sample only. The move is at most 5 st either way; heights over 10 st (speeches 1 and 50) count as tracking errors and give no move.
 - Height = median pitch of a clip against the character's median in the third build, as in `bench/line_height.py`.
@@ -488,7 +488,8 @@ Stress should come from what the Polish sentence means ("nie zniesie"), not from
 - 58 joins the clips that are the same in both scenes: 6, 20, 27, 52, 54, 57 (the owner's own) and 58 (the third build's). It stays in the height pilot as a measurement.
 - 60 is added to the pilot with both samples (4 clips, 28 in all). For every pilot take, the slope and movement of `bench/slope_moves.py` are printed next to the
   actor's. Both are description only; the acceptance rule is unchanged and uses the same six speeches.
-- 58 sits 5 st below the actor's height and still sounds good to the owner. So a pass means only that the height can be reached without losing the voice or words. It
+- ~~58 sits 5 st below the actor's height and still sounds good to the owner.~~ Wrong, found at 23:53: with the higher pitch ceiling our 58 sits at +5.6 st (actor +8.5), see
+  `notes/dub-measure.md` 8.4. Still, a pass means only that the height can be reached without losing the voice or words. It
   does not show better acting; the blind comparison of the scenes decides that.
 
 Curves redrawn for him (23:20, `bench/wave_page.py`, page `listen/fale/index.html`): consonants bridged, one smooth wave, the steady fall as a line, the

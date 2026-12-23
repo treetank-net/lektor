@@ -265,6 +265,8 @@ results: `~/.cache/lektor-bench/measure/`.
   speaker, which should give about 0.5. If it does not, the measure likes human clips in general, not the matching delivery.
 - One seed, one attempt. Anything added later is labelled exploratory.
 
+Drawn before scoring: 54 Spanish lines (7 speakers) and 41 Japanese lines (4 speakers); Whisper's transcript was usable for all 95.
+
 ### 8.2 Blurring before measuring: exploratory, settings written on 2026-12-23 at 22:12, before any score existed
 
 The owner's idea: melody is the coarse layer and articulation the detail, so blur the detail away on the original and on each

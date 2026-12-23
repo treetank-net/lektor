@@ -90,7 +90,7 @@ def synth():
         for _ in range(4):
             if p.exists() and p.stat().st_size > 1000:
                 break
-            subprocess.run([sys.executable, "-m", "edge_tts", "--voice", VOICE[q["set"], q["sex"]], f"--rate={rate:+d}%", "--text", W[q["id"]]["text"],
+            subprocess.run([str(M.parent / "venv/edge/bin/python"), "-m", "edge_tts", "--voice", VOICE[q["set"], q["sex"]], f"--rate={rate:+d}%", "--text", W[q["id"]]["text"],
                             "--write-media", str(p)], capture_output=True)
         return load(p)
 

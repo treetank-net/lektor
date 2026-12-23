@@ -95,3 +95,8 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 17:48-19:03 third build: three parts (1650, ~1650, 1168 s), 88 clips, Encode 8ec9653e resumed 18:15:35, 18:43:33, 19:03:32.
 - 19:04 `handx` (6 clips), 154 s, Encode resumed 19:06:44. 19:0x-19:36 `one2` (36 clips), Encode resumed 19:36:49 (safety timers stopped).
 - 22:10 livelier-takes pilot (`learn/livep`, X-Voice, 18 clips) + word scores, 712 s, Encode 8ec9653e resumed 22:22:51 (state: queued; safety timer stopped).
+- 22:28 first livelier takes (`learn/live`, X-Voice), stopped by hand after 2.5 min (4 clips) to let the same-words test go first; Encode 8ec9653e resumed 22:31:12 with `--resume-pending`, safety timer gone.
+- 22:31 same-words test (`learn/same`, Chatterbox VC, 190 clips): out of GPU memory after 64, 282 s, Encode 8ec9653e resumed 22:36:39 (safety timer stopped).
+- 22:36 a second livelier-takes run was started by mistake of order and stopped at once, Encode resumed 22:37:00.
+- 22:37 same-words test, the remaining clips in fresh processes (a first try ended in 0 s on a shell mistake); see the night log for the times, Encode 8ec9653e resumed after each (checked), safety timers stopped.
+- 22:44 livelier takes (`learn/live`), stopped by hand after 2 min on the coordinator's request (6 of 168 clips exist), Encode 8ec9653e resumed 22:47:03 (state: queued; safety timer gone). Next jmpc run after 08:00.

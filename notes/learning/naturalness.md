@@ -431,3 +431,17 @@ small = under 0.75 of his range):
 - It does not predict what the owner corrects. Left alone: 3 of 7 with a good shape, 3 of 7 with another shape. "Good as it is" went to 6, whose
   shape is not the actor's. So copying the gesture is not a goal in itself.
 - Three-wave fits (57, 59) are unreliable; the fit of his edit of 59 runs away (47 st) over a hole.
+
+## Livelier sample plus height: pilot and rule (2026-12-23 22:52, written before any of its takes existed; `bench/scene_live.py pilot2`)
+
+The full generation of the new scene was stopped at 6 of 168 clips (kept in `learn/live/vc-out`). First a pilot, on 2026-12-24 after 08:00:
+
+- Six speeches: 55, 56, 58, 59 (actor 4.6 to 6.9 st above his or her median) and two calm ones as a control, 10 and 38 (actor 3.5 and 4.6 st below).
+- Two ways, 2 takes each with the same seeds, 24 clips: the stretched sample, and the same sample also moved by the actor's height for that speech.
+  PSOLA touches the sample only. The move is at most 5 st either way; heights over 10 st (speeches 1 and 50) count as tracking errors and give no move.
+- Height = median pitch of a clip against the character's median in the third build, as in `bench/line_height.py`.
+- Accepted only if all hold: on the four high speeches the moved sample gives a mean height at least 2 st above the stretched one, and nearer the goal
+  (the capped actor's height); voice likeness to the character's third-build average drops by at most 0.05 on average over the six speeches, and by at most
+  0.15 on any one; at most one more take with a word below -3.5.
+- If it passes, the new version is one combined method, "livelier sample + height". The blind comparison of scenes will not tell the two apart.
+  If it fails, the stretched sample alone is used, as planned. The rule for picking takes stays as written above.

@@ -1,6 +1,8 @@
 """Livelier takes for the whole scene, one fixed voice per character (after scene_one.py; nothing there is changed).
 (venv/od) scene_live.py pilot BENCH_DIR -> learn/livep/vc-in: three ways to a livelier reading, six speeches
           scene_live.py pilotreport BENCH_DIR
+          scene_live.py heights BENCH_DIR  -> learn/live/heights.json: the actor's height per speech, and our own zero per character
+          scene_live.py pilot2 | pilot2report BENCH_DIR -> learn/liveh: the stretched sample against the same sample moved to the actor's height
           scene_live.py prep BENCH_DIR ARM -> learn/live/vc-in: 4 takes of every speech (the owner's own clips and the radio stay as they are)
           scene_live.py pick BENCH_DIR     -> learn/live/pick, pick.json (rule: see pick)
           scene_live.py mixes BENCH_DIR one -> learn/live/mix/{old,new}: both builds through one and the same mixer, equal loudness
@@ -21,14 +23,14 @@ PILOT = ("10", "26", "33", "14", "31", "47")
 N = lambda x: x / np.sqrt(np.mean(x ** 2))
 
 
-def widen(x, k):
-    """The same voice sample with its melody stretched K times around its median (PSOLA), nothing else changed."""
+def widen(x, k, up=0.0):
+    """The same voice sample with its melody stretched K times around its median and moved by UP semitones (PSOLA), nothing else changed."""
     s = parselmouth.Sound(x, SR)
     m = parselmouth.praat.call(s, "To Manipulation", 0.01, 70, 450)
     t = parselmouth.praat.call(m, "Extract pitch tier")
     f = s.to_pitch(pitch_floor=70, pitch_ceiling=450).selected_array["frequency"]
     med = float(np.median(f[f > 0]))
-    parselmouth.praat.call(t, "Formula", f"{med} * (self / {med}) ^ {k}")
+    parselmouth.praat.call(t, "Formula", f"{med * 2 ** (up / 12)} * (self / {med}) ^ {k}")
     parselmouth.praat.call([m, t], "Replace pitch tier")
     return parselmouth.praat.call(m, "Get resynthesis (overlap-add)").values[0]
 
@@ -110,6 +112,10 @@ def prep():
     arm, O = sys.argv[3], LV / "vc-in"
     O.mkdir(parents=True, exist_ok=True)
     shutil.copytree(B / "learn/livep/vc-in/ref", O / "ref", dirs_exist_ok=True)
+    if arm == "up":  # its own folder of takes: run "prep B up" only after pilot2report says PASS
+        O = B / "learn/liveup/vc-in"
+        (O / "ref").mkdir(parents=True, exist_ok=True)
+        high_refs(O, [u[0][0] for u in units() if u[0][1] != "R" and u[0][0] not in KEEP])
     who = {t[0]: t for t in T}
     base = [x for x in json.load(open(ONE / "vc-in/manifest.json"))["items"] if x["seed"] == 0 and "/R." not in x["ref"]]
     items = []
@@ -121,6 +127,8 @@ def prep():
                 x |= {"text": NEW42, "dur": round(syl(NEW42) / 5.6 + LEAD + TAIL, 2)}
             if "wide" in arm:
                 x["ref"] = f"ref/{s}-wide.wav"
+            if arm == "up":
+                x["ref"] = f"ref/{s}-up{i}.wav"
             if "free" in arm:
                 x |= {"cfg": 1.2, "cfg2": 2.5}
             if "play" in arm:
@@ -130,6 +138,7 @@ def prep():
     print(len(items), "clips")
 
 
+SRC = B / "learn/liveup/vc-out" if (B / "learn/liveup/vc-out/stt.json").exists() else LV / "vc-out"
 MAXRANGE = 18  # above the owner's own widest edit (18.4 st): a tracking error or a broken voice
 
 
@@ -139,7 +148,7 @@ def pick():
     after the next speech starts, its voice is at most 0.05 further from the character's centre in the third build than the
     third build's own take, and its range is at most MAXRANGE. Of the clean takes and the third build's take, the liveliest wins."""
     from spk_sim import Spk
-    K, E1, W1, W = Spk(B), np.load(ONE / "vc-out-voice.npz"), json.load(open(ONE / "vc-out/stt.json")), json.load(open(LV / "vc-out/stt.json"))
+    K, E1, W1, W = Spk(B), np.load(ONE / "vc-out-voice.npz"), json.load(open(ONE / "vc-out/stt.json")), json.load(open(SRC / "stt.json"))
     U0 = units()
     who = {f"{int(u[0][0]):04d}": u[0][1] for u in U0}
     C = {s: (lambda m: m / np.linalg.norm(m))(np.mean([E1[f] for f in E1.files if who[f[:4]] == s and f in W1], 0)) for s in ("S0", "S1", "R")}
@@ -169,7 +178,7 @@ def pick():
         if i not in old:
             continue
         o = old[i]
-        c = [rate(f, u, end(j), W[f.name]["words"], K.emb(rd(f), SR)) for f in sorted((LV / "vc-out").glob(f"{int(i):04d}-*.wav"))]
+        c = [rate(f, u, end(j), W[f.name]["words"], K.emb(rd(f), SR)) for f in sorted((SRC).glob(f"{int(i):04d}-*.wav"))]
         for z in c:
             z["why"] += [n for n, q in (("VOICE", z["voice"] < o["voice"] - 0.05), ("RANGE", z["range"] > MAXRANGE)) if q]
         clean = [z for z in c if not z["why"]]
@@ -264,6 +273,80 @@ def page():
     json.dump({"drawn": datetime.datetime.now().isoformat(timespec="seconds"), **{f"wersja{k}": n for k, n in enumerate(order, 1)}}, open(LV / "key.json", "w"))
     shutil.copy(Path(__file__).with_name("scene_live.html"), O / "index.html")
     print("page", O / "index.html")
+
+
+HIGH, CALM = ("55", "56", "58", "59"), ("10", "38")
+CAP, IGNORE = 5.0, 10.0  # the sample moves at most this far (st); an actor's height beyond IGNORE is taken for a tracking error
+
+
+def heights():
+    """bench/line_height.py's measure: median pitch of a speech against the median over the character's speeches."""
+    from concurrent.futures import ProcessPoolExecutor
+    from line_height import med
+    U = [u for u in units() if u[0][1] in ("S0", "S1")]
+    with ProcessPoolExecutor(2) as ex:
+        a = list(ex.map(med, [(None, u[0][2], u[-1][3]) for u in U]))
+        o = list(ex.map(med, [(ONE / f"pick/{int(u[0][0]):04d}.wav", 0, 0) for u in U]))
+    z = lambda v, s: float(np.nanmedian([q for q, u in zip(v, U) if u[0][1] == s]))
+    R = {"zero": {s: z(o, s) for s in ("S0", "S1")}, "actor": {u[0][0]: round(float(q - z(a, u[0][1])), 1) for q, u in zip(a, U)},
+         "third build": {u[0][0]: round(float(q - z(o, u[0][1])), 1) for q, u in zip(o, U)}}
+    LV.mkdir(parents=True, exist_ok=True)
+    json.dump(R, open(LV / "heights.json", "w"), indent=1)
+    print({i: (h, round(shift(h), 1)) for i, h in R["actor"].items()})
+
+
+def shift(h):
+    return 0.0 if not np.isfinite(h) or abs(h) > IGNORE else float(np.clip(h, -CAP, CAP))
+
+
+def high_refs(O, ids):
+    H, who = json.load(open(LV / "heights.json"))["actor"], {t[0]: t[1] for t in T}
+    for i in ids:
+        save_ref(O / f"ref/{who[i]}-up{i}.wav", widen(rd(ONE / f"vc-in/ref/{who[i]}.wav")[:-int(0.35 * SR)], 1.5, shift(H[i])))
+
+
+def pilot2():
+    O, who = B / "learn/liveh/vc-in", {t[0]: t[1] for t in T}
+    (O / "ref").mkdir(parents=True, exist_ok=True)
+    for s in ("S0", "S1"):
+        shutil.copy(B / f"learn/livep/vc-in/ref/{s}-wide.wav", O / "ref")
+    high_refs(O, HIGH + CALM)
+    base = {x["out"][:4]: x for x in json.load(open(ONE / "vc-in/manifest.json"))["items"] if x["seed"] == 0}
+    items = [{**base[f"{int(i):04d}"], "seed": 200 + q, "ref": f"ref/{who[i]}-{'wide' if arm == 'wide' else 'up' + i}.wav", "out": f"{int(i):04d}-{arm}-{q}.wav"}
+             for q in range(2) for i in HIGH + CALM for arm in ("wide", "up")]
+    (O / "manifest.json").write_text(json.dumps({"items": items}, ensure_ascii=False))
+    print(len(items), "clips")
+
+
+def pilot2report():
+    """Acceptance rule: notes/learning/naturalness.md, "Livelier sample plus height"."""
+    from line_height import med
+    from spk_sim import Spk
+    K, P, H, o = Spk(B), np.load(B / "learn/spk-profile.npz"), json.load(open(LV / "heights.json")), B / "learn/liveh/vc-out"
+    W, E1, who = json.load(open(o / "stt.json")), np.load(ONE / "vc-out-voice.npz"), {f"{int(t[0]):04d}": t[1] for t in T}
+    C = {s: (lambda m: m / np.linalg.norm(m))(np.mean([E1[f] for f in E1.files if who[f[:4]] == s], 0)) for s in ("S0", "S1")}
+    R = {}
+    for i in HIGH + CALM:
+        s = who[f"{int(i):04d}"]
+        for arm in ("wide", "up"):
+            for q in range(2):
+                f = o / f"{int(i):04d}-{arm}-{q}.wav"
+                x = rd(f)
+                e = K.emb(x, SR)
+                w = min([v for t, v in W[f.name]["words"] if not t.lower().startswith(NAMES)] or [0])
+                R[i, arm, q] = (float(med((f, 0, 0))) - H["zero"][s], float(e @ C[s]), float(e @ P[s]), w, liveliness(x))
+            print(i, s, arm, f"actor {H['actor'][i]:+.1f}, sample moved {shift(H['actor'][i]) if arm == 'up' else 0:+.1f}: height, voice (third build, film), word, range", *[[round(v, 2) for v in R[i, arm, q]] for q in range(2)])
+    m = lambda ids, arm, k: np.array([np.nanmean([R[i, arm, q][k] for q in range(2)]) for i in ids])
+    goal = np.array([shift(H["actor"][i]) for i in HIGH])
+    up, wide = m(HIGH, "up", 0), m(HIGH, "wide", 0)
+    dv = m(HIGH + CALM, "up", 1) - m(HIGH + CALM, "wide", 1)
+    lost = [sum(R[i, a, q][3] < -3.5 for i in HIGH + CALM for q in range(2)) for a in ("wide", "up")]
+    ok = {"height: high lines at least 2 st above the stretched sample": float((up - wide).mean()) >= 2,
+          "height: nearer the goal": float(np.abs(up - goal).mean()) < float(np.abs(wide - goal).mean()),
+          "voice: mean loss at most 0.05": float(dv.mean()) >= -0.05, "voice: no speech loses over 0.15": float(dv.min()) >= -0.15,
+          "words: at most one more bad take": lost[1] <= lost[0] + 1}
+    print("height gain", np.round(up - wide, 1), "voice change", np.round(dv, 2), "bad takes", lost)
+    print(*[f"{'yes' if v else 'NO '} {k}" for k, v in ok.items()], "PASS" if all(ok.values()) else "FAIL: the stretched sample alone is used", sep="\n")
 
 
 if __name__ == "__main__":

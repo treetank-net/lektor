@@ -29,9 +29,9 @@ def wave(snd, med, ws):
     cut = np.where((np.diff(y[k]) ** 2 > 25) | (np.diff(k) > 6))[0] + 1       # pieces between jumps and holes
     P = [p for p in np.split(k, cut) if len(p) >= 3] or [k]
     keep = []
-    for i, p in enumerate(P):  # a short piece far from both neighbours is a tracker's slip, not melody
+    for i, p in enumerate(P):  # a short piece about an octave from its neighbours is a tracker's slip; any other jump is real (owner, 23:24: "they're" in 56 was lost)
         nb = [np.median(y[P[j]]) for j in (i - 1, i + 1) if 0 <= j < len(P) and len(P[j]) > len(p)]
-        if not (len(p) < 10 and nb and all(abs(np.median(y[p]) - m) > 6 for m in nb)):
+        if not (len(p) < 10 and nb and all(10.5 < abs(np.median(y[p]) - m) < 13.5 for m in nb)):
             keep.append(p)
     k = np.concatenate(keep); x, v, u = t[k], y[k], w[k]
     g = np.arange(x[0], x[-1] + .005, .01)
@@ -73,16 +73,19 @@ def svg(q, wl, dur, vowels):
         P = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j], c[i:j])); L = f"{X(g[j-1]):.1f},{Y(a*g[j-1]+b):.1f} {X(g[i]):.1f},{Y(a*g[i]+b):.1f}"
         s += f'<polygon points="{P} {L}" class="f"/><polyline points="{P}" class="m"/>'
     s += f'<line x1="{X(g[0]):.1f}" y1="{Y(a*g[0]+b):.1f}" x2="{X(g[-1]):.1f}" y2="{Y(a*g[-1]+b):.1f}" class="s"/>'
-    at = -99
+    at = -99; miss = []
     for ch, p, first in ls:  # letters keep their time, but never overlap
         at = max(X(p), at + (12 if first else 9.5))
-        s += f'<text x="{at:.1f}" y="{max(Y(np.interp(p, g, c)) - 11, 13):.1f}" class="{"v" if ch in vowels else "c"}">{html.escape(ch)}</text>'
+        no = ch in vowels and np.interp(p, g, gap, left=9, right=9) > .05  # a vowel whose pitch could not be measured
+        miss += [ch] * int(no)
+        s += f'<text x="{at:.1f}" y="{max(Y(np.interp(p, g, c)) - 11, 13):.1f}" class="{"n" if no else "v" if ch in vowels else "c"}">{html.escape(ch)}</text>'
     for w, p, e in ws:
         s += f'<line x1="{X(p):.1f}" x2="{X(e):.1f}" y1="{H - 30}" y2="{H - 30}" class="w"/>'
     last = -99
     for w, p, e in ws:
         x = (X(p) + X(e)) / 2; low = x - last < 4.2 * len(w) + 14; last = x if not low else -99
         s += f'<text x="{x:.0f}" y="{H - (4 if low else 17)}">{html.escape(w)}</text>'
+    log.append(("  vowels without a curve:", len(miss), "of", sum(q[0] in vowels for q in ls), "".join(miss)))
     return f'<svg viewBox="0 0 {W} {H}">{s}</svg>'
 
 
@@ -108,8 +111,8 @@ for i in SAY:
 (O / "index.html").write_text(f"""<!DOCTYPE html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Fale melodii</title><style>
 :root{{color-scheme:light dark;--me:light-dark(#c2410c,#fb923c);--s:light-dark(#2563eb,#7aa8ff);--l:light-dark(#ddd,#444)}}body{{max-width:1080px;margin:auto;padding:20px;font:16px/1.5 system-ui}}
 .g{{display:grid;gap:14px}}svg{{width:100%;display:block;margin:6px 0;border:1px solid var(--l);border-radius:6px}}svg text{{font-size:12.5px;stroke:none;text-anchor:middle;fill:currentColor}}
-.v{{font-weight:800;font-size:15px!important}}.c{{opacity:.6}}.w{{stroke:light-dark(#aaa,#777);stroke-width:2}}.m{{fill:none;stroke:var(--me);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}}.f{{fill:var(--me);opacity:.25}}.s{{stroke:var(--s);stroke-width:2}}.z{{stroke:light-dark(#888,#999);stroke-dasharray:4 5}}
+.v{{font-weight:800;font-size:15px!important}}.c{{opacity:.6}}.n{{font-weight:800;font-size:15px!important;opacity:.35;text-decoration:underline dotted}}.w{{stroke:light-dark(#aaa,#777);stroke-width:2}}.m{{fill:none;stroke:var(--me);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}}.f{{fill:var(--me);opacity:.25}}.s{{stroke:var(--s);stroke-width:2}}.z{{stroke:light-dark(#888,#999);stroke-dasharray:4 5}}
 button{{font:inherit;padding:4px 12px;border:1px solid var(--l);border-radius:6px;background:none;color:inherit;cursor:pointer}}section{{border-top:1px solid var(--l);margin-top:22px}}h2{{font-size:19px;margin:14px 0 0}}p{{margin:4px 0 10px}}small{{opacity:.8}}</style>
-<h1>Fale melodii</h1><p><b style="color:var(--me)">Pomarańczowa fala</b> to melodia bez cichych spółgłosek. <b style="color:var(--s)">Niebieska prosta</b> to ogólny zjazd lub wzrost. Wypełnienie między nimi to ruch góra-dół: im go więcej, tym żywiej. Przerywana linia to zwykła wysokość głosu tej postaci. Przerwa w fali to pauza. Litery stoją tam, gdzie je słychać: samogłoski grubo, spółgłoski blado. Liczby są w półtonach.</p>{out}
+<h1>Fale melodii</h1><p><b style="color:var(--me)">Pomarańczowa fala</b> to melodia bez cichych spółgłosek. <b style="color:var(--s)">Niebieska prosta</b> to ogólny zjazd lub wzrost. Wypełnienie między nimi to ruch góra-dół: im go więcej, tym żywiej. Przerywana linia to zwykła wysokość głosu tej postaci. Przerwa w fali to pauza. Litery stoją tam, gdzie je słychać: samogłoski grubo, spółgłoski blado. Blada, podkreślona samogłoska: głos za cichy lub zbyt szorstki, żeby zmierzyć wysokość. Liczby są w półtonach.</p>{out}
 <script>let a;function p(f){{if(a)a.pause();a=new Audio(f);a.play()}}</script></html>""")
 for r in log: print(*r)

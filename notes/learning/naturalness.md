@@ -499,3 +499,9 @@ Seen on the page: ours starts high and slides down in 55, 56, 58 and 10, where t
 Fault found by the owner (23:22): the wave of 56 began with the scene's own sound before the first word. `wave_page.py` now looks only while words are
 spoken. Of the 16 curves only the actor's 56 changed: slope -10.5 st/s (ours -13.8), movement 6.9 (4.0). So the fall in 56 is NOT much steeper than the actor's; what is
 missing is his rise on "you" and the height (+6.9 / -0.7). `line_height.py` and `slope_moves.py` still take the whole cut, noise included.
+
+Second fault found by the owner (23:24): "they're" in 56 had no curve. My filter for tracker slips dropped every short piece over 6 st from its neighbours,
+so it removed real jumps. Now only pieces 10.5 to 13.5 st away (about an octave) go. The two entries above are superseded: 56 actor slope -2.8, movement 8.0
+(ours -13.8, 4.0): low "they're", up on "coming", down on "for", up on "you", as he described by ear. Also changed: 58 actor slope -10.9; 60 actor slope -9.9,
+movement 3.4; 38 ours movement 12.1 (was 6.4): the peak on "spo-" had been lost. Vowels still without a curve: 9 of 173, now drawn pale, among them "she" in 10,
+which he hears as stressed. Slope of a short line swings with every such choice; trust the drawing and the ear more than that number.

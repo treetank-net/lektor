@@ -1,5 +1,5 @@
 """Put the chosen Polish lines into the film: the actor's voice is taken out only while a Polish line plays, background and all
-other lines stay. (venv/od) scene_mix.py BENCH_DIR -> listen/scena/{scena.mp4,index.html}"""
+other lines stay. (venv/od) scene_mix.py BENCH_DIR -> listen/scena/{scena-pl.mp4,index.html}"""
 import html, json, subprocess, sys
 from pathlib import Path
 import numpy as np, parselmouth
@@ -65,8 +65,8 @@ print("peak", round(float(np.abs(mix).max()), 2))
 mix *= min(1, 0.95 / np.abs(mix).max())
 parselmouth.Sound(mix, SR).save(str(OUT / "mix.wav"), "WAV")
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(T0), "-to", str(T1), "-i", str(B / "clips/notld-dvd/scene-2m-8m.mp4"), "-ss", str(T0),
-                "-to", str(T1), "-i", str(OUT / "mix.wav"), "-map", "0:v", "-map", "1:a", "-map", "0:a", "-c:v", "libx264", "-crf", "23", "-preset",
-                "veryfast", "-threads", "6", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(OUT / "scena.mp4")], check=True)
+                "-to", str(T1), "-i", str(OUT / "mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "23", "-preset",
+                "veryfast", "-threads", "6", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(OUT / "scena-pl.mp4")], check=True)
 sys.argv = ["x", "page", str(B), "r3"]
 sys.path.insert(0, str(Path(__file__).parent))
 from build_xv import say  # noqa: E402
@@ -76,5 +76,5 @@ b = "".join(f'<p><button data-t="{t - T0 - 2:.2f}">{int(t - T0) // 60}:{int(t - 
 (OUT / "index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><title>Scena</title><style>:root{{color-scheme:light dark}}
 body{{font:17px/1.5 system-ui;margin:20px auto;max-width:1100px;padding:0 16px}}.w{{display:flex;gap:24px;flex-wrap:wrap}}video{{width:640px;max-width:100%;position:sticky;top:12px}}
 p{{margin:6px 0}}button{{font:inherit;padding:2px 12px;cursor:pointer}}.l{{flex:1;min-width:300px}}</style><h1>Scena z 14 polskimi kwestiami</h1>
-<p>Reszta kwestii zostaje po angielsku. Przycisk zaczyna 2 sekundy przed kwestią.</p><div class="w"><div><video controls preload="auto" src="scena.mp4"></video></div>
+<p>Reszta kwestii zostaje po angielsku. Przycisk zaczyna 2 sekundy przed kwestią.</p><div class="w"><div><video controls preload="auto" src="scena-pl.mp4"></video></div>
 <div class="l">{b}</div></div><script>const v=document.querySelector("video");document.querySelectorAll("button").forEach(b=>b.onclick=()=>{{v.currentTime=Math.max(0,b.dataset.t);v.play()}})</script></html>""")

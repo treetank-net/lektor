@@ -463,3 +463,22 @@ the property than the neutral one, same speaker and sentence, 182 to 209 pairs p
   context, so there is no reason to stress a chosen word. That marks meaning, and needs film material.
 - Film against ours, 14 lines (`bench/look_page.py`, stress = length per letter + loudness + pitch within the line): the measure is new and unchecked
   by ear. Page: `listen/emocje/index.html` (local, holds nEMO clips).
+
+## The owner listens to the page (2026-12-23 23:14, one listener, own words shortened)
+
+- **nEMO**: staged readings, a kind of recitation; even "neutral" is not neutral. He doubts conclusions from it. Taken as: the nEMO tables above
+  describe recitation and are at most a source of hypotheses. Film decides.
+- **The word stress measure is wrong.** It always names a winner, even where nothing is stressed. By ear:
+  10 actor "she", "this" right; ours stresses nothing in particular, and the emotion would need "nie zniesie". 27 ours: "zmianę", "czasu" clearly, by
+  melody, anger is heard; "godzinę" maybe slightly. 32 actor "gone" is sing-song of the language more than stress; ours slightly "nie ma"; the text
+  suggests irritation but neither has much emotion. 38: irritation comes from large movement on words, and from cutting the phrase into
+  "come on", "Barb", "church", which stresses each of them.
+- **End of the scene**: 58 good emotion. 55 too little drama, too low on average. 56 ours is one steady slope once consonants are ignored, the
+  actor goes up, down, up, down. 60 the actor has the top of a wave, ours is flat, no emotion.
+
+Checked in numbers (`bench/slope_moves.py`; slope of the whole line, and the movement left after it is removed; actor / ours):
+56 slope -3.1 / -13.6 st/s, movement 8.1 / 4.2 st. 60 movement 4.2 / 0.2 st, height +7.2 / 0.0. 55 height +5.6 / +1.4, movement 6.2 / 8.9.
+58 height +6.1 / +1.1 and movement 6.0 / 3.7, yet he hears it as good: so neither number decides alone.
+All 46 speeches: median slope -1.3 / -2.2 st/s, movement 7.5 / 6.4 st; ours moves less in 43 % of lines, so flatness is a fault of single lines, not of all.
+An unnormalised version of word stress still disagrees with him (27: "godzinę" 12 st, "zmianę" 7, "czasu" 4). No automatic word-stress rule for now.
+Stress should come from what the Polish sentence means ("nie zniesie"), not from the word that matches the actor's.

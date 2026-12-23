@@ -25,15 +25,19 @@ for i in map(int, sys.argv[2].split(",")):
 (OUT / "index.html").write_text("""<!doctype html><html lang="pl"><meta charset="utf-8"><title>X-Voice</title><style>:root{color-scheme:light dark}
 body{font:17px/1.5 system-ui;margin:24px auto;max-width:900px;padding:0 16px}.p{padding:12px 0 18px;border-bottom:1px solid #8885}
 .r{margin:14px 0}.q{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}.q span{min-width:90px;opacity:.8}audio{width:280px;vertical-align:middle}
-button{font:inherit;padding:3px 12px;cursor:pointer}button.on{background:#2563eb;color:#fff}.g{opacity:.8}textarea{width:100%;height:170px}</style>
+button{font:inherit;padding:3px 12px;cursor:pointer}button.on{background:#2563eb;color:#fff}.g{opacity:.8}.c{font:inherit;width:100%;box-sizing:border-box;padding:4px 8px;margin:4px 0}textarea{width:100%;height:170px}</style>
 <h1>X-Voice i obecny sposób</h1><p>Głoski: czy słowa są wypowiedziane po polsku. Akcent i melodia: czy zdanie jest dobrze zaakcentowane, tempo i intonacja. Na końcu zobaczysz, co jest czym.</p><div id="l"></div><div id="s"></div>
 <script>const D=DATA,G=NAMES,K="lektor-xv-1",Q=[["w","głoski (r, ł…)",[[2,"polska"],[1,"trochę obca"],[0,"obca"]]],["m","akcent i melodia",[[2,"naturalne"],[1,"trochę dziwne"],[0,"złe"]]],["g","ta sama osoba co w oryginale?",[[1,"tak, podobna"],[0,"nie, ktoś inny"]]],["b","brzmienie",[[2,"dobre"],[1,"ujdzie"],[0,"złe"]]]];
 let A={};try{A=JSON.parse(localStorage[K]||"{}")}catch(e){}
+function note(id,ph){const c=document.createElement("input");c.className="c";c.placeholder=ph;c.value=A[id]||"";
+c.oninput=()=>{A[id]=c.value;try{localStorage[K]=JSON.stringify(A)}catch(e){}draw()};return c}
 const L=document.getElementById("l");D.forEach(d=>{const e=document.createElement("div");e.className="p";e.innerHTML=`<b>${d.t}</b><div>Oryginał: <audio controls preload="auto" src="${d.i}o.mp3"></audio></div>`;
 d.v.forEach((v,k)=>{const r=document.createElement("div");r.className="r";r.innerHTML=`<b>${"ABCD"[k]}</b> <audio controls preload="auto" src="${d.i}${"abcd"[k]}.mp3"></audio> <span class="g" data-t="${G[v]}"></span>`;
 Q.forEach(([q,t,o])=>{const w=document.createElement("div");w.className="q";w.innerHTML=`<span>${t}</span>`;o.forEach(([n,x])=>{const b=document.createElement("button"),id=d.i+"-"+v+"-"+q;b.textContent=x;b.dataset.k=id;b.dataset.n=n;
-b.onclick=()=>{A[id]=n;try{localStorage[K]=JSON.stringify(A)}catch(e){}draw()};w.append(b)});r.append(w)});e.append(r)});L.append(e)});
+b.onclick=()=>{A[id]=n;try{localStorage[K]=JSON.stringify(A)}catch(e){}draw()};w.append(b)});r.append(w)});r.append(note(d.i+"-"+v+"-c","komentarz (opcjonalnie)"));e.append(r)});L.append(e)});
+L.append(note("all-c","uwagi ogólne (opcjonalnie)"));
+const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 function draw(){const T=D.length*16,H=D.reduce((a,d)=>a+d.v.reduce((b,v)=>b+Q.filter(q=>A[d.i+"-"+v+"-"+q[0]]!=null).length,0),0),S=document.getElementById("s");document.querySelectorAll("button").forEach(b=>b.classList.toggle("on",A[b.dataset.k]==b.dataset.n));
 if(H<T){S.innerHTML=`<p>Ocenione: ${H} z ${T}</p>`;return}document.querySelectorAll(".g").forEach(x=>x.textContent=x.dataset.t);
-S.innerHTML=`<p>Skopiuj to do rozmowy:</p><textarea readonly>${D.map(d=>d.v.map(v=>`${d.i} ${v} głoski ${A[d.i+"-"+v+"-w"]} akcent ${A[d.i+"-"+v+"-m"]} głos ${A[d.i+"-"+v+"-g"]} brzmienie ${A[d.i+"-"+v+"-b"]}`).join("\\n")).join("\\n")}</textarea>`}draw()</script></html>"""
+S.innerHTML=`<p>Skopiuj to do rozmowy:</p><textarea readonly>${D.map(d=>d.v.map(v=>`${d.i} ${v} głoski ${A[d.i+"-"+v+"-w"]} akcent ${A[d.i+"-"+v+"-m"]} głos ${A[d.i+"-"+v+"-g"]} brzmienie ${A[d.i+"-"+v+"-b"]}${A[d.i+"-"+v+"-c"]?" | "+esc(A[d.i+"-"+v+"-c"]):""}`).join("\\n")).join("\\n")}${A["all-c"]?"\\nogólnie: "+esc(A["all-c"]):""}</textarea>`}draw()</script></html>"""
     .replace("DATA", json.dumps(D, ensure_ascii=False)).replace("NAMES", json.dumps(N, ensure_ascii=False)))

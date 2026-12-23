@@ -1,5 +1,5 @@
 """Curves redrawn the way the owner listens: consonants bridged, one smooth wave, the steady fall as a straight line, the movement around it
-filled in, the character's usual height, words below. Usage: wave_page.py x BENCH EDITOR_PORT -> listen/fale/index.html"""
+filled in, the character's usual height, letters on the wave where they are heard, words below. Usage: wave_page.py x BENCH EDITOR_PORT -> listen/fale/index.html"""
 import html, json, re, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -15,7 +15,7 @@ B = Path(sys.argv[2]).expanduser(); O = B / "listen/fale"; TMP = O / "tmp"
 (TMP / "wav").mkdir(parents=True, exist_ok=True)
 MED = {("S0", 0): 259, ("S0", 1): 258, ("S1", 0): 143, ("S1", 1): 113}  # usual height in Hz, actor / ours, bench/line_height.py
 POOLED = {27: "Oh look I already lost an hour's sleep in the time change"}
-W, H, LO, HI = 480, 230, -13, 17
+W, H, LO, HI = 1000, 250, -13, 17
 
 
 def wave(snd, med):
@@ -41,12 +41,24 @@ def wave(snd, med):
 
 
 def spans(snd, text, name):
-    snd.save(str(TMP / "wav" / f"{name}.wav"), "WAV"); F = _fa()
+    """-> words [(word, from, to)], letters [(letter, time, first of a word)]"""
+    import torch, torchaudio
+    snd.save(str(TMP / "wav" / f"{name}.wav"), "WAV"); F = _fa(); fs = F["b"].sample_rate
+    cl = [w for w in ("".join(c for c in w if c.translate(pl_align.ROMAN) in F["dic"]) for w in text.lower().split()) if w]
+    x = torchaudio.functional.resample(torch.tensor(snd.values[:1], dtype=torch.float32), int(snd.sampling_frequency), fs)
+    with torch.inference_mode():
+        em, _ = F["model"](x)
+        sp = F["al"](em[0], F["tok"]([w.translate(pl_align.ROMAN) for w in cl]))
+    fr = x.size(1) / em.size(1) / fs
+    pl_align.FA_CACHE[name] = {"words": cl, "spans": [[(q.start, q.end, q.score) for q in w] for w in sp], "fr": fr}  # one pass serves both
     m = {"file_id": name, "normalized_text": text, "raw_text": text, "emotion": "", "speaker_id": "", "gender": "", "dur": snd.xmax}
-    return [(x["w"], x["t0"], x["t1"]) for x in pl_align.align_one(TMP, m, F["model"], F["tok"], F["al"], F["dic"], F["b"].sample_rate)["words"]]
+    W_ = [(q["w"], q["t0"], q["t1"]) for q in pl_align.align_one(TMP, m, F["model"], F["tok"], F["al"], F["dic"], fs)["words"]]
+    assert all(len(w) == len(q) for w, q in zip(cl, sp)), "letters and spans differ"
+    return W_, [(c, (q.start + q.end) / 2 * fr, i == 0) for w, qs in zip(cl, sp) for i, (c, q) in enumerate(zip(w, qs))]
 
 
-def svg(q, ws, dur):
+def svg(q, wl, dur, vowels):
+    ws, ls = wl
     g, c, gap, a, b, mv, h = q
     X = lambda x: 8 + x / dur * (W - 16); Y = lambda v: 6 + (HI - np.clip(v, LO, HI)) / (HI - LO) * (H - 36)
     s = f'<line x1="0" x2="{W}" y1="{Y(0):.0f}" y2="{Y(0):.0f}" class="z"/>'
@@ -57,6 +69,12 @@ def svg(q, ws, dur):
         P = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j], c[i:j])); L = f"{X(g[j-1]):.1f},{Y(a*g[j-1]+b):.1f} {X(g[i]):.1f},{Y(a*g[i]+b):.1f}"
         s += f'<polygon points="{P} {L}" class="f"/><polyline points="{P}" class="m"/>'
     s += f'<line x1="{X(g[0]):.1f}" y1="{Y(a*g[0]+b):.1f}" x2="{X(g[-1]):.1f}" y2="{Y(a*g[-1]+b):.1f}" class="s"/>'
+    at = -99
+    for ch, p, first in ls:  # letters keep their time, but never overlap
+        at = max(X(p), at + (12 if first else 9.5))
+        s += f'<text x="{at:.1f}" y="{max(Y(np.interp(p, g, c)) - 11, 13):.1f}" class="{"v" if ch in vowels else "c"}">{html.escape(ch)}</text>'
+    for w, p, e in ws:
+        s += f'<line x1="{X(p):.1f}" x2="{X(e):.1f}" y1="{H - 30}" y2="{H - 30}" class="w"/>'
     last = -99
     for w, p, e in ws:
         x = (X(p) + X(e)) / 2; low = x - last < 4.2 * len(w) + 14; last = x if not low else -99
@@ -81,13 +99,13 @@ for i in SAY:
         z = lambda v: f"{v:.0f}" if abs(v) >= 1 else f"{v:.1f}".replace(".", ",")
         hh = "tak wysoko jak zwykle" if abs(q[6]) < .75 else f"{'wyżej' if q[6] > 0 else 'niżej'} niż zwykle o {z(abs(q[6]))}"
         dd = "nie opada" if abs(q[3]) < 1 else f"{'opada' if q[3] < 0 else 'rośnie'} o {z(abs(q[3]))} na sekundę"
-        c += f"<div><button onclick=\"p('{fn}')\">▶ {nm}</button>{svg(q, spans(snd, tx, f'{i}-{n}'), D)}<small>ruch {z(q[5])} · {dd} · {hh}</small></div>"
+        c += f"<div><button onclick=\"p('{fn}')\">▶ {nm}</button>{svg(q, spans(snd, tx, f'{i}-{n}'), D, 'aeiouyąęó' if n else 'aeiouy')}<small>ruch {z(q[5])} · {dd} · {hh}</small></div>"
     out += f"<section><h2>{i}. {html.escape(text)}</h2><p>Twoja uwaga: {SAY[i]}</p><div class='g'>{c}</div></section>"
 (O / "index.html").write_text(f"""<!DOCTYPE html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Fale melodii</title><style>
 :root{{color-scheme:light dark;--me:light-dark(#c2410c,#fb923c);--s:light-dark(#2563eb,#7aa8ff);--l:light-dark(#ddd,#444)}}body{{max-width:1080px;margin:auto;padding:20px;font:16px/1.5 system-ui}}
-.g{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}@media(max-width:700px){{.g{{grid-template-columns:1fr}}}}svg{{width:100%;display:block;margin:6px 0;border:1px solid var(--l);border-radius:6px}}svg text{{font-size:12.5px;text-anchor:middle;fill:currentColor}}
-.m{{fill:none;stroke:var(--me);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}}.f{{fill:var(--me);opacity:.25}}.s{{stroke:var(--s);stroke-width:2}}.z{{stroke:light-dark(#888,#999);stroke-dasharray:4 5}}
+.g{{display:grid;gap:14px}}svg{{width:100%;display:block;margin:6px 0;border:1px solid var(--l);border-radius:6px}}svg text{{font-size:12.5px;stroke:none;text-anchor:middle;fill:currentColor}}
+.v{{font-weight:800;font-size:15px!important}}.c{{opacity:.6}}.w{{stroke:light-dark(#aaa,#777);stroke-width:2}}.m{{fill:none;stroke:var(--me);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}}.f{{fill:var(--me);opacity:.25}}.s{{stroke:var(--s);stroke-width:2}}.z{{stroke:light-dark(#888,#999);stroke-dasharray:4 5}}
 button{{font:inherit;padding:4px 12px;border:1px solid var(--l);border-radius:6px;background:none;color:inherit;cursor:pointer}}section{{border-top:1px solid var(--l);margin-top:22px}}h2{{font-size:19px;margin:14px 0 0}}p{{margin:4px 0 10px}}small{{opacity:.8}}</style>
-<h1>Fale melodii</h1><p><b style="color:var(--me)">Pomarańczowa fala</b> to melodia bez cichych spółgłosek. <b style="color:var(--s)">Niebieska prosta</b> to ogólny zjazd lub wzrost. Wypełnienie między nimi to ruch góra-dół: im go więcej, tym żywiej. Przerywana linia to zwykła wysokość głosu tej postaci. Przerwa w fali to pauza. Liczby są w półtonach.</p>{out}
+<h1>Fale melodii</h1><p><b style="color:var(--me)">Pomarańczowa fala</b> to melodia bez cichych spółgłosek. <b style="color:var(--s)">Niebieska prosta</b> to ogólny zjazd lub wzrost. Wypełnienie między nimi to ruch góra-dół: im go więcej, tym żywiej. Przerywana linia to zwykła wysokość głosu tej postaci. Przerwa w fali to pauza. Litery stoją tam, gdzie je słychać: samogłoski grubo, spółgłoski blado. Liczby są w półtonach.</p>{out}
 <script>let a;function p(f){{if(a)a.pause();a=new Audio(f);a.play()}}</script></html>""")
 for r in log: print(*r)

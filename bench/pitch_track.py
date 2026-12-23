@@ -17,15 +17,15 @@ and the octave filter dropped those frames. Here:
 import numpy as np
 
 
-def _hz(snd, vt):
-    p = snd.to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=500, voicing_threshold=vt, silence_threshold=0.02)
+def _hz(snd, vt, top=500):
+    p = snd.to_pitch_ac(time_step=0.01, pitch_floor=70, pitch_ceiling=top, voicing_threshold=vt, silence_threshold=0.02)
     return p.xs(), p.selected_array["frequency"]
 
 
-def track(snd):
+def track(snd, top=500):
     """-> times (s), pitch (Hz, 0 = no pitch), loudness (dB under the loudest frame, 0 = loudest)."""
-    t, a = _hz(snd, 0.25)
-    _, b = _hz(snd, 0.10)
+    t, a = _hz(snd, 0.25, top)
+    _, b = _hz(snd, 0.10, top)
     n = min(len(a), len(b))
     t, a, b = t[:n], a[:n], b[:n]
     it = snd.to_intensity(minimum_pitch=100, time_step=0.01)

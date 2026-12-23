@@ -517,3 +517,18 @@ name, and a version with the actor's whole wave is added (at most 10 st). Nobody
 
 Waves over 39 speeches (`wave_stats.py`): rises and falls of 2 st or more per second: actor 2.14, ours 1.70, difference -0.41 [-0.75, -0.08]. Without the 8 lines
 the idea came from: -0.29 [-0.62, +0.02], so only a hint. Start higher than end by over 2 st: actor 49 % of lines, ours 64 %; mean difference +1.48 st [-0.33, +3.23], not proven.
+
+## The owner's strokes (23:48-23:59): the melody as straight lines up and down
+
+Owner: transplanting the actor's arc is the wrong direction, but the drawing may serve to RECOGNISE emotion. He drew red broken lines over 55 and 56, and heard more in 60
+than the chart showed. `waves.strokes`: fewest corners that stay within 1 st of the wave; `stroke_stats`: bends per second (turns of at least 2 st), steepness (st per s).
+- Fault found through 60: the tracker stopped at 500 Hz. "Johnny!" goes +7, +14, +2 st (about 570 Hz); the chart showed a dip. `track()` now takes a ceiling, `waves.py`
+  uses 3 x the usual height. Older scripts still use 500 Hz: heights of her loudest lines above are too low. In nEMO 40 of 1226 clips go over 450 Hz.
+- Second fault: each line had its own time scale, so short lines looked gentle. Now 250 px per second everywhere.
+- Steepness, actor: 52 6 st/s (calm sing-song), 54 19, 56 25, 55 29, 58 35, 60 46. Ours: 55 11, 60 0 (he called both flat), 58 40 (he likes it), 56 22 but no bend
+  (his "steady fall"). It agrees with what he said, but the measure was made FROM these lines, so this proves nothing yet.
+- 39 speeches, bends per second: actor 1.88, ours 1.22 (medians), mean difference -0.56 [-0.97, -0.19]; without the 8 lines -0.54 [-0.94, -0.16], so it now holds there too (one
+  of several measures tried; same scene). Steepness itself does not differ: -0.9 [-3.8, +1.9]. This replaces the 1.70 / 2.14 figures above (500 Hz ceiling).
+- nEMO (`stroke_emotion.py`; share of pairs where the emotional reading is larger than the neutral one of the same speaker and sentence, 0.5 = no difference):
+  steepness surprise .85, joy .69, sadness .56, fear .37, anger .36; bends .66, .59, .49, .39, .34. Height: .93, .90, .33, .95, .88. So strokes show surprise and joy; anger and fear are
+  read FLATTER but higher there. Strokes and height have to be read together. nEMO is acted reading, see the owner's reservation above.

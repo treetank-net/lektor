@@ -19,7 +19,7 @@ W, H, LO, HI = 1000, 250, -13, 17
 
 
 def wave(snd, med, ws):
-    t, hz, db = track(snd)
+    t, hz, db = track(snd, max(500, 3 * med))  # her scream in 60 reaches 570 Hz; a 500 Hz ceiling turned its peak into a dip (owner, 23:48)
     said = np.zeros(len(t), bool)
     for _, p, e in ws:  # only while a word is spoken: the scene's own sounds have pitch too (owner, 23:22, line 56)
         said |= (t >= p - .03) & (t <= e + .03)
@@ -35,7 +35,7 @@ def wave(snd, med, ws):
             keep.append(p)
     k = np.concatenate(keep); x, v, u = t[k], y[k], w[k]
     g = np.arange(x[0], x[-1] + .005, .01)
-    K = np.exp(-.5 * ((g[:, None] - x[None]) / .045) ** 2) * u[None]; s = K.sum(1)
+    K = np.exp(-.5 * ((g[:, None] - x[None]) / .025) ** 2) * u[None]; s = K.sum(1)
     c = np.where(s > .5, (K @ v) / np.maximum(s, 1e-9), np.nan)
     ok = np.isfinite(c); c = np.interp(g, g[ok], c[ok])
     gap = np.array([np.abs(x - q).min() for q in g])                          # distance to the nearest heard moment
@@ -47,6 +47,35 @@ def wave(snd, med, ws):
     r = c - b; hrd = gap < .03
     a = np.polyfit(x, v, 1, w=np.sqrt(u))[0]
     return g, c, gap, a, b, float(np.percentile(r[hrd], 95) - np.percentile(r[hrd], 5)), float(np.average(v, weights=u))
+
+
+def strokes(g, c, gap, tol=1.):
+    """The melody as straight strokes up and down, as the owner draws it (23:48): the fewest corners that stay within `tol` st of the wave.
+    -> [[(time, st), ...], ...], one broken line between real breaks in the voice."""
+    brk = np.r_[0, np.where(np.abs(np.diff((gap > .1).astype(int))) > 0)[0] + 1, len(g)]; out = []
+
+    def cut(i, j):
+        e = np.abs(c[i:j + 1] - np.interp(g[i:j + 1], [g[i], g[j]], [c[i], c[j]])); k = int(e.argmax())
+        return cut(i, i + k)[:-1] + cut(i + k, j) if e[k] > tol else [i, j]
+    for i, j in zip(brk[:-1], brk[1:]):
+        if gap[i:j].max() <= .1 and j - i >= 3:
+            out.append([(g[k], c[k]) for k in cut(i, j - 1)])
+    return out
+
+
+def stroke_stats(S):
+    """-> bends per second (up turns to down or back, both sides at least 2 st), steepness (st per s, weighted by time), size of a stroke (st), way travelled per s"""
+    T_ = sum(p[-1][0] - p[0][0] for p in S); dt, dy, n = [], [], 0
+    for p in S:
+        d = np.diff(np.array(p), axis=0); dt += list(d[:, 0]); dy += list(d[:, 1])
+        r = []                                              # neighbouring strokes in one direction are one move
+        for v in d[:, 1]:
+            if r and r[-1] * v > 0: r[-1] += v
+            else: r.append(v)
+        r = [v for v in r if abs(v) >= 2]
+        n += sum(a * b < 0 for a, b in zip(r, r[1:]))
+    dy = np.abs(dy)
+    return dict(bends=n / T_, steep=dy.sum() / T_, size=float(np.sort(dy)[::-1][:3].mean()), top=float(dy.max()))
 
 
 def spans(snd, text, name):
@@ -96,7 +125,11 @@ def _spans(snd, text, name):
     return W_, [(c, (q.start + q.end) / 2 * fr, i == 0) for w, qs in zip(cl, sp) for i, (c, q) in enumerate(zip(w, qs))]
 
 
+PX = 250  # pixels per second, the same for every line, so that equally steep looks equally steep
+
+
 def svg(q, wl, dur, vowels):
+    W = dur * PX + 16
     ws, ls = wl
     g, c, gap, a, b, mv, h = q
     X = lambda x: 8 + x / dur * (W - 16); Y = lambda v: 6 + (HI - np.clip(v, LO, HI)) / (HI - LO) * (H - 36)
@@ -108,6 +141,8 @@ def svg(q, wl, dur, vowels):
         P = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j], c[i:j])); L = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j][::-1], b[i:j][::-1]))
         s += f'<polygon points="{P} {L}" class="f"/><polyline points="{P}" class="m"/>'
     s += f'<polyline points="{" ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g, b))}" class="s"/>'
+    for p in strokes(g, c, gap):
+        s += f'<polyline points="{" ".join(f"{X(t):.1f},{Y(v):.1f}" for t, v in p)}" class="k"/>' + "".join(f'<circle cx="{X(t):.1f}" cy="{Y(v):.1f}" r="3" class="o"/>' for t, v in p)
     at = -99; miss = []
     for ch, p, first in ls:  # letters keep their time, but never overlap
         at = max(X(p), at + (12 if first else 9.5))
@@ -121,4 +156,4 @@ def svg(q, wl, dur, vowels):
         x = (X(p) + X(e)) / 2; low = x - last < 4.2 * len(w) + 14; last = x if not low else -99
         s += f'<text x="{x:.0f}" y="{H - (4 if low else 17)}">{html.escape(w)}</text>'
     LOG.append(("  vowels without a curve:", len(miss), "of", sum(q[0] in vowels for q in ls), "".join(miss)))
-    return f'<svg viewBox="0 0 {W} {H}">{s}</svg>'
+    return f'<svg width="{W:.0f}" height="{H}" viewBox="0 0 {W:.0f} {H}">{s}</svg>'

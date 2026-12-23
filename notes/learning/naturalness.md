@@ -188,3 +188,16 @@ translation and the time fit, not only the melody. Owner is primed on line 52 (h
   own outputs) 6.7 / 17 %, with its embedding too 7.0 / 16 %; source slowed 1.35x and brought back 7.2 / 10 %; Polish prompt +
   each r slowed 2x 6.0 / 16 %. No overall winner, all differences small; large per word ("strasznie" -0.9..3.6 now, 11.1..11.8 slowed).
 - The measure is not yet checked against the owner's ear (`listen/er`).
+
+## Pronunciation measures against the owner's ear (2026-12-23 10:07, 20 clips, 0 foreign .. 2 Polish)
+
+- Owner: source slowed before VC 1.4, Polish prompt 1.2, now 1.0, Polish prompt + long r 1.0 (5 lines each). The line matters
+  more than the method ("Zaraz po ciebie przyjdą, Barbaro" 2 everywhere).
+- r evidence vs the ear: Spearman -0.18. Not usable as a judge.
+- Whisper word confidence (`bench/stt_check.py`, `stt_report.py`; higher = surer): small model vs the ear on these 20 clips -0.12;
+  vs the 30 naturalness ratings 0.44; vs the 24 four-melody ratings -0.28. Flagged words lower than other words: AUC 0.60
+  (small), 0.62 (medium; 0.5 = chance). Inside one line it ranked the owner's best take first on both lines where his ratings
+  differed (48, 10).
+- Before vs after VC, flagged words: small 0.96 -> 0.69, medium 0.97 -> 0.80; other words 0.92 -> 0.77 and 0.96 -> 0.88. A second,
+  independent sign that VC loses pronunciation. Medium was stopped at 60 of 98 clips (14 min on the laptop CPU).
+- Use: only to reject takes where a word becomes unintelligible; not to score accent.

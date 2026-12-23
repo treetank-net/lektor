@@ -445,3 +445,21 @@ The full generation of the new scene was stopped at 6 of 168 clips (kept in `lea
   0.15 on any one; at most one more take with a word below -3.5.
 - If it passes, the new version is one combined method, "livelier sample + height". The blind comparison of scenes will not tell the two apart.
   If it fails, the stretched sample alone is used, as planned. The rule for picking takes stays as written above.
+
+## Is it instability, and stress on chosen words? (2026-12-23 23:00, owner's two hypotheses; `bench/instability.py`, `bench/emphasis.py`)
+
+He doubts height as a measure and would call lack of stability the emotional thing. Same nEMO clips. Table: how often the emotional clip has MORE of
+the property than the neutral one, same speaker and sentence, 182 to 209 pairs per emotion; 0.5 = no difference.
+
+| | anger | fear | joy | sadness | surprise |
+|---|---|---|---|---|---|
+| height | 0.88 | 0.95 | 0.90 | 0.33 | 0.93 |
+| instability of melody (range, jumps between syllables, wobble) | 0.42 | 0.39 | 0.67 | 0.60 | 0.83 |
+
+- He is right for surprise and joy. Fear and anger are higher but, if anything, more even. Same emotion across speakers (0.5 = guessing): height 0.663,
+  melody instability 0.566, both 0.674 (intervals overlap, so no proven gain).
+- "Żywiej" widens the melody and leaves the height alone, so it can suit surprise and joy, not fear and anger [inference, not listened to].
+- Stress on words, pauses, tempo of single words: 0.50 to 0.54, close to guessing. This does NOT refute him: nEMO sentences are single, without
+  context, so there is no reason to stress a chosen word. That marks meaning, and needs film material.
+- Film against ours, 14 lines (`bench/look_page.py`, stress = length per letter + loudness + pitch within the line): the measure is new and unchecked
+  by ear. Page: `listen/emocje/index.html` (local, holds nEMO clips).

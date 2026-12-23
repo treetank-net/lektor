@@ -79,3 +79,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 09:21 rfix VC batch (180 items: r through VC, bench/r_fix.py): OOM after 105 items, Encode resumed 09:25:16; refs kept off the GPU, resumed 09:29, 152 s, Encode resumed 09:31:49 (safety timer stopped both times).
 - 10:13 v2 build, first run (84 takes: 14 lines x 6, vc_variants.py + stt_score.py), 223 s, Encode 8ec9653e resumed 10:17:11 (safety timer stopped). Discarded: questions had lost their rise, pauses too long.
 - 10:22 v2 build, second run (84 takes, same scripts), 213 s, Encode 8ec9653e resumed 10:26:04 (safety timer stopped).
+- 11:33-12:02 X-Voice install (venv/xv borrowing torch from venv/cbx, private espeak-ng build in ext/espeak, model 1.36 GB); lektor-bench 11 GB in total.
+- 11:59 X-Voice test (36 items planned), stopped by hand at 20 items, 334 s: GPU at 91-92 C (fan 98 %, 130 W, clock down to 550 of 1443 MHz, shutdown limit 96 C). Encode 8ec9653e resumed 12:05:51 (safety timer stopped); 71 C half a minute later. CPU was at 68 C. From now on: GPU jobs in short batches with a temperature guard.

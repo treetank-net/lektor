@@ -578,3 +578,5 @@ with 3 bends/s of its own; `full/0056-mix-2`. Hills put on all three (page `gork
 
 00:32, owner on 56: IDĄ should be the only hill, then falling; at most a small one on CIE. Done on all three takes with one contour each (st: i +8, ą +8.5, po +3, cie +1, end -4;
 the second: po +2, cie +4). This differs from the actor's up-down-up-down: the hill follows the word that matters in the Polish sentence, not the actor's curve. Not heard yet.
+
+00:33: he asks for a smaller fall in 56: ends at 0 and +2.5 st instead of -4, added on all three takes.

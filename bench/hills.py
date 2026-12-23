@@ -11,8 +11,10 @@ own = lambda i: B / f"learn/owner/curves-20261223/{i:04d}-good.wav"
 H55 = [(1, "a", 0, 3), (1, "u", 0, 6), (4, "e", 0, 6)]; H56 = [(0, "i", 0, 3), (2, "e", 0, 6)]; H10 = [(0, "o", 0, 4), (2, "e", 0, 6), (4, "o", 0, 4)]
 take = lambda n: B / f"learn/{n}.wav"  # 56: the old clip only slid down, the owner asked for one that is easier to shape (00:27)
 # owner, 00:32: IDĄ is the only hill, then falling; a small one on CIE at most. Points = (word, letter, which, st), the last one is the end of the line
-IDA = [("IDĄ po ciebie, dalej zjazd", "points", [(0, "i", 0, 8), (0, "ą", 0, 8.5), (1, "o", 0, 3), (2, "e", 0, 1), -4], 3, None, 0),
-       ("IDĄ po ciebie i mała górka na „cie”", "points", [(0, "i", 0, 8), (0, "ą", 0, 8.5), (1, "o", 0, 2), (2, "e", 0, 4), -4], 3, None, 0)]
+# 00:33: a smaller fall
+ida = lambda po, cie, end: [(0, "i", 0, 8), (0, "ą", 0, 8.5), (1, "o", 0, po), (2, "e", 0, cie), end]
+IDA = [("poprzedni zjazd", "points", ida(3, 1, -4), 3, None, 0), ("mniejszy zjazd", "points", ida(4.5, 3, 0), 3, None, 0),
+       ("jeszcze mniejszy zjazd", "points", ida(5.5, 4.5, 2.5), 3, None, 0), ("mniejszy zjazd i mała górka na „cie”", "points", ida(4, 5, 0), 3, None, 0)]
 L = [("56a", "S1", take("one/vc-out/0056-one-0"), "Idą po ciebie.", "IDĄ po ciebie: ujęcie spokojne i wolniejsze", .15, IDA),
      ("56b", "S1", take("full/vc-out/0056-mix-3"), "Idą po ciebie.", "IDĄ po ciebie: ujęcie wysokie", .12, IDA),
      ("56c", "S1", take("full/vc-out/0056-mix-2"), "Idą po ciebie.", "IDĄ po ciebie: trzecie ujęcie", .13, IDA),

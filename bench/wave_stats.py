@@ -24,7 +24,7 @@ def stats(q):
     g, c, gap = q[:3]; k = gap < .1; x = (g - g[0]) / (g[-1] - g[0])
     r = lambda a, b: np.ptp(c[k & (x >= a) & (x <= b)]) if (k & (x >= a) & (x <= b)).sum() > 2 else np.nan
     h = c[k]; m = lambda a, b: np.mean(c[k & (x >= a) & (x <= b)]) if (k & (x >= a) & (x <= b)).any() else np.nan
-    return dict(**stroke_stats(strokes(g, c, gap)), height=q[6], peak_at=x[k][h.argmax()], move_1st_half=r(0, .5), move_2nd_half=r(.5, 1), turns_per_s=turns(h) / (g[-1] - g[0]), whole_move=np.ptp(h),
+    return dict(**stroke_stats(strokes(g, c, gap)), height=q[6], off_the_slope=q[5], peak_at=x[k][h.argmax()], move_1st_half=r(0, .5), move_2nd_half=r(.5, 1), turns_per_s=turns(h) / (g[-1] - g[0]), whole_move=np.ptp(h),
                 start_minus_end=m(0, .25) - m(.75, 1), end_rise=c[k][-1] - np.min(h[-min(len(h), 25):]))
 
 

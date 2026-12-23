@@ -18,6 +18,29 @@ POOLED = {27: "Oh look I already lost an hour's sleep in the time change"}
 W, H, LO, HI = 1000, 250, -13, 17
 
 
+def slopes(x, v, u, g, ws, least=.35, gain=.5):
+    """The blue line (owner, 2026-12-24 00:07: less fitted, and "Barbra" has its own intonation): one nearly straight slope per section. A line is cut into sections
+    only between words, each at least `least` s, and only where two slopes leave under `gain` of the error of one. -> slope on g, starts of the sections"""
+    def fit(p, e):
+        k = (x >= p) & (x < e)
+        if k.sum() < 8: return None
+        q = (x[k] - p) / max(e - p, .01) * 2 - 1; A = np.c_[np.ones(len(q)), q, q ** 2 - 1 / 3]
+        co = np.linalg.solve(A.T @ (A * u[k][:, None]) + np.diag([0, 0, 1.]) * u[k].sum() * .3, A.T @ (u[k] * v[k]))  # the bend is held back, the slope is not
+        return co, float((u[k] * (v[k] - A @ co) ** 2).sum())
+
+    def cut(p, e):
+        f = fit(p, e); best = None
+        for q in [(w0[2] + w1[1]) / 2 for w0, w1 in zip(ws, ws[1:])]:
+            if e - p >= 1.2 and q - p >= least and e - q >= least:  # under 1.2 s it stays one line, or the sections would hide the hills (56)
+                l, r = fit(p, q), fit(q, e)
+                if l and r and (best is None or l[1] + r[1] < best[0]): best = l[1] + r[1], q
+        return cut(p, best[1]) + cut(best[1], e) if f and best and best[0] < gain * f[1] else [(p, e, f[0])]
+    b = np.zeros(len(g)); S = cut(g[0], g[-1] + .011)
+    for p, e, co in S:
+        k = (g >= p) & (g < e); q = (g[k] - p) / max(e - p, .01) * 2 - 1; b[k] = np.c_[np.ones(len(q)), q, q ** 2 - 1 / 3] @ co
+    return b, [int(np.searchsorted(g, p)) for p, _, _ in S]
+
+
 def wave(snd, med, ws, ls=()):
     t, hz, db = track(snd, max(500, 3 * med), jumps=True)  # her scream in 60 reaches 570 Hz; a 500 Hz ceiling turned its peak into a dip (owner, 23:48)
     said = np.zeros(len(t), bool)
@@ -42,14 +65,10 @@ def wave(snd, med, ws, ls=()):
     c = np.where(s > .5, (K @ v) / np.maximum(s, 1e-9), np.nan)
     ok = np.isfinite(c); c = np.interp(g, g[ok], c[ok])
     gap = np.array([np.abs(x - q).min() for q in g])                          # distance to the nearest heard moment
-    # the slope as a gentle curve (owner, 23:31), not a straight line: 2 to 4 cosine waves, one per half a second
-    n = int(np.clip(round((x[-1] - x[0]) / .5), 2, 4)); L = max(x[-1] - x[0], .05)
-    C = lambda q: np.cos(np.pi * np.outer((q - x[0]) / L, np.arange(n + 1)))
-    A = C(x); co = np.linalg.solve(A.T @ (A * u[:, None]) + .02 * len(x) * np.diag(np.r_[0, np.arange(1, n + 1) ** 2 / 4]), A.T @ (u * v))
-    b = C(g) @ co
+    b, S = slopes(x, v, u, g, ws)
     r = c - b; hrd = gap < .03
     a = np.polyfit(x, v, 1, w=np.sqrt(u))[0]
-    return g, c, gap, a, b, float(np.percentile(r[hrd], 95) - np.percentile(r[hrd], 5)), float(np.average(v, weights=u))
+    return g, c, gap, a, b, float(np.percentile(r[hrd], 95) - np.percentile(r[hrd], 5)), float(np.average(v, weights=u)), S
 
 
 def strokes(g, c, gap, tol=1.):
@@ -134,7 +153,7 @@ PX = 250  # pixels per second, the same for every line, so that equally steep lo
 def svg(q, wl, dur, vowels):
     W = dur * PX + 16
     ws, ls = wl
-    g, c, gap, a, b, mv, h = q
+    g, c, gap, a, b, mv, h, S = q
     X = lambda x: 8 + x / dur * (W - 16); Y = lambda v: 6 + (HI - np.clip(v, LO, HI)) / (HI - LO) * (H - 36)
     s = f'<line x1="0" x2="{W}" y1="{Y(0):.0f}" y2="{Y(0):.0f}" class="z"/>'
     brk = np.r_[0, np.where(np.abs(np.diff((gap > .1).astype(int))) > 0)[0] + 1, len(g)]  # over 0.2 s without voice = a real break
@@ -143,7 +162,8 @@ def svg(q, wl, dur, vowels):
             continue
         P = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j], c[i:j])); L = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j][::-1], b[i:j][::-1]))
         s += f'<polygon points="{P} {L}" class="f"/><polyline points="{P}" class="m"/>'
-    s += f'<polyline points="{" ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g, b))}" class="s"/>'
+    for i, j in zip(S, S[1:] + [len(g)]):
+        s += f'<polyline points="{" ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j], b[i:j]))}" class="s"/>'
     for p in strokes(g, c, gap):
         s += f'<polyline points="{" ".join(f"{X(t):.1f},{Y(v):.1f}" for t, v in p)}" class="k"/>' + "".join(f'<circle cx="{X(t):.1f}" cy="{Y(v):.1f}" r="3" class="o"/>' for t, v in p)
     at = -99; miss = []

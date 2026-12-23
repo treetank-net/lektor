@@ -1,47 +1,54 @@
-"""Emphasis by hand (owner, 23:55, line 55): hills of pitch and loudness on chosen vowels. Usage: hills.py x BENCH -> listen/fale/gorki.html"""
+"""Emphasis by hand (owner, 2026-12-23 23:55 and 24th 00:07): hills of pitch and loudness on chosen vowels, a fall on the last syllable.
+Usage: hills.py x BENCH -> listen/fale/gorki.html"""
 import html
 import numpy as np
 import parselmouth
 from parselmouth.praat import call
 from abs_loop import words_of
-from pitch_track import track
-from waves import B, MED, O, spans, stroke_stats, strokes, svg, wave
-TEXT = "Przestań. Zachowujesz się jak dziecko."
-M = parselmouth.Sound(str(B / "learn/one/pick/0055.wav")).convert_to_mono(); med = MED["S0", 1]
-wl = spans(M, " ".join(words_of(TEXT)), "55-1"); ls = wl[1]
-word, W = -1, []
-for ch, t, first in ls:
-    word += first; W.append((word, ch, t))
-at = lambda w, ch, n=0: [t for k, c, t in W if k == w and c == ch][n]
-ZA, WU, DZ = at(1, "a"), at(1, "u"), at(4, "e"); print("letters", [(c, round(t, 2)) for _, c, t in W])
-t, hz, db = track(M, 3 * med); h = M.to_harmonicity_cc(time_step=.01, minimum_pitch=70)
-print("around the u:", [(round(x, 2), round(float(f)), round(float(d)), round(h.get_value(x) or -200)) for x, f, d in zip(t, hz, db) if abs(x - WU) < .07])
-
-
-Q0 = wave(M, med, *wl)
-
-
-def hills(peaks, lift, gain, half=.17):
-    g = np.arange(0, M.xmax, .01); up = lambda a: np.where(abs(g - a) < half, .5 + .5 * np.cos(np.pi * (g - a) / half), 0)
-    d = lift * np.clip((g - at(0, "ń")) / .1, 0, 1) + np.max([st * up(a) for a, st in peaks], 0)
-    m = call(M, "To Manipulation", .01, 70, 700); pt = call(m, "Extract pitch tier"); new = call("Create PitchTier", "n", 0, M.xmax)
-    for k in range(1, call(pt, "Get number of points") + 1):
-        x = call(pt, "Get time from index", k); call(new, "Add point", x, call(pt, "Get value at index", k) * 2 ** (np.interp(x, g, d) / 12))
-    call([m, new], "Replace pitch tier"); s = call(m, "Get resynthesis (overlap-add)")
-    e = gain * np.max([up(a) for a, _ in peaks], 0)
-    s.values[:] *= 10 ** (np.interp(s.xs(), g, e) / 20)
-    return s, np.interp(Q0[0], g, d)
-
-
-V = [("my, bez zmian", (M, 0)), ("górki: ZA, WU, DZIEC", hills([(ZA, 3), (WU, 6), (DZ, 6)], 0, 3)),
-     ("górki i wszystko po „przestań” o 3 półtony wyżej", hills([(ZA, 3), (WU, 6), (DZ, 6)], 3, 3)),
-     ("mocniejsze górki", hills([(ZA, 5), (WU, 9), (DZ, 9)], 1, 5))]
-c = '<div><button onclick="p(\'55-0.wav\')">▶ aktor</button></div>'
-for n, (nm, (s, d)) in enumerate(V):
-    y = s.values[0]; parselmouth.Sound(.8 * y / np.abs(y).max(), s.sampling_frequency).save(str(O / f"gorki-{n}.wav"), "WAV")
-    g = Q0[0]; c2 = Q0[1] + d  # drawn from our own measured wave plus the hills added: measuring the creaky "-ko" again gave false octaves
-    A = np.cos(np.pi * np.outer((g - g[0]) / (g[-1] - g[0]), np.arange(5))); q = (g, c2, Q0[2], 0, A @ np.linalg.lstsq(A, c2, rcond=None)[0], 0, Q0[6] + float(np.mean(d)))
-    z = stroke_stats(strokes(*q[:3])); print(nm, {k: round(float(v), 1) for k, v in z.items()}, "height", round(q[6], 1))
-    c += f"<div><button onclick=\"p('gorki-{n}.wav')\">▶ {html.escape(nm)}</button>{svg(q, wl, wl[0][-1][2] + .12, 'aeiouyąęó')}<small>{f'załamania: {z['bends']:.1f}/s · stromość: {z['steep']:.0f} półtonów/s'.replace('.', ',')}</small></div>"
+from waves import B, MED, O, slopes, spans, stroke_stats, strokes, svg, wave
+own = lambda i: B / f"learn/owner/curves-20261223/{i:04d}-good.wav"
+# hill = (word, letter, which one, st); version = (name, lift st, hills, loudness dB, (word, letter) where the last fall starts, st at the end)
+H55 = [(1, "a", 0, 3), (1, "u", 0, 6), (4, "e", 0, 6)]; H56 = [(0, "i", 0, 3), (2, "e", 0, 6)]; H10 = [(0, "o", 0, 4), (2, "e", 0, 6), (4, "o", 0, 4)]
+L = [(55, "S0", None, "Przestań. Zachowujesz się jak dziecko.", "PRZEstań. ZAchoWUjesz się jak DZIECko.", .17, [
+        ("o 3 półtony wyżej (ta, której słuchałeś)", 3, H55, 3, None, 0), ("to samo, „-ko” opada tak, jak narysowałeś", 3, H55, 3, (4, "k"), -2),
+        ("to samo, „-ko” opada jeszcze niżej", 3, H55, 3, (4, "k"), -5)]),
+     (60, "S0", None, "Dżoni!", "Twój rysunek: w górę i w dół", .17, [("górka jak na rysunku", "draw", (5, 11, 4), 0, None, 0), ("ta sama górka, niżej", "draw", (2, 7, 1), 0, None, 0)]),
+     (56, "S1", None, "Idą po ciebie.", "Idą po CIEbie: górki na „i” oraz „cie”", .13, [("górki", 0, H56, 3, (2, "b"), -4), ("górki i całość o 4 półtony wyżej", 4, H56, 3, (2, "b"), -1)]),
+     (10, "S0", own(10), "Ona nie zniesie takiej drogi.", "Ona nie ZNIEsie takiej DROgi: górki na „o”, „znie”, „dro”", .16, [
+         ("górki", 0, H10, 3, (4, "g"), -7), ("mocniejsze górki", 1, [(a, b, c, 1.5 * d) for a, b, c, d in H10], 4, (4, "g"), -7)])]
+out = ""
+for i, who, f, text, title, half, V in L:
+    M = parselmouth.Sound(str(f or B / f"learn/one/pick/{i:04d}.wav")).convert_to_mono(); wl = spans(M, " ".join(words_of(text)), f"{i}-1")
+    Q0 = wave(M, MED[who, 1], *wl); g0, c0 = Q0[:2]; g = np.arange(0, M.xmax, .01); word, W = -1, []
+    for ch, t, first in wl[1]:
+        word += first; W.append((word, ch, t))
+    at = lambda w, ch, n=0: [t for k, c, t in W if k == w and c == ch][n]
+    c = f'<div><button onclick="p(\'{i}-0.wav\')">▶ aktor</button></div>'
+    for n, (nm, lift, hl, gain, end, low) in enumerate([("my teraz", 0, [], 0, None, 0)] + V):
+        up = np.zeros(len(g)); w0, w1 = wl[0][0], wl[0][-1]
+        if lift == "draw":
+            d = np.interp(g, g0, np.interp(g0, [g0[0], (g0[0] + g0[-1]) / 2, g0[-1]], hl) - c0)
+        else:
+            soft = np.clip((g - at(0, "ń")) / .1, 0, 1) if i == 55 else 1  # the first word of 55 has its own good hill already
+            U = [(np.where(abs(g - at(a, b, k)) < half, .5 + .5 * np.cos(np.pi * (g - at(a, b, k)) / half), 0), st) for a, b, k, st in hl]
+            d = lift * soft * np.ones(len(g)) + (np.max([u * st for u, st in U], 0) if U else 0); up = np.max([u for u, _ in U], 0) if U else up
+            if end:  # the last syllable goes down to `low` in a straight line
+                t0 = at(*end); y0 = np.interp(t0, g0, c0) + np.interp(t0, g, d); k = g >= t0
+                d[k] = np.interp(g[k], [t0, g0[-1]], [y0, low]) - np.interp(g[k], g0, c0)
+        s = M
+        if n:
+            m = call(M, "To Manipulation", .01, 70, 500); pt = call(m, "Extract pitch tier"); new = call("Create PitchTier", "n", 0, M.xmax)
+            for k in range(1, call(pt, "Get number of points") + 1):
+                x = call(pt, "Get time from index", k); hz = call(pt, "Get value at index", k)
+                if end and x >= at(*end) or lift == "draw": hz = MED[who, 1] * 2 ** (np.interp(x, g0, c0) / 12)  # creaky ends: from the smooth wave, not from the raw slips
+                call(new, "Add point", x, hz * 2 ** (np.interp(x, g, d) / 12))
+            call([m, new], "Replace pitch tier"); s = call(m, "Get resynthesis (overlap-add)"); s.values[:] *= 10 ** (np.interp(s.xs(), g, gain * up) / 20)
+        y = s.values[0]; fn = f"gorki-{i}-{n}.wav"; parselmouth.Sound(.8 * y / np.abs(y).max(), s.sampling_frequency).save(str(O / fn), "WAV")
+        c1 = c0 + np.interp(g0, g, d); k = Q0[2] < .03; b, S = slopes(g0[k], c1[k], np.ones(k.sum()), g0, wl[0])  # the hills are drawn from what was added, not measured again
+        q = (g0, c1, Q0[2], 0, b, float(np.ptp(np.percentile((c1 - b)[k], [5, 95]))), 0, S); z = stroke_stats(strokes(*q[:3]))
+        print(i, nm, {a: round(float(v), 1) for a, v in z.items()}, "off", round(q[5], 1), "shift", round(d.min(), 1), round(d.max(), 1))
+        cap = f"załamania: {z['bends']:.1f}/s · stromość: {z['steep']:.0f} półtonów/s · odchylenie od niebieskiej: {q[5]:.0f}".replace(".", ",")
+        c += f"<div><button onclick=\"p('{fn}')\">▶ {html.escape(nm)}</button>{svg(q, wl, wl[0][-1][2] + .12, 'aeiouyąęó')}<small>{cap}</small></div>"
+    out += f"<section><h2>{i}. {html.escape(title)}</h2><div class='g'>{c}</div></section>"
 P = (O / "index.html").read_text(); head = P[:P.index("<h1>")].replace("Fale melodii", "Górki")
-(O / "gorki.html").write_text(head + f"<h1>Górki: PRZEstań. ZAchoWUjesz się jak DZIECko.</h1><div class='g'>{c}</div>" + P[P.index("<script>"):])
+(O / "gorki.html").write_text(head + f"<h1>Górki</h1>{out}" + P[P.index("<script>"):])

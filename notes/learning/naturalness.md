@@ -555,3 +555,13 @@ The owner's one liked line among the end lines is thus both high and steep. Same
 - Why so little: the aligner stretches words until they meet, so the mask removes sound before and after the speech, not between its words. The median also resists a few
   wrong frames. Slope and movement are more easily upset; they will be measured this way in the pilot report.
 - The full scene uses these targets (`learn/live/heights-words.json`). The two highest speeches over 10 st, 1 (+13.2) and 50 (+11.0), are still ignored.
+
+## Hills heard by the owner (2026-12-24 00:07): "duża poprawa"
+
+- First success of hand-made emphasis: hills on ZA, WU, DZIEC in 55 are a big improvement; the version 3 st higher is "a good lead", more dramatic and tearful.
+  One fault: the last "-ko" stays too high, less natural than the hills; he drew it falling to about -2 st. (The actor's line ends in a stressed syllable, "child", ours does not.)
+  Working rule: stressed syllables of the important words get a hill, the last unstressed syllable falls. One line, one listener so far.
+- `hills.py` now also does 60 (his drawing: up and down, +5, +11, +4), 56 and 10 (hills chosen by me). Not heard yet. Ends are built from the smooth wave, so creaky slips do not get in.
+- Blue line on his request: nearly straight, one per section, cut between words where that halves the error, only in stretches over 1.2 s ("Barbara" in 52 gets its own).
+  Distance from it, 5th to 95th percentile: actor 55 8 st, ours 2; 58 7 / 11; see the page. Over 41 speeches it does not separate us from the actors for sure (interval of the
+  mean difference includes 0); bends per second still do.

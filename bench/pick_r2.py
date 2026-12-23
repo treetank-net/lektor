@@ -51,7 +51,10 @@ for i in map(int, sys.argv[3].split(",")):
     for f in sorted((L / "vc-out").glob(f"{i:04d}-*.wav")):
         s = rd(f)
         if i == 59:  # the owner: this tone, with the melody of today's chain on "Spadam stąd"
-            who, d = "v2 tail", warp(shape(tail(rd(B / "learn/v2/pick/0059.wav"))), shape(tail(s)))
+            try:
+                who, d = "v2 tail", warp(shape(tail(rd(B / "learn/v2/pick/0059.wav"))), shape(tail(s)))
+            except ValueError:  # the part after the pause has no voice
+                d = 99.0
         else:
             d = warp(act, shape(s)) if who == "actor" else edge_dist(i, s)
         c.append({"f": f.name, "d": float(d), "end": float(level(s)[-3:].mean()), "word": T[f.name]["min"], "s": s})

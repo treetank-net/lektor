@@ -255,3 +255,6 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   every dubbed window and no English; slips on 38 ("muszę" for "msza") and 48 ("Bo jak je byś" for "Kiedyś").
 - Round 3 (running from 14:3x): a better played line of the same actor as the voice sample (54 for 52, 32 for 7 and 27), new seeds
   for the rest, 41 takes. Not rated yet.
+- Round 3 done (41 takes, 14:37): blind page `listen/runda3`, 12 new takes against the clips now in the scene. Distance to the actor
+  on 52 (st, lower = closer): same-line sample 1.7-2.4, line 54 as the sample 2.3-3.7, so by this (weak) measure the borrowed acting
+  does not help. Not rated yet.

@@ -6,8 +6,9 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 B = Path(sys.argv[2]).expanduser()
-R2 = sys.argv[-1] == "r2"  # second round, after the owner's choices of 13:31
-L, K, SR = B / ("learn/xvc" if R2 else "learn/xvb"), B / "out/film/word-prosody-corpus", 24000
+R3 = sys.argv[-1] == "r3"  # third round, after the choices of 14:18
+R2 = sys.argv[-1] == "r2" or R3  # second round, after the owner's choices of 13:31
+L, K, SR = B / ("learn/xvd" if R3 else "learn/xvc" if R2 else "learn/xvb"), B / "out/film/word-prosody-corpus", 24000
 LINES = [5, 6, 7, 10, 20, 27, 32, 38, 42, 48, 52, 54, 57, 59]
 # owner 11:29 + the intent test: attitude in the words; plain words for the chant, the spare time goes into the drawl
 NEW = {20: "No ale dojechaliśmy, prawda, Dżoni?", 32: "Przyjeżdżamy tu, a zeszłorocznego już nie ma.",
@@ -19,6 +20,12 @@ if R2:
     LINES, TAIL = list(ROUND2), 0.35  # speech ran to the last sample in round 1
     NEW |= {6: "Cóż, gdyby cię to naprawdę wkurzało, nie robiłbyś tego.", 27: "No patrz, już straciłem godzinę snu przez zmianę czasu.",
             38: "Daj spokój... Msza była rano.", 7: "Myślisz, że chcę marnować niedzielę na coś takiego?"}
+# line -> (whose line is the voice sample, seeds): a better played line of the same actor may lend its acting
+ROUND3 = {52: ((54, range(8)), (52, range(6, 10))), 7: ((32, range(4)), (7, range(3, 6))), 27: ((32, range(6)),), 42: ((42, range(4, 8)),),
+          20: ((20, range(3, 7)),), 6: ((6, range(4)),), 59: ((59, range(4, 8)),)}
+if R3:
+    LINES = list(ROUND3)
+    NEW |= {6: "Cóż, gdyby cię to naprawdę wkurzało, to byś tego nie robił."}  # the stress he wants falls on "nie robił"
 HEARD = {59: "Here he comes now. I'm getting out of here.", 38: "Come on, Barb, church was this morning, huh?"}  # as spoken in the sample
 POOL, TAKES = {"S0": (6, 28), "S1": (7, 27)}, 3
 P = {l["id"]: l for l in json.load(open(B / "out/film/dub-profile/plan.json"))["lines"]}
@@ -67,13 +74,20 @@ def prep():
         dur = max(span(rd(B / f"listen/rezyser/{i:04d}-0-oryginal.wav").values[0]), 0.88 * natural)
         dur = round(min(dur, (1.6 if i in (52, 54) else 1.15) * natural) + TAIL, 2)
         print(i, say[i], "| actor sample", own, "s | Edge", round(natural, 2), "s | length", dur, "s")
+        if R3:
+            for j, seeds in ROUND3[i]:
+                f = old / f"own-{j}.wav"
+                save(f"own-{j}", rd(f if f.exists() else B / f"listen/rezyser/{j:04d}-0-oryginal.wav").values[0])
+                items += [{"ref": f"ref/own-{j}.wav", "ref_text": HEARD.get(j, P[j]["text"]), "ref_lang": "en", "text": say[i], "dur": dur,
+                           "seed": k, "out": f"{i:04d}-{'own' if i == j else f'as{j}'}-{k}.wav"} for k in seeds]
+            continue
         for r, t in ((f"pool-{P[i]['spk']}", " ".join(P[j]["text"] for j in POOL[P[i]["spk"]])), (f"own-{i}", HEARD.get(i, P[i]["text"]))):
             if R2 and r.split("-")[0] not in ROUND2[i][0]:
                 continue
             for k in range(ROUND2[i][1] if R2 else TAKES):
                 items.append({"ref": f"ref/{r}.wav", "ref_text": t, "ref_lang": "en", "text": say[i], "dur": dur, "seed": k,
                               "out": f"{i:04d}-{r.split('-')[0]}-{k}.wav"})
-    items.sort(key=lambda x: x["seed"])  # an interrupted run still leaves every line covered
+    items.sort(key=lambda x: x["seed"] % 4 if R3 else x["seed"])  # an interrupted run still leaves every line covered
     (L / "vc-in/manifest.json").write_text(json.dumps({"items": items}, ensure_ascii=False))
     print(len(items), "items")
 

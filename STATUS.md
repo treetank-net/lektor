@@ -165,3 +165,5 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-23 13:10 X-Voice (Polish text straight to the actor's voice) beats Edge + VC on Polish sounds in two blind pages. All 14
   lines built (`bench/build_xv.py`), page `listen/czternascie` (best in Polish / closest to the original) waits for the owner.
   Long GPU jobs on jmpc: temperature guard, the card reached 92 C.
+- 2026-12-23 14:35 Round 2 chosen by the owner (new takes 7 of 10), scene with all 14 Polish lines at `listen/scena` (`bench/scene_mix.py`),
+  waits for his ear. X-Voice round 3 (`build_xv.py ... r3`, data in `learn/xvd`) on jmpc: 52, 7, 27, 42, 20, 6, 59.

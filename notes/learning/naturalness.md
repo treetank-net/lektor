@@ -245,3 +245,13 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
     comma, stiff on 7.
   - Distance-to-the-actor measure, own vs general sample on the 7 played lines where he chose one of the two: agrees on 5 of 7
     (20, 42, 48, 54, 57 yes; 52, 59 no). Weak evidence, chance is 3.5.
+
+- Round 2 (14:18, blind: "which goes into the film", earlier winner against two new X-Voice takes with 0.35 s of spare time, 10 lines):
+  new take on 7 (6, 10, 20, 42, 48, 52, 59), earlier clip on 1 (38, both new takes "a tragedy"), none on 2 (7 not rhetorical enough,
+  27 no anger). Open wishes: 52 almost has the original melody, 6 stress on the verb, 20 vibrato in the wrong place, 42 more melodic,
+  59 "stąd" should fall.
+- Scene in context: `bench/scene_mix.py` puts the 14 chosen lines into the film (`listen/scena`). The actor is muted only while the
+  Polish line plays (Demucs stems), other lines stay English. Check: Whisper (small) on the finished mix hears the Polish text in
+  every dubbed window and no English; slips on 38 ("muszę" for "msza") and 48 ("Bo jak je byś" for "Kiedyś").
+- Round 3 (running from 14:3x): a better played line of the same actor as the voice sample (54 for 52, 32 for 7 and 27), new seeds
+  for the rest, 41 takes. Not rated yet.

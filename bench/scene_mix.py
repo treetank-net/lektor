@@ -7,7 +7,7 @@ from scipy.signal import fftconvolve
 B, SR = Path(sys.argv[1]).expanduser(), 44100
 OUT = B / "listen/scena"
 OUT.mkdir(parents=True, exist_ok=True)
-PICK = {5: "xvb/pick/0005-own", 6: "xvd/vc-out/0006-own-3", 7: "xvd/vc-out/0007-own-4", 10: "xvc/pick/0010-n2", 20: "xvc/pick/0020-n2",
+PICK = {5: "xvb/pick/0005-own", 6: "xvd/vc-out/0006-own-3", 7: "xvd/vc-out/0007-own-4", 10: "xvc/pick/0010-n2", 20: "xve/vc-out/0020-b-5",
         27: "xvd/vc-out/0027-as32-5", 32: "xvb/pick/0032-own", 38: "v2/pick/0038", 42: "xvd/vc-out/0042-own-4", 48: "xvc/pick/0048-n1",
         52: "xvd/vc-out/0052-own-8", 54: "xvb/pick/0054-own", 57: "xvb/pick/0057-own", 59: "xvd/vc-out/0059-own-5"}
 if (B / "listen/scena/picks.json").exists():
@@ -71,6 +71,7 @@ sys.argv = ["x", "page", str(B), "r3"]
 sys.path.insert(0, str(Path(__file__).parent))
 from build_xv import say  # noqa: E402
 say[38] = "Daj spokój, msza była rano."
+say[20] = "No ale jesteśmy, co nie, Dżoni?"
 b = "".join(f'<p><button data-t="{t - T0 - 2:.2f}">{int(t - T0) // 60}:{int(t - T0) % 60:02d}</button> {i}. {html.escape(say[i])}</p>' for i, t, *_ in rows)
 (OUT / "index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><title>Scena</title><style>:root{{color-scheme:light dark}}
 body{{font:17px/1.5 system-ui;margin:20px auto;max-width:1100px;padding:0 16px}}.w{{display:flex;gap:24px;flex-wrap:wrap}}video{{width:640px;max-width:100%;position:sticky;top:12px}}

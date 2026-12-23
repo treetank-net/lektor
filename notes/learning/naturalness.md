@@ -262,3 +262,6 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   no real difference between old and new, all lack most of the original melody. Borrowed acting: 27 with line 32 as the sample won,
   but its more played take "seems another actor", and 52 with line 54 "changes the character's voice": a borrowed sample moves the
   voice as well as the acting. 20: "prawda" is offhand, it should ask for agreement ("co nie?"); new text in `bench/line20.py`.
+- Line 20, new text, 16 takes: "No ale jesteśmy, co nie, Dżoni?" take 5 is in the scene. End of the line against the median pitch: +5.6 st
+  (actress +6.0, previous clip +4.7); pitch range 11.4 st (actress 13.0, previous 8.5); distance to the actress 2.2 st (previous 2.1).
+  Chosen by measures only, not heard by the owner yet.

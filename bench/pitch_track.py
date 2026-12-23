@@ -22,7 +22,7 @@ def _hz(snd, vt, top=500):
     return p.xs(), p.selected_array["frequency"]
 
 
-def track(snd, top=500):
+def track(snd, top=500, jumps=False):
     """-> times (s), pitch (Hz, 0 = no pitch), loudness (dB under the loudest frame, 0 = loudest)."""
     t, a = _hz(snd, 0.25, top)
     _, b = _hz(snd, 0.10, top)
@@ -49,7 +49,9 @@ def track(snd, top=500):
         if not np.isfinite(m):
             continue
         dv = st[k] - m
-        if abs(dv) > 7:
+        if jumps and 7 < abs(dv) <= 10:  # a loud jump of this size is real (line 55 with hills: a fall of 8 st was folded up), a quiet one is noise of a consonant
+            out[k] = st[k] if db[k] > -12 else np.nan
+        elif abs(dv) > 7:
             out[k] = st[k] - 12 * np.sign(dv) if abs(abs(dv) - 12) < 4 else np.nan
     out[db < -30] = np.nan
     h = snd.to_harmonicity_cc(time_step=0.01, minimum_pitch=70)

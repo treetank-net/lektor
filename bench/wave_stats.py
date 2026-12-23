@@ -42,7 +42,7 @@ if sys.argv[3] != "show":  # part K of N, run side by side
         en = " ".join(re.sub(r"[^a-z' ]", " ", " ".join(t[4] or POOLED[int(t[0])] for t in u).lower()).split()); pl = " ".join(words_of(" ".join(t[5] for t in u)))
         try:
             a = parselmouth.Sound(rd(VOC, u[0][2], u[-1][3]), SR); o = parselmouth.Sound(str(f)).convert_to_mono()
-            qa, qo = wave(a, MED[who, 0], spans(a, en, f"sa{i}")[0]), wave(o, MED[who, 1], spans(o, pl, f"so{i}")[0])
+            qa, qo = wave(a, MED[who, 0], *spans(a, en, f"sa{i}")), wave(o, MED[who, 1], *spans(o, pl, f"so{i}"))
             if len(qa[0]) > 25 and len(qo[0]) > 25: R.append((i, stats(qa), stats(qo)))
         except Exception as ex:
             print(i, "skipped", repr(ex)[:80])

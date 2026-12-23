@@ -18,20 +18,23 @@ POOLED = {27: "Oh look I already lost an hour's sleep in the time change"}
 W, H, LO, HI = 1000, 250, -13, 17
 
 
-def wave(snd, med, ws):
-    t, hz, db = track(snd, max(500, 3 * med))  # her scream in 60 reaches 570 Hz; a 500 Hz ceiling turned its peak into a dip (owner, 23:48)
+def wave(snd, med, ws, ls=()):
+    t, hz, db = track(snd, max(500, 3 * med), jumps=True)  # her scream in 60 reaches 570 Hz; a 500 Hz ceiling turned its peak into a dip (owner, 23:48)
     said = np.zeros(len(t), bool)
     for _, p, e in ws:  # only while a word is spoken: the scene's own sounds have pitch too (owner, 23:22, line 56)
         said |= (t >= p - .03) & (t <= e + .03)
     db = np.where(said, db, -100.); db -= db.max(); w = weight(db, t)
+    for ch, p, _ in ls:  # a vowel always counts, even when quieter than its neighbours ("u" in 55, owner, 23:55)
+        if ch in "aeiouyąęó":
+            w = np.where((np.abs(t - p) < .035) & (db > -25), np.maximum(w, .6), w)
     y = np.where(hz > 0, 12 * np.log2(np.maximum(hz, 1) / med), np.nan)
     k = np.where(said & np.isfinite(y) & (w > .4) & (db > -25))[0]
     cut = np.where((np.diff(y[k]) ** 2 > 25) | (np.diff(k) > 6))[0] + 1       # pieces between jumps and holes
     P = [p for p in np.split(k, cut) if len(p) >= 3] or [k]
     keep = []
-    for i, p in enumerate(P):  # a short piece about an octave from its neighbours is a tracker's slip; any other jump is real (owner, 23:24: "they're" in 56 was lost)
+    for i, p in enumerate(P):  # a short piece about an octave from its neighbours is a tracker's slip; any other jump is real (owner, 23:24: "they're" in 56 was lost); a loud one is kept too (23:57: the stressed "she" in 10 was lost)
         nb = [np.median(y[P[j]]) for j in (i - 1, i + 1) if 0 <= j < len(P) and len(P[j]) > len(p)]
-        if not (len(p) < 10 and nb and all(10.5 < abs(np.median(y[p]) - m) < 13.5 for m in nb)):
+        if not (len(p) < 10 and db[p].max() < -12 and nb and all(10.5 < abs(np.median(y[p]) - m) < 13.5 for m in nb)):
             keep.append(p)
     k = np.concatenate(keep); x, v, u = t[k], y[k], w[k]
     g = np.arange(x[0], x[-1] + .005, .01)

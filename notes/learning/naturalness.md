@@ -536,3 +536,14 @@ than the chart showed. `waves.strokes`: fewest corners that stay within 1 st of 
 
 Correction (23:57): 58 no longer shows that height alone does not decide. With the 777 Hz ceiling our 58 is high too (agent: +5.6 st, not +0.1, peak about 525 Hz).
 The owner's one liked line among the end lines is thus both high and steep. Same-words test: see `dub-measure.md`, section 8.
+
+## Hills (23:55-00:05, owner): PRZEstań. ZAchoWUjesz się jak DZIECko.
+
+- Owner on 55: "przestań" has a good hill, nothing after it has one, so the English emotion made of hills is missing. He would press on ZA, WU, DZIEC.
+  `bench/hills.py` puts them there by hand (pitch hills of 3, 6, 6 st and 3 dB; a version 3 st higher; a stronger one 5, 9, 9 st and 5 dB). Page `listen/fale/gorki.html`. Not heard yet.
+  Bends per second 1.1 -> 1.7 to 3.4 (actor 5.0), steepness 11 -> 23 to 31 st/s (actor 39).
+- Our "u" in "zachowujesz" is 7 dB quieter than the "o" before it (-10 against -3 dB) and does not rise: the syllable he wants stressed is the weakest vowel of the line.
+- Three faults of my filters, two found by him: a quiet vowel was treated like a consonant ("u"); the loud "she" in 10 (+9 to +5 st, the top of the line) was thrown out as an octave slip,
+  now the line is a V, "she" down and up to "this", as he heard; a real loud fall of 7 to 10 st was folded up an octave. Fixed in `waves.py` and `track(jumps=True)`.
+- After the fixes, 41 speeches, bends per second actor 2.36, ours 1.40, mean difference -0.80 [-1.26, -0.37]; without the 8 lines -0.55 [-0.97, -0.14].
+  The direction held through four versions of the tracker. Steepness -2.7 [-5.9, +0.3], not proven. These replace the tables above; now 55 is 39 / 11, 60 47 / 19, 10 29 / 10.

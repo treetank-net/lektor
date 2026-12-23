@@ -13,7 +13,7 @@ small{color:var(--dim)}#msg{color:var(--dim)}</style>
 <div id="lines"></div><h1 id="txt">Wczytuję…</h1>
 <div class="row"><button class="main" id="play">▶ Moja wersja (spacja)</button><button id="old">▶ Przed zmianą</button><button id="act">▶ Aktor po angielsku</button>
 <span class="gap"></span><button id="undo">Cofnij</button><button id="reset">Od nowa</button><span class="gap"></span>
-<button id="calm">Spokojniej</button><button id="live">Żywiej</button><span class="gap"></span><label><input type="checkbox" id="showact"> pokaż krzywą aktora</label>
+<button id="calm">Spokojniej</button><button id="live">Żywiej</button><span class="gap"></span><button id="short">Krócej</button><button id="long">Dłużej</button><span id="len"></span><span class="gap"></span><label><input type="checkbox" id="showact"> pokaż krzywą aktora</label>
 <label><input type="checkbox" id="auto" checked> graj po każdej zmianie</label></div>
 <svg id="s"></svg>
 <p><small>Przeciągnij kropkę: wyżej = wyższy głos, w bok = wcześniej lub później. Klik w puste miejsce dodaje kropkę, podwójny klik ją usuwa.
@@ -29,7 +29,7 @@ const out=t=>{let o=0;for(let i=0;i<L.segs.length;i++){const g=L.segs[i];if(t<=g
 const inn=o=>{for(let i=0;i<L.segs.length;i++){const g=L.segs[i],d=(g.b-g.a)*fac[i];if(o<=d||i==L.segs.length-1)return Math.min(g.b,Math.max(g.a,g.a+o/fac[i]));o-=d}};
 let span=1;const X=o=>10+o/span*(W-20),Y=v=>top_+(hi-v)/(hi-lo)*(Ht-top_-bot),uX=x=>(x-10)/(W-20)*span,uY=y=>hi-(y-top_)/(Ht-top_-bot)*(hi-lo);
 function path(ts,ys,f){let d='',on=false;ts.forEach((t,i)=>{if(ys[i]==null){on=false;return}d+=(on?'L':'M')+X(f(t)).toFixed(1)+' '+Y(ys[i]).toFixed(1);on=true});return d}
-function draw(){W=S.clientWidth;S.setAttribute('viewBox',`0 0 ${W} ${Ht}`);S.replaceChildren();if(!drag)span=Math.max(total(),L.dur)*1.12;
+function draw(){W=S.clientWidth;S.setAttribute('viewBox',`0 0 ${W} ${Ht}`);S.replaceChildren();{const z=x=>x.toFixed(2).replace('.',',')+' s',n=total();$('len').textContent=z(n)+(Math.abs(n-L.dur)>.005?' (było '+z(L.dur)+')':'')}if(!drag)span=Math.max(total(),L.dur)*1.12;
  let o=0;L.segs.forEach((g,i)=>{const e=o+(g.b-g.a)*fac[i];if(g.v)el('rect',{x:X(out(g.v[0])),y:top_,width:Math.max(1,X(out(g.v[1]))-X(out(g.v[0]))),height:Ht-top_-bot,fill:'var(--vow)'});
   if(g.s){const t=el('text',{x:(X(o)+X(e))/2,y:Ht-18,'text-anchor':'middle',fill:'currentColor','font-size':16,'font-weight':g.acc?700:400});t.textContent=g.s}
   o=e});
@@ -60,6 +60,7 @@ const mine=()=>sound(ren(pts,fac),x=>x);
 $('play').onclick=mine;$('old').onclick=()=>sound(ren(L.pts,L.segs.map(()=>1)),x=>out(Math.min(x,L.dur)));$('act').onclick=()=>sound(()=>fetch('/actor/'+L.id));
 $('undo').onclick=()=>{if(hist.length){[pts,fac]=JSON.parse(hist.pop());draw();changed()}};$('reset').onclick=()=>{push();pts=L.pts.map(p=>[...p]);fac=L.segs.map(()=>1);draw();changed()};
 const scale=k=>()=>{push();const m=pts.reduce((s,p)=>s+p[1],0)/pts.length;pts=pts.map(p=>[p[0],Math.min(hi,Math.max(lo,m+(p[1]-m)*k))]);draw();changed()};$('calm').onclick=scale(.75);$('live').onclick=scale(1.3);
+const stretch=k=>()=>{const v=L.segs.map((g,i)=>g.s?i:-1).filter(i=>i>=0),n=fac.map((f,i)=>i<v[0]||i>v.at(-1)?f:f*k);if(n.some((f,i)=>f>4||f<(L.segs[i].s?.4:.05)))return;push();fac=n;draw();changed()};$('short').onclick=stretch(1/1.05);$('long').onclick=stretch(1.05);
 $('good').onclick=async()=>{good=true;if(await save()){$('good').classList.add('on');$('msg').textContent='Zapisane jako dobra wersja.';list()}};
 $('note').oninput=()=>{clearTimeout(saveT);saveT=setTimeout(save,800)};$('showact').onchange=draw;addEventListener('resize',()=>L&&draw());
 addEventListener('keydown',e=>{if(e.target.id=='note')return;if(e.code=='Space'){e.preventDefault();playing?(seq++,stop()):mine()}if(e.ctrlKey&&e.key=='z'){e.preventDefault();$('undo').click()}});

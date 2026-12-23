@@ -285,5 +285,5 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   word was cut close. Fix on trial: 0.35 s of silence at the end of the sample (`bench/scene_redo2.py`).
 - Owner on the whole scene (17:15, 17:21): acceptable as a lektor; the voice must stay the same, worst inside one speech cut by subtitles
   (3+4+5, 44+45); speeches should be voiced whole; clicks and cut words audible; 52 got worse (his earlier choice is back).
-- `bench/seams.py` measures the cuts: 44 of 56 clips flagged, 36 of them open in full sound (first 20 ms above -28 dB of the clip's
+- `bench/seams.py` measures the cuts: 44 of 56 clips flagged, 35 of them open in full sound (first 20 ms above -28 dB of the clip's
   peak). Cause: the voice sample ends right at its last word and spills into the Polish clip. Every sample must end in silence.

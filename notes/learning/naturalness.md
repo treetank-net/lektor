@@ -396,3 +396,38 @@ vowels, inside words, negative = lower. People: 197 consonants, 9 nEMO speakers.
 - Our X-Voice takes (211 consonants, up to 6 takes a line): w/z/ż +0.5 st, n=12, m/n +0.3, n=43. Slightly higher than in people, but few
   lines, repeated texts and another speaking style, so only a hint. Not known whether it can be heard.
 - Editor: thick red = loud, carries the melody; thin blue = over about 8 dB under the loudest moment within 0.15 s.
+
+## What carries the acting: consonants, waves, height of the voice (2026-12-23 22:50)
+
+Measured on people: 1226 nEMO clips, 24 sentences, 9 speakers, 6 acted emotions (`bench/melody_repr.py`, `bench/acting_cues.py`). Task: a clip
+against two clips of another speaker saying the same sentence, one with the same emotion; how often is that one closer. 0.5 = guessing, higher =
+better. Curves are centred on the clip's own median; for the last two rows each number is centred on the speaker. 12 test sentences for curves
+(95 % over sentences), all 24 for single numbers.
+
+| Description | Win rate |
+|---|---|
+| full curve, every moment equal | 0.558 (0.539-0.577) |
+| vowels only | 0.560 |
+| smoothed over a quarter syllable, by loudness | 0.562 |
+| 9 cosine waves, by loudness (sentences of ~15 syllables) | 0.561 |
+| 4 waves / 2 waves, by loudness | 0.543 / 0.537 |
+| what consonants do off the vowel line, alone | 0.525 (0.516-0.535) |
+| **height of the voice** (mean pitch against the speaker's average) | **0.657** (0.636-0.677) |
+| tempo / pitch range | 0.545 / 0.560 |
+
+- Consonants can be left out: vowels alone, or 9 waves, lose nothing. Weighting by loudness changes nothing measurable (+0.003, -0.001 to +0.009).
+  Lowering consonants on purpose has no support.
+- Too smooth is worse: 2-4 waves lose 0.015-0.022. About 0.6 wave per syllable is enough.
+- The course of the melody tells little about the emotion across speakers. How high the voice sits tells more. Acted studio emotions, not film.
+
+Our scene (`bench/line_height.py`, 46 speeches of the third build, height against the character's own median): correlation with the actor 0.26
+(-0.02 to 0.52), spread 4.1 st in the actors, 2.3 st in ours, mean difference 3.1 st. Lines 55, 56, 58, 59, 60 (the end of the scene): actor +4.6
+to +7.4 st, ours -1.9 to +0.3. Johnny's median: actor 143 Hz, ours 113 Hz. Cause [likely, not tested]: one calm sample per character.
+Values over +10 (1, 50) may be tracker errors.
+
+The 14 lines as gestures (`bench/gestures.py`, 0.6 wave per syllable; rule set before looking: good shape = correlation >= 0.5 with the actor,
+small = under 0.75 of his range):
+- good shape: 42, 48, 57; good but small: 10, 20, 27, 54; other shape: 5, 6, 32, 38, 59; other and small: 7, 52. 5, 7, 52 are near the limit (0.41-0.42), 20 too (0.51).
+- It does not predict what the owner corrects. Left alone: 3 of 7 with a good shape, 3 of 7 with another shape. "Good as it is" went to 6, whose
+  shape is not the actor's. So copying the gesture is not a goal in itself.
+- Three-wave fits (57, 59) are unreliable; the fit of his edit of 59 runs away (47 st) over a hole.

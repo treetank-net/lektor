@@ -583,3 +583,8 @@ the second: po +2, cie +4). This differs from the actor's up-down-up-down: the h
 
 00:34: the smaller fall is good but lacks drama; stress on "i" of IDĄ and a few hills above the straight line. Made: line from about +6 to 0 st, hills "i" +11, (po +6.5), cie +6; dramatic
 version +14, +7.5, +8.5; louder where the melody stands above the line. A fall gives the direction, hills give the drama. Not heard yet.
+
+00:38, owner's verdict on 56: 56b and 56c with the three dramatic hills are equally "very good"; the earlier 56c with a smaller fall and a small hill on "cie" was already "almost perfect".
+He begins to hear some distortion, perhaps from a tired ear. Default 56c dramatic (shift -4 to +7 st; 56b -8 to +7). So hills work on 4 lines of 4 (55, 10, 60, 56), one listener, by hand.
+Chosen clips saved in `learn/owner/hills-20261224/` (55, 60, 56 b and c, 10 mild). To do with fresh ears: hear them inside the scene; check the distortion (try the voice
+refresher, or a take that needs less shifting); then an automatic version: important words from the Polish sentence, hills on their stressed syllables, a gentle fall, last syllable down.

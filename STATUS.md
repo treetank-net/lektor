@@ -194,3 +194,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   Then about 160 clips at 40 s = 1.8 h of jmpc in parts of at most 1650 s, `pick`, `mixes B one`, `seams`, `verdict B trusted`, `page B` -> `listen/porownanie`.
   6 clips exist in `learn/live/vc-out` as a fallback. The owner's clips and 58 are the same in both scenes. `pick`, `mixes`, `verdict` and `page` have never been run.
 - 2026-12-24 00:33 Owner likes hand-made hills (55, 10, 60; `bench/hills.py`, page `listen/fale/gorki.html`, notes in `notes/learning/naturalness.md`). 56 needs a better base take: three candidates on the page; if none is good, add line 56 with several takes to the morning run on jmpc.
+- 2026-12-24 00:40 Owner's picks with hills: 55, 60, 56 (c or b), 10, clips in `learn/owner/hills-20261224/`. NEXT (morning): a version of the scene with them next to the current one, not overwriting `listen/cala`; then automatic hills on lines he has not heard.

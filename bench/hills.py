@@ -17,7 +17,7 @@ IDA = [("sam zjazd (poprzednia)", "points", ida(8, 8.5, 4.5, 4, 3), 3, None, 0),
        ("trzy górki: „i”, „po”, „cie”", "points", ida(11, 4.5, 6.5, 2.5, 6), 4, None, 0), ("trzy górki, bardziej dramatycznie", "points", ida(14, 4.5, 7.5, 2, 8.5), 5, None, 0)]
 L = [("56a", "S1", take("one/vc-out/0056-one-0"), "Idą po ciebie.", "IDĄ po ciebie: ujęcie spokojne i wolniejsze", .15, IDA),
      ("56b", "S1", take("full/vc-out/0056-mix-3"), "Idą po ciebie.", "IDĄ po ciebie: ujęcie wysokie", .12, IDA),
-     ("56c", "S1", take("full/vc-out/0056-mix-2"), "Idą po ciebie.", "IDĄ po ciebie: trzecie ujęcie", .13, IDA),
+     ("56c", "S1", take("full/vc-out/0056-mix-2"), "Idą po ciebie.", "IDĄ po ciebie: trzecie ujęcie", .13, IDA + [("mniejszy zjazd i mała górka na „cie” (ta prawie idealna)", "points", ida(8, 8.5, 4, 4.4, 5), 3, None, 0)]),
      (55, "S0", None, "Przestań. Zachowujesz się jak dziecko.", "PRZEstań. ZAchoWUjesz się jak DZIECko.", .17, [
         ("o 3 półtony wyżej (ta, której słuchałeś)", 3, H55, 3, None, 0), ("to samo, „-ko” opada tak, jak narysowałeś", 3, H55, 3, (4, "k"), -2),
         ("to samo, „-ko” opada jeszcze niżej", 3, H55, 3, (4, "k"), -5)]),

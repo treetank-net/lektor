@@ -235,3 +235,13 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   never bend the clip. "Accent" asked only whether it is natural Polish, NOT whether it matches the original (the owner, 12:41).
 - Choosing takes by Edge's melody is wrong for played lines ("They're coming to get you, Barbara"): there the actor's shape is the
   model (`bench/build_xv.py model_of`). Distance to the actor on 52: Edge 4.2 st, best X-Voice take 1.7 st.
+
+- 14 lines (13:31, blind single choice between today's chain, X-Voice with a general sample, X-Voice with the same line in English
+  as the sample; X-Voice had 1-2 takes, today's chain was the best of 6). Best in Polish: same line 6, today 5, general 3.
+  Closest to the original: **same line 9**, today 4, general 1.
+  - The same-line sample carries the acting over: 54 "exactly like the original clip", 57 "wonderful", 59 "ideal tone", 32 "anger
+    nicely reproduced".
+  - Faults: clips cut at the end (10, 20, 48, 52, 54: no spare time was given), 52 general lost "Barbaro", 38 needs a pause after the
+    comma, stiff on 7.
+  - Distance-to-the-actor measure, own vs general sample on the 7 played lines where he chose one of the two: agrees on 5 of 7
+    (20, 42, 48, 54, 57 yes; 52, 59 no). Weak evidence, chance is 3.5.

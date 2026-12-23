@@ -6,11 +6,19 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 B = Path(sys.argv[2]).expanduser()
-L, K, SR = B / "learn/xvb", B / "out/film/word-prosody-corpus", 24000
+R2 = sys.argv[-1] == "r2"  # second round, after the owner's choices of 13:31
+L, K, SR = B / ("learn/xvc" if R2 else "learn/xvb"), B / "out/film/word-prosody-corpus", 24000
 LINES = [5, 6, 7, 10, 20, 27, 32, 38, 42, 48, 52, 54, 57, 59]
 # owner 11:29 + the intent test: attitude in the words; plain words for the chant, the spare time goes into the drawl
 NEW = {20: "No ale dojechaliśmy, prawda, Dżoni?", 32: "Przyjeżdżamy tu, a zeszłorocznego już nie ma.",
        52: "Idą po ciebie, Barbaro.", 54: "Idą po ciebie, Barbaro.", 6: "Gdyby to ciebie naprawdę wkurzało, nie robiłbyś tego."}
+TAIL = 0.1
+ROUND2 = {6: ("own pool", 3), 7: ("own pool", 3), 10: ("pool", 4), 20: ("own pool", 3), 27: ("own", 4), 38: ("own pool", 3),
+          42: ("pool", 4), 48: ("own", 4), 52: ("own", 6), 59: ("own", 4)}  # 5, 32, 54, 57 are settled
+if R2:
+    LINES, TAIL = list(ROUND2), 0.35  # speech ran to the last sample in round 1
+    NEW |= {6: "Cóż, gdyby cię to naprawdę wkurzało, nie robiłbyś tego.", 27: "No patrz, już straciłem godzinę snu przez zmianę czasu.",
+            38: "Daj spokój... Msza była rano.", 7: "Myślisz, że chcę marnować niedzielę na coś takiego?"}
 HEARD = {59: "Here he comes now. I'm getting out of here.", 38: "Come on, Barb, church was this morning, huh?"}  # as spoken in the sample
 POOL, TAKES = {"S0": (6, 28), "S1": (7, 27)}, 3
 P = {l["id"]: l for l in json.load(open(B / "out/film/dub-profile/plan.json"))["lines"]}
@@ -57,10 +65,12 @@ def prep():
         w = json.load(open(L / f"edge/{i:04d}.json"))
         natural = w[-1][2] - w[0][1] - sum(max(b[1] - a[2] - 0.1, 0) for a, b in zip(w, w[1:]))
         dur = max(span(rd(B / f"listen/rezyser/{i:04d}-0-oryginal.wav").values[0]), 0.88 * natural)
-        dur = round(min(dur, (1.6 if i in (52, 54) else 1.15) * natural) + 0.1, 2)
+        dur = round(min(dur, (1.6 if i in (52, 54) else 1.15) * natural) + TAIL, 2)
         print(i, say[i], "| actor sample", own, "s | Edge", round(natural, 2), "s | length", dur, "s")
         for r, t in ((f"pool-{P[i]['spk']}", " ".join(P[j]["text"] for j in POOL[P[i]["spk"]])), (f"own-{i}", HEARD.get(i, P[i]["text"]))):
-            for k in range(TAKES):
+            if R2 and r.split("-")[0] not in ROUND2[i][0]:
+                continue
+            for k in range(ROUND2[i][1] if R2 else TAKES):
                 items.append({"ref": f"ref/{r}.wav", "ref_text": t, "ref_lang": "en", "text": say[i], "dur": dur, "seed": k,
                               "out": f"{i:04d}-{r.split('-')[0]}-{k}.wav"})
     items.sort(key=lambda x: x["seed"])  # an interrupted run still leaves every line covered

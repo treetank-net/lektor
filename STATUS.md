@@ -184,3 +184,5 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-23 19:50 Third build of the scene ready (`listen/cala`), waits for the owner's fresh ear (24th). Editor: choice of takes, pauses between any words,
   vowel-only stretching, voice refresh. His edits of all 14 lines backed up in `learn/owner/curves-20261223`. Next: livelier takes instead of
   bending, new text for 42, the measure agent's last test (`measure/run3.log`).
+- 2026-12-23 20:00 Measure agent finished (`notes/dub-measure.md`): no measure picks the better of two takes (learned from human dubs: 4 of 15 in rounds 2-3,
+  guessing 6.2). Measures only reject bad takes; the choice stays with a listener. Its proposed follow-up (human vs neutral synthetic reading) is not started.

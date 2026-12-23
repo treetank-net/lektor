@@ -8,26 +8,19 @@ Agreement in papers is a rank correlation with listeners (Spearman): 1 is perfec
 "System" agreement averages many clips of one voice engine. "Clip" agreement is about single lines, which is what we need
 and is always weaker.
 
-## Summary (PARTIAL, 2026-12-23 18:25: the human-dub test has no result yet)
+## Summary
 
-Known so far:
-
-- **A classifier of real against synthetic speech is not a measure of quality** [ours]. It separates the two almost
-  perfectly, but called a clip with a flattened melody more real than the same clip with its own melody in 16 of 16 pairs.
-- **Distance to the nearest real Polish clips is a weak hint** [ours]. It preferred the living melody in 12 to 14 of 16
-  pairs (chance is 8). Noise breaks it, and the result depends on which real recordings are used.
-- **People agree with each other only at about 0.5 to 0.6 on single clips** [pub], so no measure can be expected to do
-  much better.
-- **There is open material for learning acting transfer without ratings**, but no open Polish dub was found.
-
-Not known yet:
-
-- (Agreement with the owner's choices is now measured, section 4: nothing is reliable enough to choose alone.)
-- Whether a measure learned on Spanish-English pairs holds for Bengali, Japanese, French and Russian pairs. A first run
-  crashed and measured nothing: the speech features covered 600 of 1398 clips, all Spanish-English. It is queued again,
-  with 14 Spanish-English conversations instead of 24 to save time. That cut was made before any result was seen.
-
-There is no recommendation until that is in.
+1. **No measure tried here can choose the better take of a line by itself.** The best looking ones recognise *how* a clip was
+   made, or *which line* it renders. Neither is the question "which of these takes is better".
+2. **Real-or-synthetic (A): rejected.** It separates real from synthetic speech almost perfectly, but called a flattened melody
+   more real than the clip's own melody in 16 of 16 pairs. Distance to real clips is a weak hint that noise breaks.
+3. **Learning from human dubs (B): carries over to other languages, but answers an easier question.** Features compared after
+   removing the voice pick the true dub over another line of the same speaker in 53 to 78 % of cases for Bengali, Japanese and
+   French, against 50 % by guessing. No training was needed for that; training on Spanish-English added nothing clear. On the
+   owner's rounds of similar takes, the same measures did no better than guessing.
+4. **Simple combination (C): no gain that holds.** It was best on one question (10.7 of 14) and near guessing on the others.
+5. **Recommended:** a chain of cheap rejects, then a short list for a native ear. Before any learned measure is trusted, it must
+   pass a test with takes of the *same words* (section 6).
 
 ## 1. What is published
 
@@ -158,6 +151,87 @@ look best do not help to choose a take: comparing versions of the *same* line, 0
 layer 9) becomes 0.06. They tell easy lines from hard ones. The one that survives this check is real-or-synthetic at layer 3
 on naturalness (0.55 within a line, 12 lines), a single hit among dozens of comparisons.
 
-## 5. Test B: human dubs, and languages the measure has not seen
+The heads of section 5 were tried on the same questions after this table was known, so they count as extra attempts (measures
+17 to 19):
 
-Not measured yet; running since 18:14.
+| Head trained on Spanish-English | Closest, 14 (always own-line: 9) | Best in Polish, 14 | Round 2, 8 | Round 3, 7 |
+|---|---|---|---|---|
+| on XLSR | 10 | 8 | 2 | 2 |
+| on HuBERT | 10 | 6 | 2 | 2 |
+| both | 12 | 8 | 0 | 4 |
+
+12 of 14 is the best result on that question. Yet the same measure got 4 of 15 in rounds 2 and 3 (guessing: 6.2). It tells
+one way of making a clip from another; it does not choose between takes made the same way.
+
+## 5. Test B: human dubs, and languages the measure has not seen [ours]
+
+Task: given the original line, rank its true translation, spoken by a human, above other lines of the same speaker of similar
+length (within about 30 %). The number is how often the true one wins: 0.5 is guessing, 1 is perfect, higher is better. In
+brackets, the 95 % interval. No ratings are involved.
+
+| Measure | Spanish, held-out conversations, 59 lines | Bengali, 38 | Japanese, 41 | French, 27 | Russian animations, 7 |
+|---|---|---|---|---|---|
+| length only (control) | 0.63 | 0.64 | 0.52 | 0.50 | 0.50 |
+| our pitch shape | 0.69 (0.59-0.77) | 0.60 (0.47-0.72) | 0.49 (0.37-0.60) | 0.56 (0.43-0.70) | 0.43 |
+| AutoPCP | 0.79 (0.72-0.85) | 0.69 (0.56-0.80) | 0.69 (0.58-0.79) | 0.60 (0.45-0.74) | 0.86 |
+| XLSR similarity | 0.81 (0.72-0.87) | 0.69 (0.57-0.81) | 0.74 (0.63-0.85) | 0.61 (0.49-0.72) | 0.86 |
+| HuBERT similarity | 0.81 (0.74-0.87) | 0.75 (0.64-0.86) | 0.73 (0.61-0.83) | 0.57 (0.42-0.71) | 0.79 |
+| XLSR, voice removed | 0.87 (0.81-0.92) | 0.71 (0.58-0.82) | 0.77 (0.67-0.86) | 0.71 (0.56-0.85) | 0.93 |
+| HuBERT, voice removed | 0.85 (0.78-0.90) | 0.77 (0.66-0.89) | 0.78 (0.68-0.86) | 0.53 (0.37-0.67) | 1.00 |
+| head on XLSR, trained on Spanish | 0.86 (0.79-0.92) | 0.73 (0.61-0.83) | 0.74 (0.62-0.83) | 0.70 (0.57-0.81) | 0.93 |
+| head on HuBERT, trained on Spanish | 0.81 (0.74-0.88) | 0.74 (0.62-0.86) | 0.77 (0.66-0.86) | 0.62 (0.46-0.75) | 0.86 |
+| both heads | 0.85 (0.79-0.90) | 0.77 (0.67-0.87) | 0.84 (0.76-0.91) | 0.70 (0.57-0.82) | 0.93 |
+
+"Voice removed" means the speaker's average in that language was subtracted.
+
+- **Carry-over is real.** Something about how a line is said survives translation in language pairs the heads never saw. It is
+  weaker there than in Spanish.
+- **Training added nothing clear.** The intervals overlap those of the untrained versions. There were only 237 training pairs.
+- **AutoPCP, built on human ratings, was not better** than the plain features it uses.
+- **Our pitch shape does not carry over.** Outside Spanish every interval includes 0.5.
+- **Russian says almost nothing**: 7 lines were left out of 44, because few had a comparable line by the same speaker. It is the
+  only set with real dubbing actors. All other sets are people repeating their own words.
+
+Main weakness of this test: the wrong answers are *different sentences*. Names, laughter, or question against statement may
+give the answer away. It shows that a measure finds the matching line, not that it knows a good take from a poor one.
+
+The set was cut from 24 to 14 Spanish conversations for computing time before any result was seen. Four of them were held
+out. For Bengali, Japanese, French and Russian the intervals treat lines as independent, although they come from 2 or 3
+conversations or films each, so the true uncertainty is larger.
+
+## 6. Recommended design for any language
+
+1. **Reject faults.** Lost or wrong words (Whisper) and cut endings. In our data these did not choose the best take; they are
+   for removing broken ones, and each threshold needs checking on known faults. Whisper's language guess is not worth using:
+   1 of 7 in the fresh round.
+2. **Drop takes far from the original's acting**: XLSR and HuBERT similarity with the voice removed. No ratings and no training
+   needed. Use it to discard outliers, never to name the winner. Whether that removes bad takes is not tested.
+3. **A native listener picks among the two or three left.** This step stays until a measure passes the test below.
+
+Do not use: real-or-synthetic classifiers, UTMOS, or AutoPCP (no better, and its licence is non-commercial).
+
+**Data for a new language:** a few lines per speaker, to compute the speaker's average. Pairs of original and human dub are
+needed only to check the measure, not to run it.
+
+**Cost:** on this laptop about 1.8 s of computing per second of audio for both models [ours, measured while another job ran];
+no paid service.
+
+**Checking a second language without the owner:** Spanish with the PragSim ratings, if its authors allow the use (no licence is
+stated). Otherwise a native speaker compares takes blind. A useful measure must beat both guessing and "always the same
+recipe".
+
+**Smallest next step:** repeat test B with the *same words* on both sides. Take about 40 DRAL lines. The good version is the
+human translation; the poor one is a neutral synthetic reading of the same text in the same voice. Pass both through the
+same resynthesis, so that the measure cannot simply hear which is synthetic. If the voice-removed similarity does not
+clearly prefer the human version in Spanish and in Japanese, drop this route. If it does, use such pairs for training, since
+they are the hard examples missing here. It needs no ratings.
+
+## 7. What cannot be concluded
+
+- That any measure agrees with the owner: 14 lines, one listener, the same lines in several rounds, 19 measures. Lines in
+  round 2 and 3 had been preselected by the pitch shape or by hand, which makes good and bad takes harder to tell apart.
+- That the measures fail for everyone. His choice of "goes into the film" also weighs wording and faults.
+- How the measures do on professional dubs: only 7 lines of that kind.
+
+Scripts: `bench/measure_feats.py`, `measure_natural.py`, `measure_pairs.py`, `measure_owner.py`, `measure_head.py`. Data and
+results: `~/.cache/lektor-bench/measure/`.

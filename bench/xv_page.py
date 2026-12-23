@@ -27,7 +27,7 @@ body{font:17px/1.5 system-ui;margin:24px auto;max-width:900px;padding:0 16px}.p{
 .r{margin:14px 0}.q{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}.q span{min-width:90px;opacity:.8}audio{width:280px;vertical-align:middle}
 button{font:inherit;padding:3px 12px;cursor:pointer}button.on{background:#2563eb;color:#fff}.g{opacity:.8}textarea{width:100%;height:170px}</style>
 <h1>X-Voice i obecny sposób</h1><p>Które wersje mówią po polsku i czyj to głos? Na końcu zobaczysz, co jest czym.</p><div id="l"></div><div id="s"></div>
-<script>const D=DATA,G=NAMES,K="lektor-xv-1",Q=[["w","wymowa",[[2,"polska"],[1,"trochę obca"],[0,"obca"]]],["g","głos aktora?",[[1,"tak"],[0,"nie"]]],["b","brzmienie",[[2,"dobre"],[1,"ujdzie"],[0,"złe"]]]];
+<script>const D=DATA,G=NAMES,K="lektor-xv-1",Q=[["w","wymowa",[[2,"polska"],[1,"trochę obca"],[0,"obca"]]],["g","ta sama osoba co w oryginale?",[[1,"tak, podobna"],[0,"nie, ktoś inny"]]],["b","brzmienie",[[2,"dobre"],[1,"ujdzie"],[0,"złe"]]]];
 let A={};try{A=JSON.parse(localStorage[K]||"{}")}catch(e){}
 const L=document.getElementById("l");D.forEach(d=>{const e=document.createElement("div");e.className="p";e.innerHTML=`<b>${d.t}</b><div>Oryginał: <audio controls preload="auto" src="${d.i}o.mp3"></audio></div>`;
 d.v.forEach((v,k)=>{const r=document.createElement("div");r.className="r";r.innerHTML=`<b>${"ABCD"[k]}</b> <audio controls preload="auto" src="${d.i}${"abcd"[k]}.mp3"></audio> <span class="g" data-t="${G[v]}"></span>`;

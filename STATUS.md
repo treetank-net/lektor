@@ -167,3 +167,5 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   Long GPU jobs on jmpc: temperature guard, the card reached 92 C.
 - 2026-12-23 14:35 Round 2 chosen by the owner (new takes 7 of 10), scene with all 14 Polish lines at `listen/scena` (`bench/scene_mix.py`),
   waits for his ear. X-Voice round 3 (`build_xv.py ... r3`, data in `learn/xvd`) on jmpc: 52, 7, 27, 42, 20, 6, 59.
+- 2026-12-23 15:00 Round 3 chosen, scene rebuilt with it. Owner wants no more rounds of line pages: line 20 gets a new text and I put the
+  best take in myself. An agent is working on a measure that needs no ratings (`notes/dub-measure.md`); his choices are its test set.

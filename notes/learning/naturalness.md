@@ -258,3 +258,7 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
 - Round 3 done (41 takes, 14:37): blind page `listen/runda3`, 12 new takes against the clips now in the scene. Distance to the actor
   on 52 (st, lower = closer): same-line sample 1.7-2.4, line 54 as the sample 2.3-3.7, so by this (weak) measure the borrowed acting
   does not help. Not rated yet.
+- Round 3 choices (14:50, blind, 7 lines): new take on 6 (52, 7, 27, 42, 6, 59), the clip already in the scene on 1 (20). On 52 he hears
+  no real difference between old and new, all lack most of the original melody. Borrowed acting: 27 with line 32 as the sample won,
+  but its more played take "seems another actor", and 52 with line 54 "changes the character's voice": a borrowed sample moves the
+  voice as well as the acting. 20: "prawda" is offhand, it should ask for agreement ("co nie?"); new text in `bench/line20.py`.

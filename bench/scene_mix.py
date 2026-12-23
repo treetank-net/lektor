@@ -7,9 +7,9 @@ from scipy.signal import fftconvolve
 B, SR = Path(sys.argv[1]).expanduser(), 44100
 OUT = B / "listen/scena"
 OUT.mkdir(parents=True, exist_ok=True)
-PICK = {5: "xvb/pick/0005-own", 6: "xvc/pick/0006-n1", 7: "xvc/pick/0007-n1", 10: "xvc/pick/0010-n2", 20: "xvc/pick/0020-n2",
-        27: "xvc/pick/0027-n1", 32: "xvb/pick/0032-own", 38: "v2/pick/0038", 42: "xvc/pick/0042-n2", 48: "xvc/pick/0048-n1",
-        52: "xvc/pick/0052-n2", 54: "xvb/pick/0054-own", 57: "xvb/pick/0057-own", 59: "xvc/pick/0059-n2"}
+PICK = {5: "xvb/pick/0005-own", 6: "xvd/vc-out/0006-own-3", 7: "xvd/vc-out/0007-own-4", 10: "xvc/pick/0010-n2", 20: "xvc/pick/0020-n2",
+        27: "xvd/vc-out/0027-as32-5", 32: "xvb/pick/0032-own", 38: "v2/pick/0038", 42: "xvd/vc-out/0042-own-4", 48: "xvc/pick/0048-n1",
+        52: "xvd/vc-out/0052-own-8", 54: "xvb/pick/0054-own", 57: "xvb/pick/0057-own", 59: "xvd/vc-out/0059-own-5"}
 if (B / "listen/scena/picks.json").exists():
     PICK |= {int(k): v for k, v in json.load(open(B / "listen/scena/picks.json")).items()}
 P = {l["id"]: l for l in json.load(open(B / "out/film/dub-profile/plan.json"))["lines"]}
@@ -67,7 +67,7 @@ parselmouth.Sound(mix, SR).save(str(OUT / "mix.wav"), "WAV")
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(T0), "-to", str(T1), "-i", str(B / "clips/notld-dvd/scene-2m-8m.mp4"), "-ss", str(T0),
                 "-to", str(T1), "-i", str(OUT / "mix.wav"), "-map", "0:v", "-map", "1:a", "-map", "0:a", "-c:v", "libx264", "-crf", "23", "-preset",
                 "veryfast", "-threads", "6", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(OUT / "scena.mp4")], check=True)
-sys.argv = ["x", "page", str(B), "r2"]
+sys.argv = ["x", "page", str(B), "r3"]
 sys.path.insert(0, str(Path(__file__).parent))
 from build_xv import say  # noqa: E402
 say[38] = "Daj spokój, msza była rano."

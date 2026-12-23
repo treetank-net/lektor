@@ -298,3 +298,16 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   alignment, cuts there in the quietest spot and moves the sentences: each starts with the actor's, a late one follows after 0.12 s.
   Only silence changes, never the speech. On the 9 finished speeches: 10 of 11 cuts fall in silence (-31 dB or lower against the clip's
   peak), one (4|5) runs together at -16 dB; the latest sentence starts 0.23 s after the actor's; speech ends -1.3 to +1.3 s from the actor's.
+
+## Were the borrowed melodies placed well on the syllables? (2026-12-23, owner's doubt, `bench/peak_timing.py`)
+
+Measured on 80 human Polish clips, 122 stressed syllables with a clear pitch peak (at least 1 st above its surroundings).
+
+- The peak has no fixed place: median 0.46 of the syllable, middle half 0.20-0.73; 15 % lie before the syllable and 15 % after it.
+- Borrowed melodies were applied with two points per syllable. Doing that to the speaker's own melody moves the peak by 30 ms (median;
+  a quarter by more than 97 ms) and lowers it by 1.2 st (median). Mean pitch error 0.83 st, as much as sliding the exact curve by 20 ms.
+- Syllable edges are repeatable: 6 ms median change (a tenth above 16 ms) when a clip is aligned again with 7 or 13 ms of silence in front.
+  This shows the aligner is stable, not that its edges are true; there is no hand-marked set to check against.
+- So the doubt is right about peaks: that detail was lost. The finding "a borrowed curve does not improve the shape of the line" was
+  scored by one median pitch per syllable, so it says nothing about detail inside syllables. X-Voice clips do not use this step.
+- If curves come back: copy the whole curve, tied to the vowel (`pitch: full`; error 0.30 st against 0.6 for two points in the earlier test).

@@ -160,3 +160,14 @@ spectral_scores.json, prosody_ref_nemo.json).
 Anchors: human 4.7 (n=3), Edge alone 4.0 (n=3). The voice sample costs nothing measurable (same sentences: 8 ties, 2 up,
 2 down), incl. the 2.9 s female sample. The film side costs ~0.8. Rows differ in sentences too, so that includes the
 translation and the time fit, not only the melody. Owner is primed on line 52 (hours of listening).
+
+## Melody measures against the owner's ratings (2026-12-23 08:41, `bench/melody_critic.py`, `bench/measure_check.py`)
+
+- Melody critic (small GRU on per-syllable pitch + length + stress/position; real nEMO patterns vs swapped / flattened /
+  exaggerated / averaged ones): AUC on unseen speakers and sentences 0.80-0.99 (higher = better, 0.5 = chance).
+- Against the owner's 30 blind ratings (Spearman, higher = better): critic 0.02, pitch range 0.32, mean pitch step between
+  syllables 0.46, end movement 0.11. 13 decided pairs: critic 9, step 8, range 6, end 5 right.
+- Verdict: the critic is not usable as a quality score. It rates Edge's own melody as fake (-0.54) while the owner gives Edge
+  4.0. It does separate group averages of our film scores (-0.4) from human ones (1.17). Mean step is the best guide so far,
+  but it is one of four measures tried on 30 ratings, so treat it as a hint.
+- Current film scores after VC: range 4.4 st, step 0.9 st; human recordings 6.1 / 1.6.

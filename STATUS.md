@@ -169,3 +169,6 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   waits for his ear. X-Voice round 3 (`build_xv.py ... r3`, data in `learn/xvd`) on jmpc: 52, 7, 27, 42, 20, 6, 59.
 - 2026-12-23 15:00 Round 3 chosen, scene rebuilt with it. Owner wants no more rounds of line pages: line 20 gets a new text and I put the
   best take in myself. An agent is working on a measure that needs no ratings (`notes/dub-measure.md`); his choices are its test set.
+- 2026-12-23 15:40 Owner: a scene half in English cannot be judged, and the actors' voices change. Whole scene in Polish is being voiced on jmpc
+  (`bench/scene_full.py`, data `learn/full`), then a voice-evening test on the 14 chosen clips (`bench/even_voice.py`, `learn/even`).
+  New measure: `bench/spk_sim.py`. Next: pick takes with it, mix, page `listen/cala`.

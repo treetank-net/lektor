@@ -265,3 +265,14 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
 - Line 20, new text, 16 takes: "No ale jesteśmy, co nie, Dżoni?" take 5 is in the scene. End of the line against the median pitch: +5.6 st
   (actress +6.0, previous clip +4.7); pitch range 11.4 st (actress 13.0, previous 8.5); distance to the actress 2.2 st (previous 2.1).
   Chosen by measures only, not heard by the owner yet.
+
+## One voice per character (2026-12-23 15:26)
+
+- Owner on the first scene: he hears the actors change, and lines that are half Polish, half English cannot be judged. Right on both.
+- Measured: cosine of speaker embeddings (ERes2Net) between a clip and the character's profile from 14-25 film lines; higher = more
+  the same voice. Real film lines against the rest of their own character: Barbra 0.45-0.73, Johnny 0.58-0.84 for normal speech
+  (0.28-0.36 for the mock-ghost lines and the last shouts). The 14 clips in the scene: 0.08-0.43. Barbra against Johnny: 0.25.
+- By kind of sample (all takes so far, plain lines): general film sample 0.33 (S0) / 0.35 (S1), the line itself 0.28 / 0.32, old chain
+  0.25 / 0.28. Matching the film's tone (EQ) changes nothing. So the gap is not the film's sound. Part of it may be the language.
+- Doing: `bench/scene_full.py` (whole scene in Polish, 56 segments cut by word times, sample = general + the line itself),
+  `bench/even_voice.py` (the owner's idea: Chatterbox VC on the finished Polish clips to even out the voice, melody kept).

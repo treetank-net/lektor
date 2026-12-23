@@ -1,13 +1,13 @@
 <!DOCTYPE html><html lang="pl"><meta charset="utf-8"><link rel="icon" href="data:,"><title>Edytor melodii</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#faf9f7,#1b1b1d);--fg:light-dark(#222,#e8e6e3);--dim:light-dark(#777,#999);--line:light-dark(#ddd,#38383c);
---me:light-dark(#c2410c,#fb923c);--old:light-dark(#9a9a9a,#77777d);--act:light-dark(#2563eb,#7aa8ff);--vow:light-dark(#efe9df,#29282c)}
+--me:light-dark(#c2410c,#fb923c);--old:light-dark(#9a9a9a,#77777d);--act:light-dark(#15803d,#4ade80);--soft:light-dark(#9db8e8,#4a6494);--vow:light-dark(#efe9df,#29282c)}
 body{margin:0 auto;padding:16px 24px;max-width:1300px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
 #lines{display:flex;flex-wrap:wrap;gap:6px}button,label.b{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit;cursor:pointer}
 button:hover{border-color:var(--fg)}button.on{border-color:var(--me);color:var(--me)}button.main{background:var(--me);color:var(--bg);border-color:var(--me)}
 h1{font-size:22px;margin:18px 0 8px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.gap{width:18px}
 svg{width:100%;height:520px;display:block;border:1px solid var(--line);border-radius:8px;touch-action:none;user-select:none}
-.p{fill:var(--bg);stroke:var(--me);stroke-width:2.5;cursor:grab}.p:hover{fill:var(--me)}.add{cursor:pointer}.add circle{fill:var(--bg);stroke:var(--dim)}.add text{fill:var(--dim)}.add:hover circle{stroke:var(--me)}.edge{cursor:ew-resize}.edge:hover+line,.edge:hover{stroke:var(--me)}
+.p{fill:var(--bg);stroke:var(--me);stroke-width:2.5;cursor:grab}.p:hover{fill:var(--me)}.p.q{stroke:var(--soft);stroke-width:2}.add{cursor:pointer}.add circle{fill:var(--bg);stroke:var(--dim)}.add text{fill:var(--dim)}.add:hover circle{stroke:var(--me)}.edge{cursor:ew-resize}.edge:hover+line,.edge:hover{stroke:var(--me)}
 textarea{width:100%;box-sizing:border-box;font:inherit;background:transparent;color:inherit;border:1px solid var(--line);border-radius:7px;padding:8px}
 small{color:var(--dim)}#msg{color:var(--dim)}</style>
 <div id="lines"></div><h1 id="txt">Wczytuję…</h1>
@@ -18,7 +18,8 @@ small{color:var(--dim)}#msg{color:var(--dim)}</style>
 <div class="row"><span>Nagranie:</span><button id="prev">◀</button><span id="tk"></span><button id="next">▶</button><small>inne podejścia do tej samej kwestii, każde ma własną krzywą</small><span class="gap"></span><button id="fresh">▶ Odświeżony głos</button></div>
 <svg id="s"></svg>
 <p><small>Przeciągnij kropkę: wyżej = wyższy głos, w bok = wcześniej lub później. Klik w puste miejsce dodaje kropkę, podwójny klik ją usuwa.
-Pionowe kreski na dole przesuwają koniec sylaby albo pauzy, a plus dodaje pauzę między wyrazami. Pogrubiona sylaba ma akcent, ciemniejszy pas to samogłoska, szara linia to stan przed zmianą.</small></p>
+Pionowe kreski na dole przesuwają koniec sylaby albo pauzy, a plus dodaje pauzę między wyrazami. Pogrubiona sylaba ma akcent, ciemniejszy pas to samogłoska, szara linia to stan przed zmianą.
+Gruba czerwona krzywa to głośne miejsca, które niosą melodię. Cienka niebieska to ciche, zwykle spółgłoski: prawie ich nie słychać, więc nie trzeba ich wyrównywać.</small></p>
 <textarea id="note" rows="2" placeholder="Komentarz (niekonieczny)"></textarea>
 <div class="row"><button id="good">Tak ma być ✓</button><span id="msg"></span></div>
 <script>
@@ -35,6 +36,7 @@ const out=t=>{let o=0,P=all();for(let i=0;i<P.length;i++){const[a,b,n]=P[i];if(b
 const inn=o=>{const P=all();for(let i=0;i<P.length;i++){const[a,b,n]=P[i];if(o<=n||i==P.length-1)return n?Math.min(b,Math.max(a,a+o/n*(b-a))):a;o-=n}};
 let span=1;const X=o=>10+o/span*(W-20),Y=v=>top_+(hi-v)/(hi-lo)*(Ht-top_-bot),uX=x=>(x-10)/(W-20)*span,uY=y=>hi-(y-top_)/(Ht-top_-bot)*(hi-lo);
 function path(ts,ys,f){let d='',on=false;ts.forEach((t,i)=>{if(ys[i]==null){on=false;return}d+=(on?'L':'M')+X(f(t)).toFixed(1)+' '+Y(ys[i]).toFixed(1);on=true});return d}
+const quiet=t=>{let k=0;L.t.forEach((x,i)=>{if(Math.abs(x-t)<Math.abs(L.t[k]-t))k=i});return L.w[k]<.4};
 function draw(){W=S.clientWidth;S.setAttribute('viewBox',`0 0 ${W} ${Ht}`);S.replaceChildren();{const z=x=>x.toFixed(2).replace('.',',')+' s',n=total();$('len').textContent=z(n)+(Math.abs(n-L.dur)>.005?' (było '+z(L.dur)+')':'')}if(!drag)span=Math.max(total(),L.dur)*1.2;
  let o=0;L.segs.forEach((g,i)=>{const e=o+len(i);if(!g.s&&i&&i<L.segs.length-1&&e>o)el('rect',{x:X(o),y:Ht-bot+4,width:X(e)-X(o),height:bot-10,fill:'var(--vow)'});if(g.v)el('rect',{x:X(out(g.v[0])),y:top_,width:Math.max(1,X(out(g.v[1]))-X(out(g.v[0]))),height:Ht-top_-bot,fill:'var(--vow)'});
   if(g.s){const t=el('text',{x:(X(o)+X(e))/2,y:Ht-18,'text-anchor':'middle',fill:'currentColor','font-size':16,'font-weight':g.acc?700:400});t.textContent=g.s}
@@ -42,9 +44,9 @@ function draw(){W=S.clientWidth;S.setAttribute('viewBox',`0 0 ${W} ${Ht}`);S.rep
  for(let v=Math.ceil(lo/4)*4;v<=hi;v+=4){el('line',{x1:10,x2:W-10,y1:Y(v),y2:Y(v),stroke:'var(--line)'});const t=el('text',{x:W-12,y:Y(v)-3,'text-anchor':'end',fill:'var(--dim)','font-size':11});t.textContent=Math.round(L.med*2**(v/12))+' Hz'}
  if($('showact').checked){const v=L.segs.filter(g=>g.s),a=out(v[0].a),b=out(v.at(-1).b);el('path',{d:path(L.actor.map(p=>p[0]),L.actor.map(p=>p[1]),x=>a+x*(b-a)),fill:'none',stroke:'var(--act)','stroke-width':2,'stroke-dasharray':'2 4'})}
  el('path',{d:path(L.t,L.st,out),fill:'none',stroke:'var(--old)','stroke-width':2});
- el('path',{d:path(L.t,L.st.map((s,i)=>s==null?null:s+lin(L.t[i],pts)-lin(L.t[i],L.pts)),out),fill:'none',stroke:'var(--me)','stroke-width':3});
+ {const y=L.st.map((s,i)=>s==null?null:s+lin(L.t[i],pts)-lin(L.t[i],L.pts));for(let i=1;i<y.length;i++)if(y[i]!=null&&y[i-1]!=null){const w=(L.w[i]+L.w[i-1])/2;el('line',{x1:X(out(L.t[i-1])),y1:Y(y[i-1]),x2:X(out(L.t[i])),y2:Y(y[i]),stroke:`color-mix(in oklab,var(--me) ${Math.round(w*100)}%,var(--soft))`,'stroke-width':1.5+3*w,'stroke-linecap':'round',class:'mel'})}}
  o=0;L.segs.forEach((g,i)=>{o+=len(i);const x=X(o);if(g.p&&!fac[i]){const h=el('g',{class:'add'});h.dataset.add=i;const c=el('circle',{cx:x,cy:Ht-bot-6,r:9},h),t=el('text',{x,y:Ht-bot-1,'text-anchor':'middle','font-size':15},h);t.textContent='+';c.dataset.add=t.dataset.add=i;return}const h=el('line',{x1:x,x2:x,y1:Ht-bot+4,y2:Ht-6,stroke:'transparent','stroke-width':13,class:'edge'});el('line',{x1:x,x2:x,y1:Ht-bot+4,y2:Ht-6,stroke:'var(--dim)','stroke-width':1.5,'pointer-events':'none'});h.dataset.e=i});
- pts.forEach((p,i)=>{const c=el('circle',{cx:X(out(p[0])),cy:Y(p[1]),r:7,class:'p'});c.dataset.p=i});
+ pts.forEach((p,i)=>{const c=el('circle',{cx:X(out(p[0])),cy:Y(p[1]),r:quiet(p[0])?4.5:7,class:quiet(p[0])?'p q':'p'});c.dataset.p=i});
  el('line',{id:'cur',x1:-9,x2:-9,y1:top_,y2:Ht-bot,stroke:'currentColor'})}
 const at=e=>{const r=S.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*Ht/r.height]};
 const push=()=>{hist.push(JSON.stringify([pts,fac]));if(hist.length>200)hist.shift()};

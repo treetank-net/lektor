@@ -374,3 +374,25 @@ Rule for the new build, fixed before its takes existed: 4 takes per speech, same
 Whisper word score, end not cut (22 dB under the peak), sentences not run together, at most 0.15 s over the next speech, voice at most
 0.05 less like the character than the third build's take, range at most 18 st. The widest range wins among clean takes and the third
 build's own take. The owner's six clips (6, 20, 27, 52, 54, 57) and the radio line stay the same in both. Text differs only in 42.
+
+## Which parts of a pitch curve matter? (2026-12-23 22:25, owner's question, `bench/consonant_pitch.py`)
+
+He pointed at a dip on the "d" of line 54 that he cannot hear. It is in the signal (232 to about 178 Hz for 50 ms, two trackers and the
+glottal periods agree), some 13 dB quieter than the vowels around it.
+
+Do consonants sit lower in people? Measured: pitch in the middle of a single voiced consonant against a straight line between the two
+vowels, inside words, negative = lower. People: 197 consonants, 9 nEMO speakers. Brackets: 95 % interval, consonants taken as independent.
+
+| Consonant | People, semitones | Loudness, dB |
+|---|---|---|
+| w, z, ż... | -0.5 (-0.9 to -0.2), n=43 | -6 |
+| b, d, g... | 0.0 (-0.5 to +0.2), n=46 | -6 |
+| l, ł, j | 0.0 (-0.3 to +0.2), n=40 | 0 |
+| m, n | 0.0 (-0.1 to +0.2), n=56 | 0 |
+| r | +0.1, only 9 | -2 |
+
+- Only w/z/ż are lower as a rule, and by half a semitone. A drop over 2 st happens in 5 to 9 % of cases (r: 0 of 9), so the 4.5 st one is unusual.
+- What stops and fricatives share is being quiet. So importance is taken from loudness, not from a list of consonants.
+- Our X-Voice takes (211 consonants, up to 6 takes a line): w/z/ż +0.5 st, n=12, m/n +0.3, n=43. Slightly higher than in people, but few
+  lines, repeated texts and another speaking style, so only a hint. Not known whether it can be heard.
+- Editor: thick red = loud, carries the melody; thin blue = over about 8 dB under the loudest moment within 0.15 s.

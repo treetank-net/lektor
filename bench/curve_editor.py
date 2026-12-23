@@ -74,6 +74,15 @@ def semis(hz, med):
     return st
 
 
+def weight(snd, t, near=0.15, fade=14.0):
+    """How much each moment carries the melody, 0-1: loudness against the loudest moment within +-0.15 s. A consonant
+    closure between two vowels is quiet, so its pitch is measured but hardly heard; a whole quiet word keeps its weight."""
+    it = snd.to_intensity(minimum_pitch=100, time_step=0.01)
+    db = np.nan_to_num(np.array([it.get_value(x) or -100 for x in t], dtype=float), nan=-100.0)
+    top = np.array([db[np.abs(t - x) <= near].max() for x in t])
+    return np.clip(1 + (db - top) / fade, 0, 1)
+
+
 def runs(st):
     v = np.r_[False, np.isfinite(st), False].astype(int)
     return list(zip(np.where(np.diff(v) == 1)[0], np.where(np.diff(v) == -1)[0]))
@@ -128,7 +137,7 @@ def line(i, clip=None):
     e0, e1 = et[ok[0]], et[ok[-1]]
     fin = lambda y: [None if not np.isfinite(v) else round(float(v), 2) for v in y]
     MEM[i, clip] = {"snd": snd, "pub": {"id": i, "clip": clip, "text": text, "med": a["med_hz"], "dur": round(snd.xmax, 3), "t": [round(float(x), 3) for x in t],
-                                        "st": fin(st), "pts": pts, "segs": segs, "takes": [c for c, _ in takes(i)],
+                                        "st": fin(st), "w": [round(float(x), 2) for x in weight(snd, t)], "pts": pts, "segs": segs, "takes": [c for c, _ in takes(i)],
                                         "actor": [[round(float((x - e0) / (e1 - e0)), 4), v] for x, v in zip(et, fin(est)) if e0 <= x <= e1]}}
     return MEM[i, clip]
 

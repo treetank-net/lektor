@@ -600,3 +600,10 @@ refresher, or a take that needs less shifting); then an automatic version: impor
 - The owner's edits of 52 and 54 are a SKETCH: he overdid the distortion and stretched the words on purpose, so that the melody could be drawn and read. So their length (4.0 s against
   the actor's 2.4) and distortion are not his wish for the final clip. The blue line is often the melody itself, the hills are its notes, syllable by syllable.
   Known in the literature as a superposition: a slow phrase part plus fast accents (Fujisaki's model of pitch).
+
+00:48, owner on the blue line: "she can't make" in 10 flows, so it is one formation, not two; 38 hides a third section ("huh?"); many curves in one line may itself mean instability.
+Rule now: a new line only after punctuation, and only where the voice jumps 2 st or two lines halve the error. 10 has one nearly level line (as he drew), 38 has three, 52 keeps "Barbara" apart.
+- This CHANGES the table above. Distance from the line, actor / ours disliked / ours liked: 55 7.7 / 2.1 / 7.3-7.6; 58 7.5 / - / 10.9; 60 5.5 / 2.7 and 4.7 / 7.7-10.6;
+  10 10.2 / 4.6 / 8.0-10.4; (56 8.1 / 4.4 / 7.7). So "at least as far as the actor" becomes "about as far, from 0.8 up"; what he disliked stands at 0.3-0.85 of the actor's.
+  60 at 0.85 was "not steep enough", so the border is not sharp.
+- Sections as a sign of instability, 41 speeches: per second actor 1.08, ours 1.12, mean difference +0.04 [-0.12, +0.20]; no difference. They now follow the punctuation, so this measure can say little.

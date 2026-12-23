@@ -18,30 +18,46 @@ POOLED = {27: "Oh look I already lost an hour's sleep in the time change"}
 W, H, LO, HI = 1000, 250, -13, 17
 
 
-def slopes(x, v, u, g, ws, least=.35, gain=.5):
-    """The blue line (owner, 2026-12-24 00:07: less fitted, and "Barbra" has its own intonation): one nearly straight slope per section. A line is cut into sections
-    only between words, each at least `least` s, and only where two slopes leave under `gain` of the error of one. -> slope on g, starts of the sections"""
+def stops(raw):
+    """Words followed by a comma, full stop etc., by number."""
+    w = [q for q in re.findall(r"\S+", raw or "") if re.search(r"\w", q)]
+    return len(w), {i for i, q in enumerate(w) if re.search(r"[.,;:?!…]\W*$", q)}
+
+
+def slopes(x, v, u, g, ws, raw="", gain=.5):
+    """The blue line (owner, 2026-12-24 00:07 and 00:48): one nearly straight slope per section, less fitted than the wave. A new section starts
+only after a comma, full stop or question mark, and only if the voice jumps there by 2 st or more, however short the section ("huh?" in 38), or if two
+    slopes halve the error. Where one word flows into the next it stays one line ("she can't make" in 10), even when it falls fast."""
     def fit(p, e):
         k = (x >= p) & (x < e)
-        if k.sum() < 8: return None
-        q = (x[k] - p) / max(e - p, .01) * 2 - 1; A = np.c_[np.ones(len(q)), q, q ** 2 - 1 / 3]
-        co = np.linalg.solve(A.T @ (A * u[k][:, None]) + np.diag([0, 0, 1.]) * u[k].sum() * .3, A.T @ (u[k] * v[k]))  # the bend is held back, the slope is not
-        return co, float((u[k] * (v[k] - A @ co) ** 2).sum())
+        if k.sum() < 5: return None
+        p, e = x[k][0], x[k][-1]; q = (x[k] - p) / max(e - p, .01) * 2 - 1; A = np.c_[np.ones(len(q)), q, q ** 2 - 1 / 3]
+        co = np.linalg.solve(A.T @ (A * u[k][:, None]) + np.diag([0, .02 * u[k].sum() + .5, .3 * u[k].sum() + 3]), A.T @ (u[k] * v[k]))  # the bend is held back, the slope is not
+        return (p, e, co), float((u[k] * (v[k] - A @ co) ** 2).sum())
+    n, st = stops(raw); st = st if n == len(ws) else set(); C = []
+    for i, (w0, w1) in enumerate(zip(ws, ws[1:])):
+        best = None  # the voice may jump a little before or after the written border of the words
+        for q in np.arange((w0[2] + w1[1]) / 2 - .12, (w0[2] + w1[1]) / 2 + .125, .01):
+            l, r = x < q, x >= q
+            if l.sum() >= 5 and r.sum() >= 5:
+                h = abs(np.median(v[l][-5:]) - np.median(v[r][:5]))
+                if best is None or h > best[2] + .01: best = q, i in st, h
+        if best: C.append(best)
 
     def cut(p, e):
         f = fit(p, e); best = None
-        for q in [(w0[2] + w1[1]) / 2 for w0, w1 in zip(ws, ws[1:])]:
-            if e - p >= 1.2 and q - p >= least and e - q >= least:  # under 1.2 s it stays one line, or the sections would hide the hills (56)
+        for q, stop, jump in C:
+            if p + .05 < q < e - .05 and stop:
                 l, r = fit(p, q), fit(q, e)
-                if l and r and (best is None or l[1] + r[1] < best[0]): best = l[1] + r[1], q
-        return cut(p, best[1]) + cut(best[1], e) if f and best and best[0] < gain * f[1] else [(p, e, f[0])]
+                if l and r and (jump >= 2 or l[1] + r[1] < gain * f[1]) and (best is None or l[1] + r[1] < best[0]): best = l[1] + r[1], q
+        return cut(p, best[1]) + cut(best[1], e) if best else [(p, e, f[0])]
     b = np.zeros(len(g)); S = cut(g[0], g[-1] + .011)
-    for p, e, co in S:
-        k = (g >= p) & (g < e); q = (g[k] - p) / max(e - p, .01) * 2 - 1; b[k] = np.c_[np.ones(len(q)), q, q ** 2 - 1 / 3] @ co
+    for p, e, (p1, e1, co) in S:  # beyond the voiced part of its section the line stays level
+        k = (g >= p) & (g < e); q = np.clip((g[k] - p1) / max(e1 - p1, .01) * 2 - 1, -1, 1); b[k] = np.c_[np.ones(len(q)), q, q ** 2 - 1 / 3] @ co
     return b, [int(np.searchsorted(g, p)) for p, _, _ in S]
 
 
-def wave(snd, med, ws, ls=()):
+def wave(snd, med, ws, ls=(), raw=""):
     t, hz, db = track(snd, max(500, 3 * med), jumps=True)  # her scream in 60 reaches 570 Hz; a 500 Hz ceiling turned its peak into a dip (owner, 23:48)
     said = np.zeros(len(t), bool)
     for _, p, e in ws:  # only while a word is spoken: the scene's own sounds have pitch too (owner, 23:22, line 56)
@@ -65,7 +81,7 @@ def wave(snd, med, ws, ls=()):
     c = np.where(s > .5, (K @ v) / np.maximum(s, 1e-9), np.nan)
     ok = np.isfinite(c); c = np.interp(g, g[ok], c[ok])
     gap = np.array([np.abs(x - q).min() for q in g])                          # distance to the nearest heard moment
-    b, S = slopes(x, v, u, g, ws)
+    b, S = slopes(x, v, u, g, ws, raw)
     r = c - b; hrd = gap < .03
     a = np.polyfit(x, v, 1, w=np.sqrt(u))[0]
     return g, c, gap, a, b, float(np.percentile(r[hrd], 95) - np.percentile(r[hrd], 5)), float(np.average(v, weights=u)), S

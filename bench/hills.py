@@ -43,7 +43,7 @@ def hnr(s, w):  # voice against noise in dB, median over loud voiced moments; lo
 
 for i, who, f, text, title, half, V in L:
     M = parselmouth.Sound(str(f or B / f"learn/one/pick/{i:04d}.wav")).convert_to_mono(); wl = spans(M, " ".join(words_of(text)), f"{i}-1")
-    Q0 = wave(M, MED[who, 1], *wl); g0, c0 = Q0[:2]; g = np.arange(0, M.xmax, .01); word, W = -1, []
+    Q0 = wave(M, MED[who, 1], *wl, raw=text); g0, c0 = Q0[:2]; g = np.arange(0, M.xmax, .01); word, W = -1, []
     for ch, t, first in wl[1]:
         word += first; W.append((word, ch, t))
     at = lambda w, ch, n=0: [t for k, c, t in W if k == w and c == ch][n]
@@ -74,7 +74,7 @@ for i, who, f, text, title, half, V in L:
             call([m, new], "Replace pitch tier"); s = call(m, "Get resynthesis (overlap-add)"); s.values[:] *= 10 ** (np.interp(s.xs(), g, gain * up) / 20)
         if br: s = breathy(s, br[0])
         y = s.values[0]; fn = f"gorki-{i}-{n}.wav"; parselmouth.Sound(.8 * y / np.abs(y).max(), s.sampling_frequency).save(str(O / fn), "WAV")
-        c1 = c0 + np.interp(g0, g, d); k = Q0[2] < .03; b, S = slopes(g0[k], c1[k], np.ones(k.sum()), g0, wl[0])  # the hills are drawn from what was added, not measured again
+        c1 = c0 + np.interp(g0, g, d); k = Q0[2] < .03; b, S = slopes(g0[k], c1[k], np.ones(k.sum()), g0, wl[0], text)  # the hills are drawn from what was added, not measured again
         q = (g0, c1, Q0[2], 0, b, float(np.ptp(np.percentile((c1 - b)[k], [5, 95]))), 0, S); z = stroke_stats(strokes(*q[:3]))
         print(i, nm, "voice/noise dB", round(hnr(s, wl[0]), 1), {a: round(float(v), 1) for a, v in z.items()}, "off", round(q[5], 1), "shift", round(d.min(), 1), round(d.max(), 1))
         cap = f"załamania: {z['bends']:.1f}/s · stromość: {z['steep']:.0f} półtonów/s · odchylenie od niebieskiej: {q[5]:.0f}".replace(".", ",")

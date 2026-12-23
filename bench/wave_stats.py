@@ -24,7 +24,7 @@ def stats(q):
     g, c, gap = q[:3]; k = gap < .1; x = (g - g[0]) / (g[-1] - g[0])
     r = lambda a, b: np.ptp(c[k & (x >= a) & (x <= b)]) if (k & (x >= a) & (x <= b)).sum() > 2 else np.nan
     h = c[k]; m = lambda a, b: np.mean(c[k & (x >= a) & (x <= b)]) if (k & (x >= a) & (x <= b)).any() else np.nan
-    return dict(**stroke_stats(strokes(g, c, gap)), height=q[6], off_the_slope=q[5], peak_at=x[k][h.argmax()], move_1st_half=r(0, .5), move_2nd_half=r(.5, 1), turns_per_s=turns(h) / (g[-1] - g[0]), whole_move=np.ptp(h),
+    return dict(**stroke_stats(strokes(g, c, gap)), height=q[6], off_the_slope=q[5], sections=len(q[7]), sections_per_s=len(q[7]) / (g[-1] - g[0]), peak_at=x[k][h.argmax()], move_1st_half=r(0, .5), move_2nd_half=r(.5, 1), turns_per_s=turns(h) / (g[-1] - g[0]), whole_move=np.ptp(h),
                 start_minus_end=m(0, .25) - m(.75, 1), end_rise=c[k][-1] - np.min(h[-min(len(h), 25):]))
 
 
@@ -42,7 +42,7 @@ if sys.argv[3] != "show":  # part K of N, run side by side
         en = " ".join(re.sub(r"[^a-z' ]", " ", " ".join(t[4] or POOLED[int(t[0])] for t in u).lower()).split()); pl = " ".join(words_of(" ".join(t[5] for t in u)))
         try:
             a = parselmouth.Sound(rd(VOC, u[0][2], u[-1][3]), SR); o = parselmouth.Sound(str(f)).convert_to_mono()
-            qa, qo = wave(a, MED[who, 0], *spans(a, en, f"sa{i}")), wave(o, MED[who, 1], *spans(o, pl, f"so{i}"))
+            qa, qo = wave(a, MED[who, 0], *spans(a, en, f"sa{i}"), raw=" ".join(t[4] or "" for t in u)), wave(o, MED[who, 1], *spans(o, pl, f"so{i}"), raw=" ".join(t[5] for t in u))
             if len(qa[0]) > 25 and len(qo[0]) > 25: R.append((i, stats(qa), stats(qo)))
         except Exception as ex:
             print(i, "skipped", repr(ex)[:80])

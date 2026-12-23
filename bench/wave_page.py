@@ -21,7 +21,7 @@ for i in SAY:
     A = parselmouth.Sound(rd(VOC, e[2], e[3]), SR); M = parselmouth.Sound(str(f)).convert_to_mono(); c = "";
     for n, (snd, tx, nm) in enumerate(((A, " ".join(re.sub(r"[^a-z' ]", " ", (e[4] or POOLED[i]).lower()).split()), "aktor"), (M, " ".join(words_of(text)), "my, po Twoich poprawkach" if "good" in f.name else "my"))):
         y = snd.values[0]; fn = f"{i}-{n}.wav"; parselmouth.Sound(.8 * y / np.abs(y).max(), snd.sampling_frequency).save(str(O / fn), "WAV")
-        wl = spans(snd, tx, f'{i}-{n}'); q = wave(snd, MED[e[1], n], *wl); log.append((i, nm, f"spoken {wl[0][-1][2] - wl[0][0][1]:.2f} s, last word {wl[0][-1][2] - wl[0][-1][1]:.2f} s, slope {q[3]:+.1f} moves {q[5]:.1f} height {q[6]:+.1f}"))
+        wl = spans(snd, tx, f'{i}-{n}'); q = wave(snd, MED[e[1], n], *wl, raw=text if n else e[4]); log.append((i, nm, f"spoken {wl[0][-1][2] - wl[0][0][1]:.2f} s, last word {wl[0][-1][2] - wl[0][-1][1]:.2f} s, slope {q[3]:+.1f} moves {q[5]:.1f} height {q[6]:+.1f}"))
         z = stroke_stats(strokes(*q[:3])); log.append((i, nm, {k: round(float(v), 1) for k, v in z.items()}, 'off', round(q[5], 1), 'sections', len(q[7])))
         cap = lambda q: f"załamania: {z['bends']:.1f}/s · stromość: {z['steep']:.0f} półtonów/s · odchylenie od niebieskiej: {q[5]:.0f}".replace(".", ",")
         box = lambda fn, nm, q: f"<div><button onclick=\"p('{fn}')\">▶ {nm}</button>{svg(q, wl, wl[0][-1][2] + .12, 'aeiouyąęó' if n else 'aeiouy')}<small>{cap(q)}</small></div>"

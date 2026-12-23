@@ -276,3 +276,8 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   0.25 / 0.28. Matching the film's tone (EQ) changes nothing. So the gap is not the film's sound. Part of it may be the language.
 - Doing: `bench/scene_full.py` (whole scene in Polish, 56 segments cut by word times, sample = general + the line itself),
   `bench/even_voice.py` (the owner's idea: Chatterbox VC on the finished Polish clips to even out the voice, melody kept).
+- Joined sample (general + the line itself), first take, no choosing: voice similarity mean 0.35, worst 0.17 (55 lines). The 14 earlier
+  clips, each chosen from several takes: mean 0.28, worst 0.08.
+- Voice evening with Chatterbox VC on those 14: mean 0.28 -> 0.31 (film sample) / 0.32 (Polish sample), worst 0.08 -> 0.20 / 0.24; melody
+  moves 1.8-2.0 st on average (part may be pitch-tracking error). Helps only where the voice is far off (54, 57).
+- Whole scene mixed twice (`listen/cala`): dub, and original turned down by 14 dB. Whisper hears the Polish lines; slips on 5, 8, 17, 33, 40, 55, 58.

@@ -180,8 +180,12 @@ def mix():
 
     def st(p):
         s = parselmouth.Sound(str(p))
-        s = s if s.sampling_frequency == F else s.resample(F)
-        return s.values if s.n_channels == 2 else np.repeat(s.values, 2, 0)
+        y, r = s.values, int(s.sampling_frequency)
+        if r != F:
+            from math import gcd
+            from scipy.signal import resample_poly
+            y = resample_poly(y, F // gcd(F, r), r // gcd(F, r), axis=1)  # parselmouth's resampling is far slower
+        return y if len(y) == 2 else np.repeat(y, 2, 0)
     voc, bg = st(VOC), st(VOC.with_name("no_vocals.wav"))
     n = min(voc.shape[1], bg.shape[1])
     voc, bg = voc[:, :n], bg[:, :n]
@@ -199,7 +203,8 @@ def mix():
         g[a:b] = np.minimum(g[a:b], w)
     chosen = json.load(open(B / "listen/cala/use.json")) if (B / "listen/cala/use.json").exists() else {}
     gd, gl, ad, al, rows, over = np.ones(n), np.ones(n), np.zeros(n), np.zeros(n), [], []
-    dip(gd, 67.3, 72.3, 0.0, 0.05)  # radio: "testing... back on"
+    for u, w in ((67.3, 72.3), (44.3, 44.8), (207.9, 209.2), (211.2, 213.1), (229.2, 230.3), (258.2, 259.0)):
+        dip(gd, u, w, 0.0, 0.05)  # radio "testing... back on", a loose "Well...", ends of words the word times missed
     ref = np.median([loud(mono[int(t[2] * F):int(t[3] * F)]) for t in T if t[1] != "R"])
     for k, (i, who, a, b, en, pl) in enumerate(T):
         p = B / chosen[i] if i in chosen else L / f"pick/{int(i):04d}.wav"
@@ -229,7 +234,7 @@ def mix():
     q = int(0.1 * F)
     e = np.sqrt((left[int(T0 * F):int(T1 * F)][:(int((T1 - T0) * F) // q) * q].reshape(-1, q) ** 2).mean(1))
     print("overruns (s):", over)
-    print("English stem still audible in the dub at (s):", [round(T0 + j * 0.1, 1) for j in np.where(e > ref * 0.35)[0]])
+    print("English stem still audible in the dub at (s):", [round(float(T0 + j * 0.1), 1) for j in np.where(e > ref * 0.35)[0]])
     jobs = []
     for name, y in (("dubbing", bg + voc * gd + ad), ("lektor", (bg + voc) * gl + al)):
         print(name, "peak", round(float(np.abs(y).max()), 2))

@@ -187,7 +187,7 @@ def table_lines(title, intro, cols, d, legend=""):
             v = e.get("v", "")
             v = "" if v in ("", "-") else f"{float(v):+.1f}"
             src = f"{d.name}/{i:04d}-{n}.wav"
-            fit = FIT.get(str(i)) if n in ("c-dirgfit", "c-dirk") else None
+            fit = FIT.get(str(i)) if n in ("c-dirgfit", "c-dirk", "c-v2") else None
             h.append(f"<div class=cell><div class=ch>{c}</div>"
                      + (f"<audio controls preload=none src='{src}'></audio>" if (d / f"{i:04d}-{n}.wav").exists() else "")
                      + (sketch(cl[n], dur) if n in cl else "")
@@ -205,6 +205,9 @@ if (rz / "rows2.json").exists():
     # 23:45: older columns (c-bank "rytm + wzorzec", c-dirn25 "reżyser na 25 %") dropped from the table to keep it
     # short (owner, 22:06); their files stay in listen/rezyser
     RZ_COLS = [("oryginał", "0-oryginal", "głos aktora z filmu, przycięty wg słów."),
+               ("nowa wersja", "c-v2",
+                "nowe tłumaczenie, własna melodia Edge'a (bez partytury); mowa zwolniona na czas podmiany głosu, "
+                "najlepsze z 6 podejść, dłuższe wybrzmiewanie końców, pauzy tylko tam, gdzie robi je aktor; pytania bez doklejanego „tak”, które psuło ich wznoszenie."),
                ("partytura od LLM", "c-dirg",
                 "agent opisuje melodię aktora słowami i pisze partyturę na polskie sylaby; stare tłumaczenie."),
                ("głos Edge'a", "dirgpre", "to samo co „partytura od LLM”, przed podmianą głosu na aktora."),
@@ -243,7 +246,9 @@ if (rz / "rows2.json").exists():
         "przedostatnią sylabę ostatniego słowa (×1,21) i sylabę przed przecinkiem (×1,32), bo Edge sam wydłuża akcent, "
         "więc dawne ×1,1 dublowało; nowe dzielenie na sylaby; nowa kolumna „korpus”: partytura bez LLM, z 5 "
         "najbliższych zdań korpusu i szablonu (w pomiarach na korpusie tak samo dobra jak najlepszy LLM, długości "
-        "sylab dużo lepsze). Kolumny „rytm + wzorzec” i „reżyser na 25 %” zdjęte z tabeli.</li></ul></details>",
+        "sylab dużo lepsze). Kolumny „rytm + wzorzec” i „reżyser na 25 %” zdjęte z tabeli.</li>"
+        "<li>23.12, 10:20: „nowa wersja”: Twoje oceny dały własnej melodii Edge'a 4,5 na 5, a melodii aktora 3,8, więc "
+        "partytura wypada; reszta zmian w opisie kolumny.</li></ul></details>",
         [(c, n) for c, n, _ in RZ_COLS], rz)
 mo = listen / "mono"
 if (mo / "rows.json").exists():

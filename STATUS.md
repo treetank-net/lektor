@@ -159,3 +159,6 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   VMAF-like naturalness benchmark. nEMO extracted (4481 utt, 184 min; NO questions/exclamations). Five agents
   (bank, mos, patterns, abs, teach) coordinate via notes/learning/board.md, shared focus set learn/focus.json;
   coordinator alone runs jmpc VC. Meanwhile: rebuild W/F with neighbour FA + new translation, then VC.
+- 2026-12-23 10:30 Build v2 (Edge's melody, slowed before VC, 6 takes + Whisper, actor's pauses) is on the main page as
+  "nowa wersja", waiting for the owner's ear. Research note `notes/dubbing-weaknesses.md`: next candidates X-Voice (Polish
+  text straight to the actor's voice), Seed-VC V1, and the Whisper P(Polish) logit as an accent judge.

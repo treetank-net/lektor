@@ -77,3 +77,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 00:37 cross VC batch (score x voice sample, 24 items, bench/cross_vc.py), 60 s, Encode 8ec9653e resumed 00:38:38 (safety timer stopped).
 - 08:39 four-melodies VC batch (56 items, bench/four_melodies.py), 92 s, Encode 8ec9653e resumed 08:41:01 (safety timer stopped).
 - 09:21 rfix VC batch (180 items: r through VC, bench/r_fix.py): OOM after 105 items, Encode resumed 09:25:16; refs kept off the GPU, resumed 09:29, 152 s, Encode resumed 09:31:49 (safety timer stopped both times).
+- 10:13 v2 build, first run (84 takes: 14 lines x 6, vc_variants.py + stt_score.py), 223 s, Encode 8ec9653e resumed 10:17:11 (safety timer stopped). Discarded: questions had lost their rise, pauses too long.
+- 10:22 v2 build, second run (84 takes, same scripts), 213 s, Encode 8ec9653e resumed 10:26:04 (safety timer stopped).

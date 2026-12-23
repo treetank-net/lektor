@@ -201,3 +201,14 @@ translation and the time fit, not only the melody. Owner is primed on line 52 (h
 - Before vs after VC, flagged words: small 0.96 -> 0.69, medium 0.97 -> 0.80; other words 0.92 -> 0.77 and 0.96 -> 0.88. A second,
   independent sign that VC loses pronunciation. Medium was stopped at 60 of 98 clips (14 min on the laptop CPU).
 - Use: only to reject takes where a word becomes unintelligible; not to score accent.
+
+## Build v2 of the 14 lines (2026-12-23 10:26, `bench/build_v2.py`; not rated by the owner yet)
+
+- Edge's own melody (one rule: a question Edge does not raise gets +8 st over the last 0.2 s, line 20 only), source slowed
+  1.35x before VC, 6 takes, Whisper drops takes that lose a word, Edge's pauses cut to the actor's aligned pauses.
+- Found on the way: the trailing " tak" (added to keep a falling end voiced) kills Edge's question rise. Pitch move over the
+  line end, with -> without it: line 7 -1.5 -> +6.9 st, line 42 -1.2 -> +10.0 st. Questions are now spoken without it.
+- After VC: line ends +9.0 (7), +3.0 (20), +9.8 (42) st. Decay from -10 to -35 dB, median of 14 lines: previous version
+  155 ms, v2 140 ms (human 285 ms): **no gain overall**; longer on 9 lines (most where it was 10-40 ms), shorter on 4.
+- Correction to the measures table: UTMOS and NISQA-TTS were checked on Polish systems (Spearman 0.843 and 0.336,
+  arXiv 2509.04830), see `notes/dubbing-weaknesses.md`; NISQA is dropped as a candidate.

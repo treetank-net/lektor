@@ -2,6 +2,7 @@
 (venv/od) scene_live.py pilot BENCH_DIR -> learn/livep/vc-in: three ways to a livelier reading, six speeches
           scene_live.py pilotreport BENCH_DIR
           scene_live.py heights BENCH_DIR  -> learn/live/heights.json: the actor's height per speech, and our own zero per character
+          scene_live.py heights2 BENCH_DIR -> learn/live/heights-words.json: the same, only while words are spoken (for the full scene)
           scene_live.py pilot2 | pilot2report BENCH_DIR -> learn/liveh: the stretched sample against the same sample moved to the actor's height
           scene_live.py prep BENCH_DIR ARM -> learn/live/vc-in: 4 takes of every speech (the owner's own clips and the radio stay as they are)
           scene_live.py pick BENCH_DIR     -> learn/live/pick, pick.json (rule: see pick)
@@ -116,7 +117,7 @@ def prep():
     if arm == "up":  # its own folder of takes: run "prep B up" only after pilot2report says PASS
         O = B / "learn/liveup/vc-in"
         (O / "ref").mkdir(parents=True, exist_ok=True)
-        high_refs(O, [u[0][0] for u in units() if u[0][1] != "R" and u[0][0] not in FIXED])
+        high_refs(O, [u[0][0] for u in units() if u[0][1] != "R" and u[0][0] not in FIXED], "heights-words.json")
     who = {t[0]: t for t in T}
     base = [x for x in json.load(open(ONE / "vc-in/manifest.json"))["items"] if x["seed"] == 0 and "/R." not in x["ref"] and str(int(x["out"][:4])) not in FIXED]
     items = []
@@ -297,12 +298,40 @@ def heights():
     print({i: (h, round(shift(h), 1)) for i, h in R["actor"].items()})
 
 
+POOLED_EN = {"6": "Well, if it really bugged you, Johnny, you wouldn't do it.", "28": "I think you complain just to hear yourself talk.",
+             "7": "You think I wanna blow Sunday on a scene like this?", "27": "Oh, look, I already lost an hour's sleep in the time change."}
+
+
+def actor(u):
+    from said import english, said
+    return said(parselmouth.Sound(rd(VOC, u[0][2], u[-1][3]), SR), english(" ".join(t[4] or POOLED_EN[t[0]] for t in u)))
+
+
+def ours(f, u):
+    from abs_loop import words_of
+    from said import said
+    return said(parselmouth.Sound(rd(f), SR), " ".join(" ".join(words_of(t[5])) for t in u))
+
+
+def heights2():
+    """Height targets for the full scene, measured only while words are spoken. The pilot keeps heights.json, which its rule was written with."""
+    U, old = [u for u in units() if u[0][1] in ("S0", "S1")], json.load(open(LV / "heights.json"))["actor"]
+    M = {u[0][0]: actor(u) for u in U}
+    z = {s: float(np.nanmedian([M[u[0][0]]["height"] for u in U if u[0][1] == s])) for s in ("S0", "S1")}
+    R = {"actor zero Hz": {s: round(2 ** (v / 12)) for s, v in z.items()}, "actor": {u[0][0]: round(M[u[0][0]]["height"] - z[u[0][1]], 1) for u in U}}
+    json.dump(R, open(LV / "heights-words.json", "w"), indent=1)
+    print("actor's usual height, Hz", R["actor zero Hz"])
+    for i, h in R["actor"].items():
+        a, b = shift(old[i]), shift(h)
+        print(f"{i:>3s} height {old[i]:+5.1f} -> {h:+5.1f}, sample moves {a:+.1f} -> {b:+.1f}", *(["fixed clip, not used"] if i in FIXED else []), *(["OVER 2 st"] if abs(a - b) > 2 or not np.isfinite(h) else []))
+
+
 def shift(h):
     return 0.0 if not np.isfinite(h) or abs(h) > IGNORE else float(np.clip(h, -CAP, CAP))
 
 
-def high_refs(O, ids):
-    H, who = json.load(open(LV / "heights.json"))["actor"], {t[0]: t[1] for t in T}
+def high_refs(O, ids, src="heights.json"):
+    H, who = json.load(open(LV / src))["actor"], {t[0]: t[1] for t in T}
     for i in ids:
         save_ref(O / f"ref/{who[i]}-up{i}.wav", widen(rd(ONE / f"vc-in/ref/{who[i]}.wav")[:-int(0.35 * SR)], 1.5, shift(H[i])))
 
@@ -327,8 +356,8 @@ def pilot2report():
     K, P, H, o = Spk(B), np.load(B / "learn/spk-profile.npz"), json.load(open(LV / "heights.json")), B / "learn/liveh/vc-out"
     W, E1, who = json.load(open(o / "stt.json")), np.load(ONE / "vc-out-voice.npz"), {f"{int(t[0]):04d}": t[1] for t in T}
     C = {s: (lambda m: m / np.linalg.norm(m))(np.mean([E1[f] for f in E1.files if who[f[:4]] == s], 0)) for s in ("S0", "S1")}
-    from slope_moves import shape
-    span, R = {u[0][0]: (None, u[0][2], u[-1][3]) for u in units()}, {}
+    U, R = {u[0][0]: u for u in units()}, {}
+    two = lambda q: [round(q["slope"], 1), round(q["moves"], 1)]
     for i in HIGH + CALM + EXTRA:
         s = who[f"{int(i):04d}"]
         for arm in ("wide", "up"):
@@ -341,9 +370,8 @@ def pilot2report():
                 w = min([v for t, v in W[f.name]["words"] if not t.lower().startswith(NAMES)] or [0])
                 R[i, arm, q] = (float(med((f, 0, 0))) - H["zero"][s], float(e @ C[s]), float(e @ P[s]), w, liveliness(x))
             print(i, s, arm, f"actor {H['actor'][i]:+.1f}, sample moved {shift(H['actor'][i]) if arm == 'up' else 0:+.1f}: height, voice (third build, film), word, range", *[[round(v, 2) for v in R[i, arm, q]] for q in range(2) if (i, arm, q) in R])
-        a = shape(span[i])
-        print("   description only: slope st/s and movement st, actor", np.round(a[:2], 1), "third build", np.round(shape((ONE / f"pick/{int(i):04d}.wav", 0, 0))[:2], 1),
-              *[f"{arm}-{q} {np.round(shape((o / f'{int(i):04d}-{arm}-{q}.wav', 0, 0))[:2], 1)}" for arm in ("wide", "up") for q in range(2) if (i, arm, q) in R])
+        print("   description only, while words are spoken: slope st/s and movement st, actor", two(actor(U[i])), "third build", two(ours(ONE / f"pick/{int(i):04d}.wav", U[i])),
+              *[f"{arm}-{q} {two(ours(o / f'{int(i):04d}-{arm}-{q}.wav', U[i]))}" for arm in ("wide", "up") for q in range(2) if (i, arm, q) in R])
     m = lambda ids, arm, k: np.array([np.nanmean([R[i, arm, q][k] for q in range(2)]) for i in ids])
     goal = np.array([shift(H["actor"][i]) for i in HIGH])
     up, wide = m(HIGH, "up", 0), m(HIGH, "wide", 0)

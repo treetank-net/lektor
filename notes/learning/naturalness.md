@@ -328,3 +328,6 @@ Two lines, both "Idą po ciebie, Barbaro." (52 calm start of the teasing, 54 moc
 
 - Voice changer over his clip (Chatterbox VC, laptop CPU, 4 versions): his melody stays (median distance 0.3-0.7 st, shape correlation 0.97), voice
   likeness 0.43 -> 0.47-0.53, pitch jumps 1.3/s -> 0-0.6/s. The low "dą" comes back up by 1.3-3 st. Not yet heard by the owner (`listen/odswiezone`).
+- 18:31 owner: hears the mechanical sound in both voice-changed versions too, suspects the stretching. 18:38, after four more versions (melody only,
+  lengths only, vowels only; `bench/stretch_ab.py`): his ear is tired, all sound fine now, though the editor version sounded bad before.
+  No verdict: cause open, nothing changed in the editor. His own version goes into the scene; ask again with fresh ears, inside the scene.

@@ -490,3 +490,8 @@ Stress should come from what the Polish sentence means ("nie zniesie"), not from
   actor's. Both are description only; the acceptance rule is unchanged and uses the same six speeches.
 - 58 sits 5 st below the actor's height and still sounds good to the owner. So a pass means only that the height can be reached without losing the voice or words. It
   does not show better acting; the blind comparison of the scenes decides that.
+
+Curves redrawn for him (23:20, `bench/wave_page.py`, page `listen/fale/index.html`): consonants bridged, one smooth wave, the steady fall as a line, the
+movement around it filled, usual height dashed. Short tracker slips are dropped here, which changes some numbers above: 56 actor slope -7.7 (was -3.1),
+movement 6.1 (8.1); 60 actor movement 1.8 (4.2). Ours stays -13.8 and 0.1. So slopes of short lines depend on the cleaning; the direction holds.
+Seen on the page: ours starts high and slides down in 55, 56, 58 and 10, where the actor stays level or rises (55, 10) or falls more slowly (56, 58).

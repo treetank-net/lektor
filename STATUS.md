@@ -178,3 +178,6 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-23 17:50 Third build of the scene: whole speeches, one fixed sample per character, pauses set to the actor's (`bench/scene_one.py`,
   data `learn/one`), being voiced on jmpc. The owner's clips 6, 52, 54, 57 stay. Then: `scene_one.py fit`, `scene_full.py mix ... one`, `seams.py`, Whisper check.
   The measure agent ended with a partial result; its computations go on (`~/.cache/lektor-bench/measure/run{2,3}.log`), I finish the note.
+- 2026-12-23 18:10 Owner asked for a hand editor of melody and lengths: `bench/curve_editor.py BENCH PORT` (14 lines, drag points and syllable ends,
+  instant PSOLA, every version kept in `learn/owner/curves/NNNN.jsonl`, approved ones as `NNNN-good.wav`). His edits show what he changes, so
+  they are the best material so far for finding rules; read them after he has done a few lines.

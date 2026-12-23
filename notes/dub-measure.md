@@ -333,5 +333,5 @@ themselves, not a dubbing actor. A flat reading is also a much worse rival than 
 `bench/pitch_track.py` looked for pitch only up to 500 Hz, and Barbra goes higher when she shouts (about 570 Hz in line 60). Her ceiling is now 777 Hz, three times her usual
 259 Hz; Johnny's stays 500. Her usual height does not change. The actress's height: 53 +3.8 -> +5.8 st, 55 +4.6 -> +5.2, 58 +6.9 -> +8.5, 60 +7.4 -> +9.7, 16 and 40 by 0.2 or less. With the
 5 st cap the sample moves differently only in 53 (3.8 -> 5.0) and 55 (4.6 -> 5.0); **no line's move changes by over 2 st**. The cap and the acceptance rule stay.
-Our own clip of 58, which the owner heard as good, was also measured wrongly: +0.1 -> +5.6 st. Three trackers agree on a peak of about 525 Hz. So it *does* sit high, and the earlier
+Our own clip of 58, which the owner heard as good, was also measured wrongly: +0.1 -> +5.6 st. Praat's two pitch methods, both searched up to 800 Hz, agree on a peak of about 525 Hz. So it *does* sit high, and the earlier
 remark that it sounds good without height no longer holds.

@@ -580,3 +580,6 @@ with 3 bends/s of its own; `full/0056-mix-2`. Hills put on all three (page `gork
 the second: po +2, cie +4). This differs from the actor's up-down-up-down: the hill follows the word that matters in the Polish sentence, not the actor's curve. Not heard yet.
 
 00:33: he asks for a smaller fall in 56: ends at 0 and +2.5 st instead of -4, added on all three takes.
+
+00:34: the smaller fall is good but lacks drama; stress on "i" of IDĄ and a few hills above the straight line. Made: line from about +6 to 0 st, hills "i" +11, (po +6.5), cie +6; dramatic
+version +14, +7.5, +8.5; louder where the melody stands above the line. A fall gives the direction, hills give the drama. Not heard yet.

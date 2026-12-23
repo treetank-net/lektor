@@ -8,7 +8,26 @@ Agreement in papers is a rank correlation with listeners (Spearman): 1 is perfec
 "System" agreement averages many clips of one voice engine. "Clip" agreement is about single lines, which is what we need
 and is always weaker.
 
-@@SUMMARY@@
+## Summary (PARTIAL, 2026-12-23 17:45: two of the three tests have no result yet)
+
+Known so far:
+
+- **A classifier of real against synthetic speech is not a measure of quality** [ours]. It separates the two almost
+  perfectly, but called a clip with a flattened melody more real than the same clip with its own melody in 16 of 16 pairs.
+- **Distance to the nearest real Polish clips is a weak hint** [ours]. It preferred the living melody in 12 to 14 of 16
+  pairs (chance is 8). Noise breaks it, and the result depends on which real recordings are used.
+- **People agree with each other only at about 0.5 to 0.6 on single clips** [pub], so no measure can be expected to do
+  much better.
+- **There is open material for learning acting transfer without ratings**, but no open Polish dub was found.
+
+Not known yet:
+
+- Agreement with the owner's choices: scoring was at 90 of 169 clips.
+- Whether a measure learned on Spanish-English pairs holds for Bengali, Japanese, French and Russian pairs. A first run
+  crashed and measured nothing: the speech features covered 600 of 1398 clips, all Spanish-English. It is queued again,
+  with 14 Spanish-English conversations instead of 24 to save time. That cut was made before any result was seen.
+
+There is no recommendation until both are in.
 
 ## 1. What is published
 
@@ -76,4 +95,6 @@ classes did not cure this. Distance to real clips does prefer a living melody, b
 The reference matters too: with nEMO alone, real FLEURS recordings scored below Pocket (0.13 at layer 3). A reference of
 read speech would in the same way mark shouting and whispering as unnatural.
 
-@@RESULTS@@
+## 4. Owner's choices, and test B on human dubs
+
+Not measured yet.

@@ -89,3 +89,6 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 16:29 voice-evening test (56 items, Chatterbox VC), 133 s, Encode resumed 16:31:46. Then Whisper word scores of 66 clips, Encode resumed.
 - 16:37 X-Voice second takes for 18 failed lines (36 items), running.
 - 16:37 second takes: stopped by the 1650 s limit at 34 of 36, Encode resumed 17:05:43. A clip takes 19-47 s to compute and about 20 s of cooling pause. 17:07 word scores, 19 s, Encode resumed 17:07:38.
+- 17:0x takes with padded samples (`learn/full3`, 18 clips, 9 lines) and word scores, Encode resumed.
+- 17:2x whole speeches (`learn/runs`, 17 clips), 1160 s, Encode 8ec9653e resumed 17:46:23 (safety timer stopped).
+- 17:49 third build of the scene (`learn/one`, 88 clips, 47 speeches, up to 3 parts of at most 1650 s), running.

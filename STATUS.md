@@ -175,3 +175,6 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-23 16:18 Owner's idea: turn the original down instead of muting it (lektor style, but with the characters' own voices). He expects
   that to be clearly acceptable and a fit as an extra audio track in MagneticPlayer. The whole scene gets mixed both ways: full dub and
   "original underneath". No change in the MagneticPlayer repo without his word.
+- 2026-12-23 17:50 Third build of the scene: whole speeches, one fixed sample per character, pauses set to the actor's (`bench/scene_one.py`,
+  data `learn/one`), being voiced on jmpc. The owner's clips 6, 52, 54, 57 stay. Then: `scene_one.py fit`, `scene_full.py mix ... one`, `seams.py`, Whisper check.
+  The measure agent ended with a partial result; its computations go on (`~/.cache/lektor-bench/measure/run{2,3}.log`), I finish the note.

@@ -48,7 +48,7 @@ T = [
  ("31", "S1", 148.0, 150.3, "Each year we spend good money on these things.", "Co roku wydajemy na to kupę forsy."),
  ("32", "S1", 150.6, 152.9, "We come out here, and the one from last year is gone.", "Przyjeżdżamy tu, a zeszłorocznego już nie ma."),
  ("33", "S0", 153.3, 157.7, "Well, the flowers die, and the caretaker or somebody takes them away.", "No, kwiaty usychają, a dozorca albo ktoś inny je wyrzuca."),
- ("35", "S1", 158.4, 160.9, "Yeah, a little spit and polish, he can clean this up.", "Tak, trochę go odpucuje i jest jak nowy."),
+ ("35", "S1", 158.4, 160.9, "Yeah, a little spit and polish, he can clean this up.", "Tak, trochę go wyczyści i jest jak nowy."),
  ("36", "S1", 162.0, 162.9, "Sell it next year.", "I sprzeda za rok."),
  ("37", "S1", 163.6, 165.6, "Wonder how many times we bought the same one?", "Ciekawe, ile razy kupiliśmy ten sam."),
  ("38", "S1", 183.0, 184.9, "Come on, Barb, church was this morning, huh?", "Daj spokój, msza była rano."),
@@ -201,31 +201,39 @@ def mix():
         w = np.full(b - a, to)
         w[:r], w[-r:] = np.linspace(1, to, r), np.linspace(to, 1, r)
         g[a:b] = np.minimum(g[a:b], w)
-    chosen = json.load(open(B / "listen/cala/use.json")) if (B / "listen/cala/use.json").exists() else {}
+    one = B / "learn/one/pick"  # third build: places and levels come with it
+    when = json.load(open(one / "times.json")) if "one" in sys.argv else {}
+    chosen = {} if when else json.load(open(B / "listen/cala/use.json")) if (B / "listen/cala/use.json").exists() else {}
     gd, gl, ad, al, rows, over = np.ones(n), np.ones(n), np.zeros(n), np.zeros(n), [], []
     for u, w in ((67.3, 72.3), (44.3, 44.8), (207.9, 209.2), (211.2, 213.1), (229.2, 230.3), (258.2, 259.0)):
         dip(gd, u, w, 0.0, 0.05)  # radio "testing... back on", a loose "Well...", ends of words the word times missed
     ref = np.median([loud(mono[int(t[2] * F):int(t[3] * F)]) for t in T if t[1] != "R"])
     for k, (i, who, a, b, en, pl) in enumerate(T):
-        p = B / chosen[i] if i in chosen else L / f"pick/{int(i):04d}.wav"
+        p = one / f"{int(i):04d}.wav" if when else B / chosen[i] if i in chosen else L / f"pick/{int(i):04d}.wav"
         x = st(p).mean(0)
-        h = int(0.01 * F)
-        e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12)
-        v = np.where(e > e.max() - 38)[0]
-        x = x[max(v[0] - 1, 0) * h:(v[-1] + 3) * h]
-        m = int(0.02 * F)
-        x[:m // 4] *= np.linspace(0, 1, m // 4)
-        x[-m:] *= np.linspace(1, 0, m)
-        d, u = len(x) / F, loud(x)
-        act = loud(mono[int(a * F):int(b * F)])
+        if not when:
+            h = int(0.01 * F)
+            e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12)
+            v = np.where(e > e.max() - 38)[0]
+            x = x[max(v[0] - 1, 0) * h:(v[-1] + 3) * h]
+            m = int(0.02 * F)
+            x[:m // 4] *= np.linspace(0, 1, m // 4)
+            x[-m:] *= np.linspace(1, 0, m)
+        d, u = len(x) / F, 0.05 if when else loud(x)
+        la, lb = when[i]["loud"] if when else (a, b)
+        act = loud(mono[int(la * F):int(lb * F)])
         nxt = T[k + 1][2] if k + 1 < len(T) else T1
+        if when:
+            nxt = max(nxt, when[T[k + 1][0]]["at"]) if k + 1 < len(T) else T1
+            dip(gd, a - 0.2, b + 0.25, 0.0, 0.05)
+            a = when[i]["at"]
         if a + d > nxt:
             over.append((i, round(a + d - nxt, 2)))
         # dub: the actor's own loudness, held within 6 dB of the scene's; lektor: even loudness, may start a little after the actor
         s = int(a * F)
         ad[s:s + len(x)] += x * float(np.clip(act, ref / 2, ref * 2)) / u
         dip(gd, a - 0.2, max(b + 0.25, a + d), 0.0, 0.05)
-        late = float(np.clip(nxt - (a + d) - 0.05, 0, 0.25))
+        late = 0.0 if when else float(np.clip(nxt - (a + d) - 0.05, 0, 0.25))
         s = int((a + late) * F)
         al[s:s + len(x)] += x * float(np.clip(act, ref * 0.8, ref * 1.5)) * 1.15 / u
         dip(gl, a + late, max(b, a + late + d), 10 ** (-14 / 20), 0.15)

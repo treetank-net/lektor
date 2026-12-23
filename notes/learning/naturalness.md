@@ -287,3 +287,14 @@ chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
   (3+4+5, 44+45); speeches should be voiced whole; clicks and cut words audible; 52 got worse (his earlier choice is back).
 - `bench/seams.py` measures the cuts: 44 of 56 clips flagged, 35 of them open in full sound (first 20 ms above -28 dB of the clip's
   peak). Cause: the voice sample ends right at its last word and spills into the Polish clip. Every sample must end in silence.
+
+## Whole speeches and pauses (2026-12-23 17:50)
+
+- Clips of one speech, voice similarity (cosine, ERes2Net, higher = more the same voice), 9 speeches of Johnny and Barbra. First number: clips
+  against each other; second: against the film's Johnny. One clip per line 0.59 / 0.40; whole speech with general + own sample 0.70 / 0.41;
+  whole speech with one fixed general sample 0.79 / 0.35. The fixed sample is used from now on: the owner asks for a constant voice.
+  Longer clips may raise the first number by themselves, so part of the gain may be clip length.
+- The model runs sentences together or puts the pause in the wrong place. `bench/scene_one.py` therefore finds the line boundaries by word
+  alignment, cuts there in the quietest spot and moves the sentences: each starts with the actor's, a late one follows after 0.12 s.
+  Only silence changes, never the speech. On the 9 finished speeches: 10 of 11 cuts fall in silence (-31 dB or lower against the clip's
+  peak), one (4|5) runs together at -16 dB; the latest sentence starts 0.23 s after the actor's; speech ends -1.3 to +1.3 s from the actor's.

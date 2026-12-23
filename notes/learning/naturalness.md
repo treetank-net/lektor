@@ -547,3 +547,11 @@ The owner's one liked line among the end lines is thus both high and steep. Same
   now the line is a V, "she" down and up to "this", as he heard; a real loud fall of 7 to 10 st was folded up an octave. Fixed in `waves.py` and `track(jumps=True)`.
 - After the fixes, 41 speeches, bends per second actor 2.36, ours 1.40, mean difference -0.80 [-1.26, -0.37]; without the 8 lines -0.55 [-0.97, -0.14].
   The direction held through four versions of the tracker. Steepness -2.7 [-5.9, +0.3], not proven. These replace the tables above; now 55 is 39 / 11, 60 47 / 19, 10 29 / 10.
+
+## Height targets while words are spoken (2026-12-24 00:03, `scene_live.py heights2`, `bench/said.py`)
+
+- All 46 speeches, words aligned, frames inside a word +-0.03 s, Barbra's ceiling 777 Hz: the sample's move changes by at most 0.5 st (23: -0.1 -> -0.6). **No line changes by
+  over 2 st.** Line 56 +6.5 -> +6.1, line 59 +6.4 both ways; both stay at the cap. Usual heights: 259 and 143 Hz, unchanged.
+- Why so little: the aligner stretches words until they meet, so the mask removes sound before and after the speech, not between its words. The median also resists a few
+  wrong frames. Slope and movement are more easily upset; they will be measured this way in the pilot report.
+- The full scene uses these targets (`learn/live/heights-words.json`). The two highest speeches over 10 st, 1 (+13.2) and 50 (+11.0), are still ignored.

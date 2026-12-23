@@ -186,3 +186,10 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   bending, new text for 42, the measure agent's last test (`measure/run3.log`).
 - 2026-12-23 20:00 Measure agent finished (`notes/dub-measure.md`): no measure picks the better of two takes (learned from human dubs: 4 of 15 in rounds 2-3,
   guessing 6.2). Measures only reject bad takes; the choice stays with a listener. Its proposed follow-up (human vs neutral synthetic reading) is not started.
+- 2026-12-24 00:05 **Same-words test passed** (`notes/dub-measure.md` section 8; rules fixed at 22:11, scored 23:43): the measure prefers the human re-enactment over a flat
+  synthetic reading of the same words in 34 of 52 Spanish (0.65, 95 % 0.52-0.77) and 28 of 37 Japanese lines (0.76, 0.60-0.87). It flags flat readings; it is not shown to choose
+  between similar takes. Muffling at 500 Hz loses almost nothing (exploratory, 8.5).
+- 2026-12-24 00:05 New scene, state: height pilot READY, NOT RUN. After 08:00: `xvcrun.sh liveh` (28 clips, about 19 min; the scratchpad may be gone after a reboot), then
+  `scene_live.py pilot2report B`. PASS: `scene_live.py prep B up` -> `learn/liveup`; FAIL: `learn/live/vc-in` is ready (made before 58 was fixed, so run `prep B wide` again).
+  Then about 160 clips at 40 s = 1.8 h of jmpc in parts of at most 1650 s, `pick`, `mixes B one`, `seams`, `verdict B trusted`, `page B` -> `listen/porownanie`.
+  6 clips exist in `learn/live/vc-out` as a fallback. The owner's clips and 58 are the same in both scenes. `pick`, `mixes`, `verdict` and `page` have never been run.

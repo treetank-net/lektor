@@ -4,7 +4,8 @@ both passed through the same voice changer with the same voice sample and seed.
 (venv/fw) measure_same.py text             Whisper medium transcripts of the human clips -> same/text.json
 (venv/od) measure_same.py synth            Edge readings at the human's length -> same/vc-in (manifest for bench/vc_variants.py)
 (venv/fw) measure_same.py check            Whisper medium on every resynthesised clip -> same/check.json
-(venv/od) measure_same.py score            embeddings, win rates, intervals -> same/result.json"""
+(venv/od) measure_same.py score            embeddings, win rates, intervals -> same/result.json
+(venv/od) measure_same.py blur             exploratory, after score: the same lines with the detail blurred away -> same/blur.json"""
 import json, re, subprocess, sys, unicodedata
 from pathlib import Path
 import numpy as np
@@ -215,6 +216,70 @@ def score():
         print("\n" + t)
         for k, v in r.items():
             print(" ", k, v if not isinstance(v, dict) else f"{v['wins']:g}/{v['n']} = {v['rate']} wilson {v['wilson95']} speakers {v['speakers95']} {v['by speaker']} d {v['mean difference']}")
+
+
+def summary(P, fn, rg):
+    d = np.array([fn(q, "good") - fn(q, "poor") for q in P])
+    ok, w = np.isfinite(d), np.where(d > 0, 1.0, np.where(d == 0, 0.5, 0.0))
+    by = {s: [w[i] for i, q in enumerate(P) if q["spk"] == s and ok[i]] for s in sorted({q["spk"] for q in P})}
+    by = {s: v for s, v in by.items() if v}
+    bs = [np.mean(np.concatenate([by[s] for s in rg.choice(list(by), len(by))])) for _ in range(2000)]
+    return {"wins": float(w[ok].sum()), "n": int(ok.sum()), "rate": round(float(w[ok].mean()), 3), "wilson95": wilson(float(w[ok].sum()), int(ok.sum())),
+            "speakers95": [round(float(v), 2) for v in np.percentile(bs, [2.5, 97.5])]}
+
+
+def blur():
+    """Settings: notes/dub-measure.md, section 8.2. Lines: exactly those kept by score()."""
+    import parselmouth
+    from scipy.ndimage import gaussian_filter1d
+    from scipy.signal import butter, sosfiltfilt
+    from measure_feats import Embedder
+    kept = {r["id"] for r in json.load(open(S / "result.json"))["lines"]}
+    Q, V = [q for q in json.load(open(S / "lines.json")) if q["id"] in kept], ("orig", "good", "poor")
+    X = {(q["id"], v): load(q["a"] if v == "orig" else S / f"vc-out/{q['id']}-{v}.wav") for q in Q for v in V}
+    F0 = {k: parselmouth.Sound(x.astype(float), 16000).to_pitch(time_step=0.01, pitch_floor=70, pitch_ceiling=500).selected_array["frequency"] for k, x in X.items()}
+    top = max(np.percentile(np.concatenate([F0[q["id"], v][F0[q["id"], v] > 0] for q in Q if q["spk"] == s for v in V]), 99) for s in {q["spk"] for q in Q})
+    cut = 400 if top <= 360 else int(np.ceil(1.1 * top / 10) * 10)
+    print("highest speaker's 99th percentile of pitch", round(float(top)), "Hz, cutoff", cut, "Hz")
+    f = S / f"blur-{cut}.npz"
+    D = dict(np.load(f)) if f.exists() else {}
+    sos, E = butter(8, cut, fs=16000, output="sos"), None
+    for (i, v), x in X.items():
+        if f"x|{i}-{v}" not in D:
+            E = E or Embedder()
+            a, D[f"h|{i}-{v}"] = E(sosfiltfilt(sos, x).astype(np.float32))
+            D[f"x|{i}-{v}"] = a[9]
+            np.savez(f, **D)
+    un = lambda v: v / np.linalg.norm(v)
+    mean = {(e, q["spk"], v): np.mean([D[f"{e}|{p['id']}-{v}"] for p in Q if p["spk"] == q["spk"]], 0) for q in Q for e in "xh" for v in V}
+    c = lambda e, q, v: un(D[f"{e}|{q['id']}-{v}"] - mean[e, q["spk"], v])
+
+    def curve(q, v, kind, width):
+        x, g = X[q["id"], v], F0[q["id"], v]
+        if kind == "pitch":
+            on = np.where(g > 0)[0]
+            if len(on) < 5:
+                return None
+            y = np.interp(np.arange(len(g)), on, 12 * np.log2(g[on]))  # the speaker's median is a constant and drops out of a correlation
+        else:
+            y = 10 * np.log10((x[:len(x) // 160 * 160].reshape(-1, 160) ** 2).mean(1) + 1e-12)
+            y = np.maximum(y, y.max() - 35)
+        y = gaussian_filter1d(y, width / 0.01 / 2.355, mode="nearest")
+        return np.interp(np.linspace(0, len(y) - 1, 100), np.arange(len(y)), y)
+
+    def like(kind, width):
+        def fn(q, v):
+            a, b = curve(q, "orig", kind, width), curve(q, v, kind, width)
+            return float(np.corrcoef(a, b)[0, 1]) if a is not None and b is not None else np.nan
+        return fn
+    F = {f"muffled at {cut} Hz, both models, voice removed": lambda q, v: sum(float(c(e, q, "orig") @ c(e, q, v)) for e in "xh")}
+    F |= {f"{k} curve blurred over {w} s": like(k, w) for k in ("pitch", "loudness") for w in (0.2, 0.5, 1.5)}
+    R, rg = {}, np.random.default_rng(0)
+    for t in LANG:
+        P = [q for q in Q if q["set"] == t]
+        R[t] = {n: summary(P, fn, rg) for n, fn in F.items()}
+        print(t, *[f"  {n}: {r['wins']:g}/{r['n']} = {r['rate']} wilson {r['wilson95']} speakers {r['speakers95']}" for n, r in R[t].items()], sep="\n")
+    json.dump({"cutoff": cut, "result": R}, open(S / "blur.json", "w"), indent=1)
 
 
 if __name__ == "__main__":

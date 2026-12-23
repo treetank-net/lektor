@@ -242,7 +242,7 @@ results: `~/.cache/lektor-bench/measure/`.
 
 ## 8. The same-words test
 
-### 8.1 Rules, written on 2026-12-23 at 22:15, before any score existed
+### 8.1 Rules, written on 2026-12-23 at 22:11, before any score existed
 
 - **Question:** given the original line, does the measure prefer the human translation over a neutral synthetic reading of the
   *same words*, when both have gone through the same voice changer?
@@ -264,3 +264,18 @@ results: `~/.cache/lektor-bench/measure/`.
 - **Controls:** length only; pitch shape; wider melody wins; and the primary measure against a *wrong* original of the same
   speaker, which should give about 0.5. If it does not, the measure likes human clips in general, not the matching delivery.
 - One seed, one attempt. Anything added later is labelled exploratory.
+
+### 8.2 Blurring before measuring: exploratory, settings written on 2026-12-23 at 22:12, before any score existed
+
+The owner's idea: melody is the coarse layer and articulation the detail, so blur the detail away on the original and on each
+version, then compare. It is scored after the primary measure, on the same clips, and changes neither that measure nor its pass mark.
+
+1. **Muffled audio.** Low-pass at one cutoff for every clip: 400 Hz, unless the 99th percentile of pitch of some speaker (originals and both
+   versions together) is above 360 Hz; then 1.1 times the highest such value, rounded up to 10 Hz. Butterworth filter of order 8, run forwards and
+   backwards. Then exactly the primary measure (XLSR layer 9 plus HuBERT layer 24, speaker's average removed per version).
+2. **Blurred curves.** Pitch in semitones relative to the speaker's median, straight lines across unvoiced gaps; loudness in dB per 10 ms, no lower
+   than 35 dB under the clip's peak. Each is smoothed with a Gaussian whose width at half height is 0.2 s (about a syllable), 0.5 s (a word) or 1.5 s
+   (a phrase), stretched to 100 points, and compared with the original by Pearson correlation. Pitch and loudness are kept apart.
+
+That is 7 extra comparisons per language, 14 in all, and no more will be added. With 14 tries, one interval may well clear 0.5 by luck.
+XLSR and HuBERT were probably not trained on muffled speech, so a failure of point 1 would not disprove the idea.

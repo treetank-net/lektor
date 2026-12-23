@@ -1,0 +1,124 @@
+"""The melody of a line as one wave (used by wave_page.py and wave_stats.py; both take: x BENCH ...)."""
+import html, json, re, sys, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import numpy as np
+import parselmouth
+sys.path.insert(0, str(Path(__file__).parent))
+import pl_align
+from abs_loop import _fa, words_of
+from melody_repr_weight import weight
+from pitch_track import track
+from scene_full import SR, T, VOC, rd
+B = Path(sys.argv[2]).expanduser(); O = B / "listen/fale"; TMP = O / "tmp"
+(TMP / "wav").mkdir(parents=True, exist_ok=True)
+LOG = []
+MED = {("S0", 0): 259, ("S0", 1): 258, ("S1", 0): 143, ("S1", 1): 113}  # usual height in Hz, actor / ours, bench/line_height.py
+POOLED = {27: "Oh look I already lost an hour's sleep in the time change"}
+W, H, LO, HI = 1000, 250, -13, 17
+
+
+def wave(snd, med, ws):
+    t, hz, db = track(snd)
+    said = np.zeros(len(t), bool)
+    for _, p, e in ws:  # only while a word is spoken: the scene's own sounds have pitch too (owner, 23:22, line 56)
+        said |= (t >= p - .03) & (t <= e + .03)
+    db = np.where(said, db, -100.); db -= db.max(); w = weight(db, t)
+    y = np.where(hz > 0, 12 * np.log2(np.maximum(hz, 1) / med), np.nan)
+    k = np.where(said & np.isfinite(y) & (w > .4) & (db > -25))[0]
+    cut = np.where((np.diff(y[k]) ** 2 > 25) | (np.diff(k) > 6))[0] + 1       # pieces between jumps and holes
+    P = [p for p in np.split(k, cut) if len(p) >= 3] or [k]
+    keep = []
+    for i, p in enumerate(P):  # a short piece about an octave from its neighbours is a tracker's slip; any other jump is real (owner, 23:24: "they're" in 56 was lost)
+        nb = [np.median(y[P[j]]) for j in (i - 1, i + 1) if 0 <= j < len(P) and len(P[j]) > len(p)]
+        if not (len(p) < 10 and nb and all(10.5 < abs(np.median(y[p]) - m) < 13.5 for m in nb)):
+            keep.append(p)
+    k = np.concatenate(keep); x, v, u = t[k], y[k], w[k]
+    g = np.arange(x[0], x[-1] + .005, .01)
+    K = np.exp(-.5 * ((g[:, None] - x[None]) / .045) ** 2) * u[None]; s = K.sum(1)
+    c = np.where(s > .5, (K @ v) / np.maximum(s, 1e-9), np.nan)
+    ok = np.isfinite(c); c = np.interp(g, g[ok], c[ok])
+    gap = np.array([np.abs(x - q).min() for q in g])                          # distance to the nearest heard moment
+    # the slope as a gentle curve (owner, 23:31), not a straight line: 2 to 4 cosine waves, one per half a second
+    n = int(np.clip(round((x[-1] - x[0]) / .5), 2, 4)); L = max(x[-1] - x[0], .05)
+    C = lambda q: np.cos(np.pi * np.outer((q - x[0]) / L, np.arange(n + 1)))
+    A = C(x); co = np.linalg.solve(A.T @ (A * u[:, None]) + .02 * len(x) * np.diag(np.r_[0, np.arange(1, n + 1) ** 2 / 4]), A.T @ (u * v))
+    b = C(g) @ co
+    r = c - b; hrd = gap < .03
+    a = np.polyfit(x, v, 1, w=np.sqrt(u))[0]
+    return g, c, gap, a, b, float(np.percentile(r[hrd], 95) - np.percentile(r[hrd], 5)), float(np.average(v, weights=u))
+
+
+def spans(snd, text, name):
+    import hashlib, pickle
+    f = O / "tmp" / (hashlib.md5(snd.values.tobytes() + text.encode()).hexdigest() + ".pkl")
+    if not f.exists():
+        f.write_bytes(pickle.dumps(_spans(snd, text, name)))
+    return pickle.loads(f.read_bytes())
+
+
+def bend(snd, q, ws, qa, wa, height, cap=8., full=False, name=False):
+    """Our clip with the actor's slope: our trend out, the actor's in, our own small movement kept. Position = share of the spoken time.
+    height: also take the actor's height against the character's usual one (at most 5 st). -> sound, shift curve"""
+    from parselmouth.praat import call
+    g, b, ga, ba = q[0], q[4], qa[0], qa[4]
+    if full:  # the whole wave, not only the arc
+        b, ba = q[1], qa[1]
+    pos = lambda t, w: (t - w[0][1]) / (w[-1][2] - w[0][1])
+    tgt = np.interp(pos(g, ws), pos(ga, wa), ba)
+    if name:  # the last word is a name: phrase onto phrase, name onto name
+        k = [w[0][1] for w in (ws, wa)], [w[-1][1] for w in (ws, wa)], [w[-1][2] for w in (ws, wa)]
+        tgt = np.interp(np.interp(g, [v[0] for v in k], [v[1] for v in k]), ga, ba)
+    d = tgt - b
+    d += -d.mean() + (np.clip(qa[6] - q[6], -5, 5) if height else 0)
+    d = np.clip(d, -cap, cap)
+    m = call(snd, "To Manipulation", .01, 70, 500); pt = call(m, "Extract pitch tier"); new = call("Create PitchTier", "n", 0, snd.xmax)
+    for k in range(1, call(pt, "Get number of points") + 1):
+        t = call(pt, "Get time from index", k); call(new, "Add point", t, call(pt, "Get value at index", k) * 2 ** (np.interp(t, g, d) / 12))
+    call([m, new], "Replace pitch tier")
+    return call(m, "Get resynthesis (overlap-add)"), d
+
+
+def _spans(snd, text, name):
+    """-> words [(word, from, to)], letters [(letter, time, first of a word)]"""
+    import torch, torchaudio
+    snd.save(str(TMP / "wav" / f"{name}.wav"), "WAV"); F = _fa(); fs = F["b"].sample_rate
+    cl = [w for w in ("".join(c for c in w if c.translate(pl_align.ROMAN) in F["dic"]) for w in text.lower().split()) if w]
+    x = torchaudio.functional.resample(torch.tensor(snd.values[:1], dtype=torch.float32), int(snd.sampling_frequency), fs)
+    with torch.inference_mode():
+        em, _ = F["model"](x)
+        sp = F["al"](em[0], F["tok"]([w.translate(pl_align.ROMAN) for w in cl]))
+    fr = x.size(1) / em.size(1) / fs
+    pl_align.FA_CACHE[name] = {"words": cl, "spans": [[(q.start, q.end, q.score) for q in w] for w in sp], "fr": fr}  # one pass serves both
+    m = {"file_id": name, "normalized_text": text, "raw_text": text, "emotion": "", "speaker_id": "", "gender": "", "dur": snd.xmax}
+    W_ = [(q["w"], q["t0"], q["t1"]) for q in pl_align.align_one(TMP, m, F["model"], F["tok"], F["al"], F["dic"], fs)["words"]]
+    assert all(len(w) == len(q) for w, q in zip(cl, sp)), "letters and spans differ"
+    return W_, [(c, (q.start + q.end) / 2 * fr, i == 0) for w, qs in zip(cl, sp) for i, (c, q) in enumerate(zip(w, qs))]
+
+
+def svg(q, wl, dur, vowels):
+    ws, ls = wl
+    g, c, gap, a, b, mv, h = q
+    X = lambda x: 8 + x / dur * (W - 16); Y = lambda v: 6 + (HI - np.clip(v, LO, HI)) / (HI - LO) * (H - 36)
+    s = f'<line x1="0" x2="{W}" y1="{Y(0):.0f}" y2="{Y(0):.0f}" class="z"/>'
+    brk = np.r_[0, np.where(np.abs(np.diff((gap > .1).astype(int))) > 0)[0] + 1, len(g)]  # over 0.2 s without voice = a real break
+    for i, j in zip(brk[:-1], brk[1:]):
+        if gap[i:j].max() > .1 or j - i < 3:
+            continue
+        P = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j], c[i:j])); L = " ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g[i:j][::-1], b[i:j][::-1]))
+        s += f'<polygon points="{P} {L}" class="f"/><polyline points="{P}" class="m"/>'
+    s += f'<polyline points="{" ".join(f"{X(p):.1f},{Y(v):.1f}" for p, v in zip(g, b))}" class="s"/>'
+    at = -99; miss = []
+    for ch, p, first in ls:  # letters keep their time, but never overlap
+        at = max(X(p), at + (12 if first else 9.5))
+        no = ch in vowels and np.interp(p, g, gap, left=9, right=9) > .05  # a vowel whose pitch could not be measured
+        miss += [ch] * int(no)
+        s += f'<text x="{at:.1f}" y="{max(Y(np.interp(p, g, c)) - 11, 13):.1f}" class="{"n" if no else "v" if ch in vowels else "c"}">{html.escape(ch)}</text>'
+    for w, p, e in ws:
+        s += f'<line x1="{X(p):.1f}" x2="{X(e):.1f}" y1="{H - 30}" y2="{H - 30}" class="w"/>'
+    last = -99
+    for w, p, e in ws:
+        x = (X(p) + X(e)) / 2; low = x - last < 4.2 * len(w) + 14; last = x if not low else -99
+        s += f'<text x="{x:.0f}" y="{H - (4 if low else 17)}">{html.escape(w)}</text>'
+    LOG.append(("  vowels without a curve:", len(miss), "of", sum(q[0] in vowels for q in ls), "".join(miss)))
+    return f'<svg viewBox="0 0 {W} {H}">{s}</svg>'

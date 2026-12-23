@@ -505,3 +505,15 @@ so it removed real jumps. Now only pieces 10.5 to 13.5 st away (about an octave)
 (ours -13.8, 4.0): low "they're", up on "coming", down on "for", up on "you", as he described by ear. Also changed: 58 actor slope -10.9; 60 actor slope -9.9,
 movement 3.4; 38 ours movement 12.1 (was 6.4): the peak on "spo-" had been lost. Vowels still without a curve: 9 of 173, now drawn pale, among them "she" in 10,
 which he hears as stressed. Slope of a short line swings with every such choice; trust the drawing and the ear more than that number.
+
+## Slope as a curve, and the actor's slope put into our clips (23:31-23:45, owner's idea)
+
+`wave_page.py` now draws the slope as a gentle arc (2 to 4 cosine waves) and adds clips where only that arc is the actor's and our small movement stays
+(at most 8 st of shift, PSOLA). Lines 52 and 54 added (owner: "They're coming to get you, Barbara" matters most to him); there phrase goes onto phrase and name onto
+name, and a version with the actor's whole wave is added (at most 10 st). Nobody has listened yet; shifts of 5 to 10 st may sound robotic.
+- 52, actor: arc -3, +5, -1 st: a slow climb to "you", then the name level. Ours after the owner's own edits already has it: -5, +7, +2.
+  The difference left is time: spoken part 2.42 s (actor) against 4.01 s, name 0.75 against 1.65 s. 54: 1.82 against 3.37 s, name 0.57 against 1.26 s.
+- 54 is a different melody in the actor: up on "coming", down to "Bar-", up again on "-bara".
+
+Waves over 39 speeches (`wave_stats.py`): rises and falls of 2 st or more per second: actor 2.14, ours 1.70, difference -0.41 [-0.75, -0.08]. Without the 8 lines
+the idea came from: -0.29 [-0.62, +0.02], so only a hint. Start higher than end by over 2 st: actor 49 % of lines, ours 64 %; mean difference +1.48 st [-0.33, +3.23], not proven.

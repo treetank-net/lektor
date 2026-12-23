@@ -8,7 +8,7 @@ Agreement in papers is a rank correlation with listeners (Spearman): 1 is perfec
 "System" agreement averages many clips of one voice engine. "Clip" agreement is about single lines, which is what we need
 and is always weaker.
 
-## Summary (PARTIAL, 2026-12-23 17:45: two of the three tests have no result yet)
+## Summary (PARTIAL, 2026-12-23 18:25: the human-dub test has no result yet)
 
 Known so far:
 
@@ -22,12 +22,12 @@ Known so far:
 
 Not known yet:
 
-- Agreement with the owner's choices: scoring was at 90 of 169 clips.
+- (Agreement with the owner's choices is now measured, section 4: nothing is reliable enough to choose alone.)
 - Whether a measure learned on Spanish-English pairs holds for Bengali, Japanese, French and Russian pairs. A first run
   crashed and measured nothing: the speech features covered 600 of 1398 clips, all Spanish-English. It is queued again,
   with 14 Spanish-English conversations instead of 24 to save time. That cut was made before any result was seen.
 
-There is no recommendation until both are in.
+There is no recommendation until that is in.
 
 ## 1. What is published
 
@@ -95,6 +95,69 @@ classes did not cure this. Distance to real clips does prefer a living melody, b
 The reference matters too: with nEMO alone, real FLEURS recordings scored below Pocket (0.13 at layer 3). A reference of
 read speech would in the same way mark shouting and whispering as unnatural.
 
-## 4. Owner's choices, and test B on human dubs
+## 4. Agreement with the owner's choices [ours]
 
-Not measured yet.
+One listener, 14 distinct film lines, mostly the same lines in every round. All 16 measures were written down before any
+score was seen. Cells show how often the measure's top clip was his choice; higher is better.
+
+| Measure | Closest to the original, 14 lines | Best in Polish, 14 lines | Goes into the film, round 2, 8 lines | Round 3, fresh lines kept apart, 7 lines |
+|---|---|---|---|---|
+| *guessing* | 4.7 | 4.7 | 2.8 | 3.4 |
+| *always the clip made from the actor's own line* | *9* | *6* | - | - |
+| our pitch shape | 10 | 8 | 4 | 5 |
+| AutoPCP | 10 | 7 | 2 | 3 |
+| XLSR layer 9 similarity | 10 | 7 | 1 | 3 |
+| the same, voice removed | 10 | 6 | 1 | 3 |
+| HuBERT layer 24 similarity | 8 | 5 | 2 | 5 |
+| the same, voice removed | 7 | 6 | 1 | 2 |
+| length only (control) | 6 | 6 | 1 | 4 |
+| real-or-synthetic, layer 9 | 10 | 7 | 6 | 4 |
+| real-or-synthetic, layer 3 | 5 | 3 | 2 | 3 |
+| nearest real clips, layer 9 | 4 | 7 | 5 | 3 |
+| nearest real clips, layer 3 | 3 | 5 | 4 | 3 |
+| word errors (Whisper small) | 4.8 | 4.3 | 3.2 | 3.6 |
+| quiet ending (not cut) | 3 | 4 | 3 | 6 |
+| sounds Polish (Whisper's language guess) | 9 | 7 | 2 | 1 |
+| UTMOS | 4 | 6 | 5 | 2 |
+| mean rank of AutoPCP, real-or-synthetic, word errors | 10.7 | 6.7 | 4 | 4.2 |
+| *best of all 16 by luck, typical* | *7* | *7* | *5* | *5* |
+| *chance that luck gives a best score this high* | *0.007* | *0.48* | *0.32* | *0.46* |
+
+Fractions come from ties, which share the point.
+
+**AutoPCP's 10 of 14 is not evidence.** It picked the clip made from the actor's own line on 13 of 14 lines, whatever the
+owner chose. Always picking that clip gives 9. Where the owner preferred another clip, AutoPCP was right on 1 line of 5.
+Between takes made the same way, rounds 2 and 3, it scored 5 of 15 (guessing: 6.2). The three XLSR and HuBERT similarities
+that also picked it on 13 lines behave alike.
+
+**Our pitch shape** picked that clip on 8 lines and was right on 3 of the other 5. Rounds 2 and 3 together: 9 of 15.
+
+**Real-or-synthetic, layer 9**, has the highest total of the single measures over closest, round 2 and round 3: 20 of 29,
+pitch shape 19, guessing 10.9. With 15 measures tried, luck reaches 20 about once in 100 tries. But adding these rounds up
+was decided after seeing them, and the lines repeat. The same measure prefers flattened speech (section 3), so it cannot be
+trusted alone.
+
+**The earlier 5 of 7 is fragile.** On the same seven lines the pitch shape now agrees on 7 of 7. The clips are the same; the
+trimming and resampling before the measurement differ. So two of seven verdicts depend on preparation. AutoPCP gets 6 of 7
+there and always picks the own-line clip.
+
+Other questions:
+
+| Measure | Pairs of acted Polish clips, 13 (guessing 6.5) | Naturalness 1-5, 30 clips | Four melodies 1-5, 24 clips | Pronunciation of r 0-2, 20 clips |
+|---|---|---|---|---|
+| nearest real clips, layer 9 / 3 | 9 / 9 | 0.37 / 0.29 | 0.42 / 0.36 | -0.33 / -0.09 |
+| real-or-synthetic, layer 9 / 3 | 8 / 5 | 0.19 / 0.42 | -0.18 / 0.01 | 0.72 / 0.42 |
+| UTMOS | 7 | -0.09 | 0.04 | -0.43 |
+| quiet ending | 10 | -0.11 | -0.17 | -0.09 |
+| sounds Polish | 10 | 0.21 | -0.06 | 0.33 |
+| AutoPCP | - | - | 0.33 | -0.50 |
+| pitch shape | - | - | -0.09 | -0.06 |
+
+The first column counts right answers; the others are rank correlations with his ratings (1 best, 0 none). The two values that
+look best do not help to choose a take: comparing versions of the *same* line, 0.72 becomes -0.11 and 0.42 (four melodies,
+layer 9) becomes 0.06. They tell easy lines from hard ones. The one that survives this check is real-or-synthetic at layer 3
+on naturalness (0.55 within a line, 12 lines), a single hit among dozens of comparisons.
+
+## 5. Test B: human dubs, and languages the measure has not seen
+
+Not measured yet; running since 18:14.

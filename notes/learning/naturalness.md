@@ -311,3 +311,17 @@ Measured on 80 human Polish clips, 122 stressed syllables with a clear pitch pea
 - So the doubt is right about peaks: that detail was lost. The finding "a borrowed curve does not improve the shape of the line" was
   scored by one median pitch per syllable, so it says nothing about detail inside syllables. X-Voice clips do not use this step.
 - If curves come back: copy the whole curve, tied to the vowel (`pitch: full`; error 0.30 st against 0.6 for two points in the earlier test).
+
+## First lines corrected by hand (2026-12-23 18:18, `bench/curve_diff.py`)
+
+Two lines, both "Idą po ciebie, Barbaro." (52 calm start of the teasing, 54 mocking), one listener: a hint, not a rule.
+
+- 54: "Żywiej" (melody x1.3, twice by the numbers) was enough. Range (5th-95th percentile) 7.9 -> 13.9 st, actor 12.8 st.
+- 52: redrawn. Range 3.1 -> 13.2 st, actor 8.7. Low start ("idą" 7.5 st down on the second syllable), then a high accent on "cie" (+5.3 st),
+  "Barbaro" left flat. Likeness to the actor's curve laid over the line (correlation) 0.19 -> 0.49; 54 had 0.68 from the start.
+- Both came out 9 % longer (3.05 -> 3.31 s, 2.12 -> 2.32 s).
+- So in both the clip was too flat, and the owner went to 13-14 st, past the actor. Test on more lines: widen flat played lines to about
+  the actor's range before anything else.
+- The owner hears 52 as mechanical: PSOLA moved syllables by up to 7.5 st. None of about 30 earlier takes comes near his curve (closest 2.8 st
+  mean distance, all flat at "cie"; `bench/near_curve.py`). Trying: voice changer over his clip (`learn/hand`), X-Voice with his clip
+  as the sample (`learn/handx`, `bench/hand_again.py`).

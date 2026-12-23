@@ -495,3 +495,7 @@ Curves redrawn for him (23:20, `bench/wave_page.py`, page `listen/fale/index.htm
 movement around it filled, usual height dashed. Short tracker slips are dropped here, which changes some numbers above: 56 actor slope -7.7 (was -3.1),
 movement 6.1 (8.1); 60 actor movement 1.8 (4.2). Ours stays -13.8 and 0.1. So slopes of short lines depend on the cleaning; the direction holds.
 Seen on the page: ours starts high and slides down in 55, 56, 58 and 10, where the actor stays level or rises (55, 10) or falls more slowly (56, 58).
+
+Fault found by the owner (23:22): the wave of 56 began with the scene's own sound before the first word. `wave_page.py` now looks only while words are
+spoken. Of the 16 curves only the actor's 56 changed: slope -10.5 st/s (ours -13.8), movement 6.9 (4.0). So the fall in 56 is NOT much steeper than the actor's; what is
+missing is his rise on "you" and the height (+6.9 / -0.7). `line_height.py` and `slope_moves.py` still take the whole cut, noise included.

@@ -18,10 +18,14 @@ POOLED = {27: "Oh look I already lost an hour's sleep in the time change"}
 W, H, LO, HI = 1000, 250, -13, 17
 
 
-def wave(snd, med):
-    t, hz, db = track(snd); w = weight(db, t)
+def wave(snd, med, ws):
+    t, hz, db = track(snd)
+    said = np.zeros(len(t), bool)
+    for _, p, e in ws:  # only while a word is spoken: the scene's own sounds have pitch too (owner, 23:22, line 56)
+        said |= (t >= p - .03) & (t <= e + .03)
+    db = np.where(said, db, -100.); db -= db.max(); w = weight(db, t)
     y = np.where(hz > 0, 12 * np.log2(np.maximum(hz, 1) / med), np.nan)
-    k = np.where(np.isfinite(y) & (w > .4) & (db > -25))[0]
+    k = np.where(said & np.isfinite(y) & (w > .4) & (db > -25))[0]
     cut = np.where((np.diff(y[k]) ** 2 > 25) | (np.diff(k) > 6))[0] + 1       # pieces between jumps and holes
     P = [p for p in np.split(k, cut) if len(p) >= 3] or [k]
     keep = []
@@ -95,11 +99,11 @@ for i in SAY:
     A = parselmouth.Sound(rd(VOC, e[2], e[3]), SR); M = parselmouth.Sound(str(f)).convert_to_mono(); c = ""; D = max(A.xmax, M.xmax)
     for n, (snd, tx, nm) in enumerate(((A, " ".join(re.sub(r"[^a-z' ]", " ", (e[4] or POOLED[i]).lower()).split()), "aktor"), (M, " ".join(words_of(text)), "my"))):
         y = snd.values[0]; fn = f"{i}-{n}.wav"; parselmouth.Sound(.8 * y / np.abs(y).max(), snd.sampling_frequency).save(str(O / fn), "WAV")
-        q = wave(snd, MED[e[1], n]); log.append((i, nm, f"slope {q[3]:+.1f} moves {q[5]:.1f} height {q[6]:+.1f}"))
+        wl = spans(snd, tx, f'{i}-{n}'); q = wave(snd, MED[e[1], n], wl[0]); log.append((i, nm, f"slope {q[3]:+.1f} moves {q[5]:.1f} height {q[6]:+.1f}"))
         z = lambda v: f"{v:.0f}" if abs(v) >= 1 else f"{v:.1f}".replace(".", ",")
         hh = "tak wysoko jak zwykle" if abs(q[6]) < .75 else f"{'wyżej' if q[6] > 0 else 'niżej'} niż zwykle o {z(abs(q[6]))}"
         dd = "nie opada" if abs(q[3]) < 1 else f"{'opada' if q[3] < 0 else 'rośnie'} o {z(abs(q[3]))} na sekundę"
-        c += f"<div><button onclick=\"p('{fn}')\">▶ {nm}</button>{svg(q, spans(snd, tx, f'{i}-{n}'), D, 'aeiouyąęó' if n else 'aeiouy')}<small>ruch {z(q[5])} · {dd} · {hh}</small></div>"
+        c += f"<div><button onclick=\"p('{fn}')\">▶ {nm}</button>{svg(q, wl, D, 'aeiouyąęó' if n else 'aeiouy')}<small>ruch {z(q[5])} · {dd} · {hh}</small></div>"
     out += f"<section><h2>{i}. {html.escape(text)}</h2><p>Twoja uwaga: {SAY[i]}</p><div class='g'>{c}</div></section>"
 (O / "index.html").write_text(f"""<!DOCTYPE html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Fale melodii</title><style>
 :root{{color-scheme:light dark;--me:light-dark(#c2410c,#fb923c);--s:light-dark(#2563eb,#7aa8ff);--l:light-dark(#ddd,#444)}}body{{max-width:1080px;margin:auto;padding:20px;font:16px/1.5 system-ui}}

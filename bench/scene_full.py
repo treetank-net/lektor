@@ -230,6 +230,9 @@ def mix():
         al[s:s + len(x)] += x * float(np.clip(act, ref * 0.8, ref * 1.5)) * 1.15 / u
         dip(gl, a + late, max(b, a + late + d), 10 ** (-14 / 20), 0.15)
         rows.append((i, who, a, pl))
+    for t, w in zip(T, T[1:]):  # no scraps of the English stem in short gaps: they open and close mid-sound
+        if w[2] - t[3] < 1.5:
+            dip(gd, t[3], w[2], 0.0, 0.05)
     left = mono * gd
     q = int(0.1 * F)
     e = np.sqrt((left[int(T0 * F):int(T1 * F)][:(int((T1 - T0) * F) // q) * q].reshape(-1, q) ** 2).mean(1))

@@ -92,3 +92,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 17:0x takes with padded samples (`learn/full3`, 18 clips, 9 lines) and word scores, Encode resumed.
 - 17:2x whole speeches (`learn/runs`, 17 clips), 1160 s, Encode 8ec9653e resumed 17:46:23 (safety timer stopped).
 - 17:49 third build of the scene (`learn/one`, 88 clips, 47 speeches, up to 3 parts of at most 1650 s), running.
+- 17:48-19:03 third build: three parts (1650, ~1650, 1168 s), 88 clips, Encode 8ec9653e resumed 18:15:35, 18:43:33, 19:03:32.
+- 19:04 `handx` (6 clips), 154 s, Encode resumed 19:06:44. 19:0x-19:36 `one2` (36 clips), Encode resumed 19:36:49 (safety timers stopped).

@@ -6,8 +6,8 @@ body{margin:0 auto;padding:16px 24px;max-width:1300px;background:var(--bg);color
 #lines{display:flex;flex-wrap:wrap;gap:6px}button,label.b{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit;cursor:pointer}
 button:hover{border-color:var(--fg)}button.on{border-color:var(--me);color:var(--me)}button.main{background:var(--me);color:var(--bg);border-color:var(--me)}
 h1{font-size:22px;margin:18px 0 8px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.gap{width:18px}
-svg{width:100%;height:440px;display:block;border:1px solid var(--line);border-radius:8px;touch-action:none;user-select:none}
-.p{fill:var(--bg);stroke:var(--me);stroke-width:2.5;cursor:grab}.p:hover{fill:var(--me)}.edge{cursor:ew-resize}.edge:hover+line,.edge:hover{stroke:var(--me)}
+svg{width:100%;height:520px;display:block;border:1px solid var(--line);border-radius:8px;touch-action:none;user-select:none}
+.p{fill:var(--bg);stroke:var(--me);stroke-width:2.5;cursor:grab}.p:hover{fill:var(--me)}.add{cursor:pointer}.add circle{fill:var(--bg);stroke:var(--dim)}.add text{fill:var(--dim)}.add:hover circle{stroke:var(--me)}.edge{cursor:ew-resize}.edge:hover+line,.edge:hover{stroke:var(--me)}
 textarea{width:100%;box-sizing:border-box;font:inherit;background:transparent;color:inherit;border:1px solid var(--line);border-radius:7px;padding:8px}
 small{color:var(--dim)}#msg{color:var(--dim)}</style>
 <div id="lines"></div><h1 id="txt">Wczytuję…</h1>
@@ -15,58 +15,66 @@ small{color:var(--dim)}#msg{color:var(--dim)}</style>
 <span class="gap"></span><button id="undo">Cofnij</button><button id="reset">Od nowa</button><span class="gap"></span>
 <button id="calm">Spokojniej</button><button id="live">Żywiej</button><span class="gap"></span><button id="short">Krócej</button><button id="long">Dłużej</button><span id="len"></span><span class="gap"></span><label><input type="checkbox" id="showact"> pokaż krzywą aktora</label>
 <label><input type="checkbox" id="auto" checked> graj po każdej zmianie</label></div>
+<div class="row"><span>Nagranie:</span><button id="prev">◀</button><span id="tk"></span><button id="next">▶</button><small>inne podejścia do tej samej kwestii, każde ma własną krzywą</small><span class="gap"></span><button id="fresh">▶ Odświeżony głos</button></div>
 <svg id="s"></svg>
 <p><small>Przeciągnij kropkę: wyżej = wyższy głos, w bok = wcześniej lub później. Klik w puste miejsce dodaje kropkę, podwójny klik ją usuwa.
-Pionowe kreski na dole przesuwają koniec sylaby albo pauzy. Pogrubiona sylaba ma akcent, ciemniejszy pas to samogłoska, szara linia to stan przed zmianą.</small></p>
+Pionowe kreski na dole przesuwają koniec sylaby albo pauzy, a plus dodaje pauzę między wyrazami. Pogrubiona sylaba ma akcent, ciemniejszy pas to samogłoska, szara linia to stan przed zmianą.</small></p>
 <textarea id="note" rows="2" placeholder="Komentarz (niekonieczny)"></textarea>
 <div class="row"><button id="good">Tak ma być ✓</button><span id="msg"></span></div>
 <script>
-const $=i=>document.getElementById(i),S=$('s'),NS='http://www.w3.org/2000/svg';let L,pts,fac,hist=[],W=1200,Ht=440,top_=14,bot=52,lo,hi,drag=null,good=false,ctx,src,raf,seq=0,saveT,playing=0,tap={};
+const $=i=>document.getElementById(i),S=$('s'),NS='http://www.w3.org/2000/svg';let L,pts,fac,hist=[],W=1200,Ht=520,top_=14,bot=52,lo,hi,drag=null,good=false,ctx,src,raf,seq=0,saveT,playing=0,tap={};
 const el=(n,a,p=S)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
 const lin=(x,P)=>{if(x<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++)if(x<=P[i][0]){const[a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(x-a[0])/((b[0]-a[0])||1e-9)}return P.at(-1)[1]};
-const total=()=>L.segs.reduce((s,g,i)=>s+(g.b-g.a)*fac[i],0);
-const out=t=>{let o=0;for(let i=0;i<L.segs.length;i++){const g=L.segs[i];if(t<=g.b||i==L.segs.length-1)return o+(t-g.a)*fac[i];o+=(g.b-g.a)*fac[i]}};
-const inn=o=>{for(let i=0;i<L.segs.length;i++){const g=L.segs[i],d=(g.b-g.a)*fac[i];if(o<=d||i==L.segs.length-1)return Math.min(g.b,Math.max(g.a,g.a+o/fac[i]));o-=d}};
+const VM=2.2;
+// pieces of a segment and their new lengths; the same rule as parts() in curve_editor.py: a longer syllable gets a longer vowel, the consonants stay
+const parts=(g,k)=>{const{a,b}=g;if(g.p)return[[a,a,k]];if(!g.s||k<=1||g.v[1]-g.v[0]<.02)return[[a,b,(b-a)*k]];const v0=Math.max(a,g.v[0]),v1=Math.min(b,g.v[1]),V=v1-v0,r=b-a-V;let w=(b-a)*k-r,c=1;if(w>VM*V&&r>.01){w=VM*V;c=((b-a)*k-w)/r}return[[a,v0,(v0-a)*c],[v0,v1,w],[v1,b,(b-v1)*c]]};
+const len=i=>{const g=L.segs[i];return g.p?fac[i]:(g.b-g.a)*fac[i]};
+const total=()=>L.segs.reduce((s,g,i)=>s+len(i),0);
+const all=()=>L.segs.flatMap((g,i)=>parts(g,fac[i]));
+const out=t=>{let o=0,P=all();for(let i=0;i<P.length;i++){const[a,b,n]=P[i];if(b>a&&(t<=b||i==P.length-1))return o+(t-a)/(b-a)*n;o+=n}return o};
+const inn=o=>{const P=all();for(let i=0;i<P.length;i++){const[a,b,n]=P[i];if(o<=n||i==P.length-1)return n?Math.min(b,Math.max(a,a+o/n*(b-a))):a;o-=n}};
 let span=1;const X=o=>10+o/span*(W-20),Y=v=>top_+(hi-v)/(hi-lo)*(Ht-top_-bot),uX=x=>(x-10)/(W-20)*span,uY=y=>hi-(y-top_)/(Ht-top_-bot)*(hi-lo);
 function path(ts,ys,f){let d='',on=false;ts.forEach((t,i)=>{if(ys[i]==null){on=false;return}d+=(on?'L':'M')+X(f(t)).toFixed(1)+' '+Y(ys[i]).toFixed(1);on=true});return d}
-function draw(){W=S.clientWidth;S.setAttribute('viewBox',`0 0 ${W} ${Ht}`);S.replaceChildren();{const z=x=>x.toFixed(2).replace('.',',')+' s',n=total();$('len').textContent=z(n)+(Math.abs(n-L.dur)>.005?' (było '+z(L.dur)+')':'')}if(!drag)span=Math.max(total(),L.dur)*1.12;
- let o=0;L.segs.forEach((g,i)=>{const e=o+(g.b-g.a)*fac[i];if(g.v)el('rect',{x:X(out(g.v[0])),y:top_,width:Math.max(1,X(out(g.v[1]))-X(out(g.v[0]))),height:Ht-top_-bot,fill:'var(--vow)'});
+function draw(){W=S.clientWidth;S.setAttribute('viewBox',`0 0 ${W} ${Ht}`);S.replaceChildren();{const z=x=>x.toFixed(2).replace('.',',')+' s',n=total();$('len').textContent=z(n)+(Math.abs(n-L.dur)>.005?' (było '+z(L.dur)+')':'')}if(!drag)span=Math.max(total(),L.dur)*1.2;
+ let o=0;L.segs.forEach((g,i)=>{const e=o+len(i);if(!g.s&&i&&i<L.segs.length-1&&e>o)el('rect',{x:X(o),y:Ht-bot+4,width:X(e)-X(o),height:bot-10,fill:'var(--vow)'});if(g.v)el('rect',{x:X(out(g.v[0])),y:top_,width:Math.max(1,X(out(g.v[1]))-X(out(g.v[0]))),height:Ht-top_-bot,fill:'var(--vow)'});
   if(g.s){const t=el('text',{x:(X(o)+X(e))/2,y:Ht-18,'text-anchor':'middle',fill:'currentColor','font-size':16,'font-weight':g.acc?700:400});t.textContent=g.s}
   o=e});
  for(let v=Math.ceil(lo/4)*4;v<=hi;v+=4){el('line',{x1:10,x2:W-10,y1:Y(v),y2:Y(v),stroke:'var(--line)'});const t=el('text',{x:W-12,y:Y(v)-3,'text-anchor':'end',fill:'var(--dim)','font-size':11});t.textContent=Math.round(L.med*2**(v/12))+' Hz'}
  if($('showact').checked){const v=L.segs.filter(g=>g.s),a=out(v[0].a),b=out(v.at(-1).b);el('path',{d:path(L.actor.map(p=>p[0]),L.actor.map(p=>p[1]),x=>a+x*(b-a)),fill:'none',stroke:'var(--act)','stroke-width':2,'stroke-dasharray':'2 4'})}
  el('path',{d:path(L.t,L.st,out),fill:'none',stroke:'var(--old)','stroke-width':2});
  el('path',{d:path(L.t,L.st.map((s,i)=>s==null?null:s+lin(L.t[i],pts)-lin(L.t[i],L.pts)),out),fill:'none',stroke:'var(--me)','stroke-width':3});
- o=0;L.segs.forEach((g,i)=>{o+=(g.b-g.a)*fac[i];const x=X(o);const h=el('line',{x1:x,x2:x,y1:Ht-bot+4,y2:Ht-6,stroke:'transparent','stroke-width':13,class:'edge'});el('line',{x1:x,x2:x,y1:Ht-bot+4,y2:Ht-6,stroke:'var(--dim)','stroke-width':1.5,'pointer-events':'none'});h.dataset.e=i});
+ o=0;L.segs.forEach((g,i)=>{o+=len(i);const x=X(o);if(g.p&&!fac[i]){const h=el('g',{class:'add'});h.dataset.add=i;const c=el('circle',{cx:x,cy:Ht-bot-6,r:9},h),t=el('text',{x,y:Ht-bot-1,'text-anchor':'middle','font-size':15},h);t.textContent='+';c.dataset.add=t.dataset.add=i;return}const h=el('line',{x1:x,x2:x,y1:Ht-bot+4,y2:Ht-6,stroke:'transparent','stroke-width':13,class:'edge'});el('line',{x1:x,x2:x,y1:Ht-bot+4,y2:Ht-6,stroke:'var(--dim)','stroke-width':1.5,'pointer-events':'none'});h.dataset.e=i});
  pts.forEach((p,i)=>{const c=el('circle',{cx:X(out(p[0])),cy:Y(p[1]),r:7,class:'p'});c.dataset.p=i});
  el('line',{id:'cur',x1:-9,x2:-9,y1:top_,y2:Ht-bot,stroke:'currentColor'})}
 const at=e=>{const r=S.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*Ht/r.height]};
 const push=()=>{hist.push(JSON.stringify([pts,fac]));if(hist.length>200)hist.shift()};
-S.onpointerdown=e=>{if(e.button)return;const d=e.target.dataset,[x,y]=at(e);if(d.p!=null){push();drag={p:+d.p,x,y,m:false}}else if(d.e!=null){push();const i=+d.e;let s=0;for(let k=0;k<i;k++)s+=(L.segs[k].b-L.segs[k].a)*fac[k];drag={e:i,s,x,y,m:false}}
+S.onpointerdown=e=>{if(e.button)return;const d=e.target.dataset,[x,y]=at(e);if(d.add!=null){push();fac[+d.add]=.12;draw();changed();return}if(d.p!=null){push();drag={p:+d.p,x,y,m:false}}else if(d.e!=null){push();const i=+d.e;let s=0;for(let k=0;k<i;k++)s+=len(k);drag={e:i,s,x,y,m:false}}
  else if(y<Ht-bot){push();const t=inn(uX(x));if(pts.some(p=>Math.abs(p[0]-t)<.012)){hist.pop();return}pts.push([t,lin(t,pts)]);pts.sort((a,b)=>a[0]-b[0]);drag={p:pts.findIndex(p=>p[0]==t),x,y,m:false,add:1};draw()}
  S.setPointerCapture(e.pointerId)};
 S.onpointermove=e=>{if(!drag)return;const[x,y]=at(e);if(!drag.m&&Math.hypot(x-drag.x,y-drag.y)<3)return;drag.m=true;
  if(drag.p!=null){const i=drag.p,a=i?pts[i-1][0]+.01:0,b=i<pts.length-1?pts[i+1][0]-.01:L.dur;pts[i]=[Math.min(b,Math.max(a,inn(uX(x)))),Math.min(hi,Math.max(lo,uY(y)))]}
- else{const g=L.segs[drag.e];fac[drag.e]=Math.min(4,Math.max(g.s?.4:.05,(uX(x)-drag.s)/(g.b-g.a)))}draw()};
+ else{const g=L.segs[drag.e];const n=uX(x)-drag.s;fac[drag.e]=g.p?(n<.02?0:Math.min(2,n)):Math.min(g.s?4:8,Math.max(g.s?.4:.05,n/(g.b-g.a)))}draw()};
 S.onpointerup=S.onpointercancel=()=>{if(!drag)return;const{m,add,p}=drag,now=performance.now();drag=null;if(m)changed();else if(!add){hist.pop();if(p!=null&&tap.p==p&&now-tap.t<450){tap={};kill(p);return}}tap=m||add?{}:{p,t:now};draw()};
 function kill(i){if(pts.length<3)return;push();pts.splice(i,1);draw();changed()}
 function changed(){good=false;$('good').classList.remove('on');clearTimeout(saveT);saveT=setTimeout(save,600);if($('auto').checked)mine()}
-async function save(){clearTimeout(saveT);saveT=null;const r=await fetch('/save',{method:'POST',body:JSON.stringify({id:L.id,pts,fac,note:$('note').value,good})}).catch(()=>null);$('msg').textContent=r&&r.ok?'Zapisane.':'Nie udało się zapisać, serwer nie odpowiada.';return r&&r.ok}
+async function save(){clearTimeout(saveT);saveT=null;const r=await fetch('/save',{method:'POST',body:JSON.stringify({id:L.id,clip:L.clip,pts,fac,note:$('note').value,good})}).catch(()=>null);$('msg').textContent=r&&r.ok?'Zapisane.':'Nie udało się zapisać, serwer nie odpowiada.';return r&&r.ok}
 function stop(){cancelAnimationFrame(raf);if(src){src.onended=null;try{src.stop()}catch{}src=null}playing=0}
 async function sound(get,cursor){const me=++seq;stop();ctx??=new AudioContext();ctx.resume();try{const r=await get();if(!r.ok)throw 0;const b=await ctx.decodeAudioData(await r.arrayBuffer());if(me!=seq)return;src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start();playing=1;const t0=ctx.currentTime;
  const go=()=>{const c=$('cur'),x=cursor?X(cursor(ctx.currentTime-t0)):-9;if(c){c.setAttribute('x1',x);c.setAttribute('x2',x)}raf=requestAnimationFrame(go)};go();src.onended=()=>{stop();const c=$('cur');if(c){c.setAttribute('x1',-9);c.setAttribute('x2',-9)}}}catch{$('msg').textContent='Nie udało się zagrać, serwer nie odpowiada.'}}
-const ren=(p,f)=>()=>fetch('/render',{method:'POST',body:JSON.stringify({id:L.id,pts:p,fac:f})});
+const ren=(p,f)=>()=>fetch('/render',{method:'POST',body:JSON.stringify({id:L.id,clip:L.clip,pts:p,fac:f})});
 const mine=()=>sound(ren(pts,fac),x=>x);
-$('play').onclick=mine;$('old').onclick=()=>sound(ren(L.pts,L.segs.map(()=>1)),x=>out(Math.min(x,L.dur)));$('act').onclick=()=>sound(()=>fetch('/actor/'+L.id));
-$('undo').onclick=()=>{if(hist.length){[pts,fac]=JSON.parse(hist.pop());draw();changed()}};$('reset').onclick=()=>{push();pts=L.pts.map(p=>[...p]);fac=L.segs.map(()=>1);draw();changed()};
+$('play').onclick=mine;$('old').onclick=()=>sound(ren(L.pts,L.segs.map(g=>g.p?0:1)),x=>out(Math.min(x,L.dur)));$('act').onclick=()=>sound(()=>fetch('/actor/'+L.id));
+$('undo').onclick=()=>{if(hist.length){[pts,fac]=JSON.parse(hist.pop());draw();changed()}};$('reset').onclick=()=>{push();pts=L.pts.map(p=>[...p]);fac=L.segs.map(g=>g.p?0:1);draw();changed()};
 const scale=k=>()=>{push();const m=pts.reduce((s,p)=>s+p[1],0)/pts.length;pts=pts.map(p=>[p[0],Math.min(hi,Math.max(lo,m+(p[1]-m)*k))]);draw();changed()};$('calm').onclick=scale(.75);$('live').onclick=scale(1.3);
-const stretch=k=>()=>{const v=L.segs.map((g,i)=>g.s?i:-1).filter(i=>i>=0),n=fac.map((f,i)=>i<v[0]||i>v.at(-1)?f:f*k);if(n.some((f,i)=>f>4||f<(L.segs[i].s?.4:.05)))return;push();fac=n;draw();changed()};$('short').onclick=stretch(1/1.05);$('long').onclick=stretch(1.05);
+const stretch=k=>()=>{const v=L.segs.map((g,i)=>g.s?i:-1).filter(i=>i>=0),n=fac.map((f,i)=>i<v[0]||i>v.at(-1)?f:f*k);if(n.some((f,i)=>!L.segs[i].p&&(f>(L.segs[i].s?4:8)||f<(L.segs[i].s?.4:.05))))return;push();fac=n;draw();changed()};$('short').onclick=stretch(1/1.05);$('long').onclick=stretch(1.05);
 $('good').onclick=async()=>{good=true;if(await save()){$('good').classList.add('on');$('msg').textContent='Zapisane jako dobra wersja.';list()}};
 $('note').oninput=()=>{clearTimeout(saveT);saveT=setTimeout(save,800)};$('showact').onchange=draw;addEventListener('resize',()=>L&&draw());
 addEventListener('keydown',e=>{if(e.target.id=='note')return;if(e.code=='Space'){e.preventDefault();playing?(seq++,stop()):mine()}if(e.ctrlKey&&e.key=='z'){e.preventDefault();$('undo').click()}});
-addEventListener('beforeunload',()=>{if(saveT)navigator.sendBeacon('/save',JSON.stringify({id:L.id,pts,fac,note:$('note').value,good}))});
+addEventListener('beforeunload',()=>{if(saveT)navigator.sendBeacon('/save',JSON.stringify({id:L.id,clip:L.clip,pts,fac,note:$('note').value,good}))});
 async function list(){const l=await(await fetch('/lines')).json();$('lines').replaceChildren(...l.map(x=>{const b=document.createElement('button');b.textContent=x.id+(x.ok?' ✓':'');b.title=x.text;b.className=L&&L.id==x.id?'on':'';b.onclick=()=>{b.blur();load(x.id)};return b}));return l}
-async function load(id){if(saveT)await save();seq++;stop();$('txt').textContent='Wczytuję…';L=await(await fetch('/line/'+id)).json();const v=L.last;pts=v?v.pts:L.pts.map(p=>[...p]);fac=v?v.fac:L.segs.map(()=>1);$('note').value=v?v.note:'';good=!!(v&&v.good);$('good').classList.toggle('on',good);$('msg').textContent='';hist=[];
- const a=L.st.concat(L.actor.map(p=>p[1]),pts.map(p=>p[1])).filter(x=>x!=null);lo=Math.min(-8,Math.min(...a)-3);hi=Math.max(8,Math.max(...a)+4);$('txt').textContent=L.text;location.hash=id;draw();list()}
+let tk=0;const go=k=>load(L.id,(tk+k+L.takes.length)%L.takes.length).then(mine);$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('fresh').onclick=()=>{const t=performance.now();$('msg').textContent='Odświeżam głos, to chwilę potrwa…';sound(async()=>{const r=await fetch('/fresh',{method:'POST',body:JSON.stringify({id:L.id,clip:L.clip,pts,fac})});$('msg').textContent=r.ok?'Odświeżone ('+Math.round((performance.now()-t)/1000)+' s).':'';return r})};
+async function load(id,n){if(saveT)await save();seq++;stop();$('txt').textContent='Wczytuję…';S.style.opacity=.3;document.body.inert=true;try{L=await(await fetch('/line/'+id+(n==null?'':'?take='+n))).json()}catch{$('txt').textContent='Serwer nie odpowiada.';return}finally{document.body.inert=false}const v=L.last;tk=L.takes.indexOf(L.clip);$('tk').textContent=(tk+1)+' z '+L.takes.length;pts=v?v.pts:L.pts.map(p=>[...p]);fac=v?v.fac:L.segs.map(g=>g.p?0:1);$('note').value=v?v.note:'';good=!!(v&&v.good);$('good').classList.toggle('on',good);$('msg').textContent='';hist=[];
+ const a=L.st.concat(L.actor.map(p=>p[1]),pts.map(p=>p[1])).filter(x=>x!=null);lo=Math.min(-11,Math.min(...a)-6);hi=Math.max(12,Math.max(...a)+7);$('txt').textContent=L.text;location.hash=id;S.style.opacity=1;draw();list()}
 list().then(l=>load(+location.hash.slice(1)||l[0].id));
 </script></html>

@@ -181,3 +181,6 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-23 18:10 Owner asked for a hand editor of melody and lengths: `bench/curve_editor.py BENCH PORT` (14 lines, drag points and syllable ends,
   instant PSOLA, every version kept in `learn/owner/curves/NNNN.jsonl`, approved ones as `NNNN-good.wav`). His edits show what he changes, so
   they are the best material so far for finding rules; read them after he has done a few lines.
+- 2026-12-23 19:50 Third build of the scene ready (`listen/cala`), waits for the owner's fresh ear (24th). Editor: choice of takes, pauses between any words,
+  vowel-only stretching, voice refresh. His edits of all 14 lines backed up in `learn/owner/curves-20261223`. Next: livelier takes instead of
+  bending, new text for 42, the measure agent's last test (`measure/run3.log`).

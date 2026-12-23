@@ -1,6 +1,6 @@
 """Where a listener would hear a cut: clips that start or stop in full sound, clicks inside a clip, English cut mid-sound.
 (venv/od) seams.py x BENCH_DIR"""
-import json
+import json, sys
 import numpy as np
 from scene_full import B, L, SR, T, VOC, level, rd
 
@@ -8,7 +8,9 @@ U = json.load(open(B / "listen/cala/use.json"))
 voc = rd(VOC)
 n = 0
 for i, who, a, b, en, pl in T:
-    x = rd(B / U[i] if i in U else L / f"pick/{int(i):04d}.wav")
+    x = rd(B / f"learn/one/pick/{int(i):04d}.wav" if "one" in sys.argv else B / U[i] if i in U else L / f"pick/{int(i):04d}.wav")
+    if not np.any(x):  # part of the previous clip
+        continue
     e, f = level(x), []
     if e[:2].max() > -28:
         f.append(f"starts in sound {e[:2].max():.0f} dB")

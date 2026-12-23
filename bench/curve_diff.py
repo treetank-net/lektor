@@ -5,16 +5,18 @@ from pathlib import Path
 ids = [int(x) for x in sys.argv[2:]]
 sys.argv = ["x", sys.argv[1], "0"]
 sys.path.insert(0, str(Path(__file__).parent))
-from curve_editor import json, last, line, np, O, render, track  # noqa: E402
+from curve_editor import full, json, last, line, np, O, render, track  # noqa: E402
 for i in ids:
-    L, v = line(i)["pub"], last(i)
+    v = last(i)
+    L = line(i, v["clip"])["pub"]
+    v["fac"] = full(v["fac"], L["segs"])
     n = len((O / f"{i:04d}.jsonl").read_text().splitlines())
     t, st = np.array(L["t"]), np.array([np.nan if x is None else x for x in L["st"]])
     p0, p1 = np.array(L["pts"]), np.array(sorted(v["pts"]))
     f = lambda P: np.interp(t, P[:, 0], P[:, 1])
     new = st + f(p1) - f(p0)
     print(f"\n{i} {L['text']} | {n} versions, good={v['good']}, note={v['note']!r}, points {len(p0)} -> {len(p1)}")
-    print(f"length {L['dur']:.2f} -> {sum((s['b'] - s['a']) * k for s, k in zip(L['segs'], v['fac'])):.2f} s; range (5-95 %) {np.subtract(*np.nanpercentile(st, [95, 5])):.1f} -> {np.subtract(*np.nanpercentile(new, [95, 5])):.1f} st; median {np.nanmedian(new) - np.nanmedian(st):+.1f} st")
+    print(f"length {L['dur']:.2f} -> {sum(k if s.get('p') else (s['b'] - s['a']) * k for s, k in zip(L['segs'], v['fac'])):.2f} s; range (5-95 %) {np.subtract(*np.nanpercentile(st, [95, 5])):.1f} -> {np.subtract(*np.nanpercentile(new, [95, 5])):.1f} st; median {np.nanmedian(new) - np.nanmedian(st):+.1f} st")
     A = [(a, y) for a, y in L["actor"] if y is not None]
     print("actor range %.1f st" % np.subtract(*np.percentile([y for _, y in A], [95, 5])), " actor by tenths:", " ".join(f"{np.median([y for a, y in A if k / 10 <= a < (k + 1) / 10] or [np.nan]):+.0f}" for k in range(10)))
     for s, k in zip(L["segs"], v["fac"]):

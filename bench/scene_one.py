@@ -1,11 +1,12 @@
 """Third build of the scene: every speech in one go, every speech of a character from the SAME voice sample, sample ends in silence,
 room for the silence the model puts first. (venv/od) scene_one.py prep BENCH_DIR -> learn/one/vc-in"""
+import shutil
 import json, sys
 import numpy as np
 import parselmouth
 from scene_full import B, PLAYED, POOLT, SR, T, VOC, rd, syl
 D, TAKES = B / "learn/one", 2
-KEEP = ("6", "52", "54", "57")  # the owner's own choices, not made again
+KEEP = ("6", "20", "27", "52", "54", "57")  # the owner's own choices, not made again
 LEAD, TAIL = 0.35, 0.35
 
 
@@ -49,6 +50,29 @@ def prep():
     print(len(U), "speeches,", len(items), "clips")
 
 
+def redo():
+    """More takes for the speeches named on the command line; short cries get more room. -> learn/one2/vc-in, merge() brings them back."""
+    prep()
+    ids, O2 = sys.argv[3].split(","), B / "learn/one2/vc-in"
+    O2.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(D / "vc-in/ref", O2 / "ref", dirs_exist_ok=True)
+    it = [x for x in json.load(open(D / "vc-in/manifest.json"))["items"] if str(int(x["out"][:4])) in ids and x["seed"] == 0]
+    it = [{**x, "seed": q, "dur": round(x["dur"] + (0.25 * (q % 2 + 1) if x["dur"] < 1.7 else 0), 2), "out": f"{x['out'][:4]}-one-{q}.wav"} for q in range(2, 6) for x in it]
+    (O2 / "manifest.json").write_text(json.dumps({"items": it}, ensure_ascii=False))
+    print(len(it), "more clips")
+
+
+def merge():
+    """The new takes join the old; takes with a text that has changed since are left out (old text named on the command line)."""
+    for i in sys.argv[3].split(","):
+        for f in (D / "vc-out").glob(f"{int(i):04d}-one-[01].wav"):
+            f.rename(f.with_suffix(".old-text"))
+    W = json.load(open(D / "vc-out/stt.json")) | json.load(open(B / "learn/one2/vc-out/stt.json"))
+    for f in (B / "learn/one2/vc-out").glob("*.wav"):
+        shutil.copy(f, D / "vc-out" / f.name)
+    (D / "vc-out/stt.json").write_text(json.dumps(W, ensure_ascii=False))
+
+
 NAMES = ("dżoni", "barbar", "pitsburg", "słucham", "krzyknął")  # Whisper marks these down for spelling or punctuation, not sound
 
 
@@ -75,9 +99,12 @@ def trim(x, edge=0.03):
     return y
 
 
+GLUED = -24
+
+
 def pieces(x, u):
     """Cut a speech between its lines, at the quietest point between the last word of one and the first word of the next.
-    -> [samples], [level at the cut, dB]; a cut above -20 dB means the two sentences run together."""
+    -> [samples], [level at the cut, dB]. Above GLUED dB the two sentences run together: no cut, the second comes as None."""
     from abs_loop import analyse, words_of
     if len(u) == 1:
         return [trim(x)], []
@@ -90,13 +117,23 @@ def pieces(x, u):
         at.append(int(q * k * SR))
         lv.append(round(float(e[q])))
     at.append(len(x))
-    return [trim(x[a:b]) for a, b in zip(at, at[1:])], lv
+    P = []
+    for j in range(len(u)):
+        if j and lv[j - 1] > GLUED:
+            P.append(None)
+            continue
+        e = next((m for m in range(j, len(u) - 1) if lv[m] <= GLUED), len(u) - 1)
+        P.append(trim(x[at[j]:at[e + 1]]))
+    return P, lv
 
 
 def place(P, u, gap=0.12):
     """Every sentence starts with the actor's; a late one starts right after the previous, so the delay is won back in the pauses."""
     t, out = 0.0, []
     for x, l in zip(P, u):
+        if x is None:  # spoken in one breath with the previous line
+            out.append(round(t, 3))
+            continue
         t = max(l[2], t + gap if out else 0)
         out.append(round(t, 3))
         t += len(x) / SR
@@ -109,8 +146,15 @@ def fit(src="vc-out"):
     W = json.load(open(D / src / "stt.json"))
     U = units()
     E = {}
-    for f in sorted((D / src).glob("*.wav")):
-        E[f.name] = K.emb(rd(f), SR)
+    c = D / f"{src}-voice.npz"  # voice embeddings are slow, and clips do not change
+    E = {k: v for k, v in np.load(c).items()} if c.exists() else {}
+    new = [f for f in sorted((D / src).glob("*.wav")) if f.name not in E]
+    if new:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(4) as X:
+            E |= dict(zip([f.name for f in new], X.map(lambda f: K.emb(rd(f), SR), new)))
+        np.savez(c, **E)
+    E = {k: v for k, v in E.items() if (D / src / k).exists() and k in W}
     who = {f"{int(u[0][0]):04d}": u[0][1] for u in U}
     C = {s: (lambda m: m / np.linalg.norm(m))(np.mean([e for f, e in E.items() if who[f[:4]] == s and "-one-" in f], 0)) for s in ("S0", "S1", "R")}
     (D / "pick").mkdir(exist_ok=True)
@@ -132,17 +176,18 @@ def fit(src="vc-out"):
                 v = float(E[f] @ C[u[0][1]])
                 w = min([q for t, q in W[f]["words"] if not t.lower().startswith(NAMES)] or [0])
                 cut = db(x)[-8:-2].max()
-                why = [n for n, q in (("CUT", cut > -22), ("WORD", w < -3.5), ("GLUED", any(q > -18 for q in lv)), ("LATE", stop > end + 0.15), ("VOICE", v < 0.6)) if q]
-                cost = 3 * (1 - v) + max(-w - 2, 0) * 0.5 + (2 if cut > -22 else 0) + max(stop - end, 0) * 3 + sum(0.5 for q in lv if q > -18)
+                why = [n for n, q in (("CUT", cut > -22), ("WORD", w < -3.5), ("GLUED", any(q > GLUED for q in lv)), ("LATE", stop > end + 0.15), ("VOICE", v < 0.6)) if q]
+                cost = 3 * (1 - v) + max(-w - 2, 0) * 0.5 + (2 if cut > -22 else 0) + max(stop - end, 0) * 3 + sum(0.5 for q in lv if q > GLUED)
                 c.append((cost, f, P, lv, at, stop, v, w, why))
         c.sort(key=lambda q: q[0])
         _, f, P, lv, at, stop, v, w, why = c[0]
         bad += bool(why)
-        g = 0.05 / speech_level(np.concatenate(P))  # one gain for the whole speech
+        g = 0.05 / speech_level(np.concatenate([x for x in P if x is not None]))  # one gain for the whole speech
         for t, x, q in zip(u, P, at):
+            x = np.zeros(int(0.05 * SR)) if x is None else x
             parselmouth.Sound(np.clip(x * g, -0.99, 0.99), SR).save(str(D / f"pick/{int(t[0]):04d}.wav"), "WAV")
             times[t[0]] = {"at": q, "loud": [u[0][2], u[-1][3]]}
-        print("+".join(t[0] for t in u), u[0][1], f, f"voice {v:.2f} word {w:.1f} cuts {lv} start late by {[round(q - t[2], 2) for q, t in zip(at, u)]}",
+        print("+".join(t[0] for t in u), u[0][1], f, f"voice {v:.2f} word {w:.1f} cuts {lv} start late by {[round(q - t[2], 2) for q, t, x in zip(at, u, P) if x is not None]}",
               f"ends {stop - end:+.1f} s to next", *why)
     json.dump(times, open(D / "pick/times.json", "w"))
     print(bad, "of", len(U), "speeches flagged")

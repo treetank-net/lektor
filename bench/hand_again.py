@@ -6,14 +6,16 @@ import numpy as np
 ids = [int(x) for x in sys.argv[2:]]
 sys.argv = ["x", sys.argv[1], "0"]
 sys.path.insert(0, str(Path(__file__).parent))
-from curve_editor import B, TEXT, last, line, parselmouth  # noqa: E402
+from curve_editor import B, TEXT, full, last, line, parselmouth  # noqa: E402
 D = B / "learn/handx/vc-in"
 (D / "ref").mkdir(parents=True, exist_ok=True)
 it = []
 for i in ids:
     s = parselmouth.Sound(str(B / f"learn/owner/curves/{i:04d}-good.wav")).resample(44100)
     x, sr = s.values[0], 44100
-    g, f = line(i)["pub"]["segs"], last(i)["fac"]
+    v = last(i)
+    g = [q for q in line(i, v["clip"])["pub"]["segs"] if not q.get("p")]
+    f = [k for k, q in zip(full(v["fac"], line(i, v["clip"])["pub"]["segs"]), line(i, v["clip"])["pub"]["segs"]) if not q.get("p")]
     lens = [(q["b"] - q["a"]) * k for q, k in zip(g, f)]
     a, d = (lens[0] if not g[0]["s"] else 0), sum(lens) - (lens[0] if not g[0]["s"] else 0) - (lens[-1] if not g[-1]["s"] else 0)
     x = np.r_[np.zeros(4410), x[int(max(a - 0.05, 0) * sr):int((a + d + 0.05) * sr)], np.zeros(int(0.35 * sr))]

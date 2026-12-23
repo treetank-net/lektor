@@ -331,3 +331,25 @@ Two lines, both "Idą po ciebie, Barbaro." (52 calm start of the teasing, 54 moc
 - 18:31 owner: hears the mechanical sound in both voice-changed versions too, suspects the stretching. 18:38, after four more versions (melody only,
   lengths only, vowels only; `bench/stretch_ab.py`): his ear is tired, all sound fine now, though the editor version sounded bad before.
   No verdict: cause open, nothing changed in the editor. His own version goes into the scene; ask again with fresh ears, inside the scene.
+
+## All 14 lines through the hand editor (2026-12-23 19:33, one listener)
+
+Range = 5th-95th percentile of the melody, st. Left as they were: 6, 7, 10, 38, 42, 48 (range 6.7-13.1). Edited: 5, 20, 27, 32, 52, 54, 57, 59.
+
+- **All 8 edited lines got a wider melody, and all ended wider than the actor's:** 5.0->8.3 (actor 7.4), 11.8->14.9 (13.0), 4.7->11.7 (7.3),
+  8.7->13.7 (7.0), 3.1->14.7 (8.7), 7.9->16.2 (12.8), 14.9->18.4 (15.4), 10.4->15.9 (7.5). An editor invites changes, so part may be play.
+- **He did not copy the actor's shape:** likeness (correlation) rose clearly only for 52 (0.19 -> 0.66), fell for 27, 54, 57, about the same for the rest.
+- Price: "robot" in his notes on 5, 52, 54, 59. He calls the change to 32 unnecessary; 57 not final; 59 cannot be fixed by editing.
+- 20: stretching turned "co" into "tso" -> longer syllables now get a longer vowel, consonants keep their length (up to x2.2 for the vowel).
+- 42: sounds great, but the translation leaves out part of the original. To do: new text.
+- Consequence to test: ask the voice model for a livelier delivery and choose the livelier of clean takes; bend only a little.
+
+## Third build of the scene (19:45, `listen/cala`; previous one in `listen/cala-2`)
+
+- Same voice (mean cosine between a character's clips over 1.2 s, higher = more constant), previous -> this: Johnny 0.58 -> 0.64, Barbra 0.43 -> 0.52.
+  Likeness to the film's actors fell a little: 0.39 -> 0.34, 0.33 -> 0.28.
+- `seams.py`: 44 -> 18 of 56 lines flagged; 6 of the 18 are Polish clips starting or stopping in sound (2, 6, 7, 8, 51, 57), one is a click in
+  the radio line, the rest concern the muted English. Whisper follows the Polish throughout; no English found.
+- Sentences start with the actor's. Owner's clips in it: 6, 20, 27, 52, 54, 57; for 52 and 54 his earlier, shorter approved versions, since the
+  last ones run 1.8 and 1.1 s into the next line.
+- X-Voice with his clip of 52 as the sample did not repeat the melody (best of 6: correlation 0.60; voice changer 0.97).

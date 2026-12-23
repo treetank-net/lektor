@@ -40,7 +40,7 @@ T = [
  ("23", "S1", 90.1, 93.0, "There's nothing wrong with the radio. Must've been the station.", "Z radiem wszystko w porządku. To pewnie stacja."),
  ("24", "S0", 93.5, 94.6, "Which row is it in?", "W którym to rzędzie?"),
  ("25", "S1", 115.8, 117.0, "There's no one around.", "Nikogo tu nie ma."),
- ("26", "S0", 118.1, 120.4, "Well, it's late. If you'd gotten up earlier.", "No bo już późno. Gdybyś wstał wcześniej."),
+ ("26", "S0", 118.1, 120.4, "Well, it's late. If you'd gotten up earlier.", "No bo późno. Trzeba było wstać wcześniej."),
  ("27", "S1", 120.8, 123.7, "", "No patrz, już straciłem godzinę snu przez zmianę czasu."),
  ("28", "S0", 123.8, 126.1, "", "Ty chyba narzekasz, żeby siebie posłuchać."),
  ("29", "S0", 127.2, 127.8, "There it is.", "To tutaj."),
@@ -56,10 +56,10 @@ T = [
  ("40", "S0", 209.2, 211.0, "I haven't seen you in church lately.", "Dawno cię nie widziałam w kościele."),
  ("41", "S1", 213.1, 215.5, "Well, there's not much sense in my going to church.", "Bo nie ma sensu, żebym chodził do kościoła."),
  ("42", "S1", 216.9, 219.9, "Do you remember one time when we were small, we were out here?", "Pamiętasz, jak raz byliśmy tu jako małe dzieciaki?"),
- ("43", "S1", 220.8, 222.1, "It was from right over there.", "O, dokładnie tam."),
+ ("43", "S1", 220.8, 222.1, "It was from right over there.", "Dokładnie stamtąd."),
  ("44", "S1", 222.6, 225.8, "I jumped out at you from behind the tree, and grandpa got all excited,", "Wyskoczyłem na ciebie zza drzewa, a dziadek się wściekł."),
  ("45", "S1", 225.9, 229.0, "and he shook his fist at me, and he said, boy, you'll be damned to hell.", "Pogroził mi pięścią i krzyknął: chłopcze, będziesz się smażył w piekle!"),
- ("47", "S1", 230.3, 231.7, "Remember that? Right over there.", "Pamiętasz? O, tam."),
+ ("47", "S1", 230.3, 231.7, "Remember that? Right over there.", "Pamiętasz? Właśnie tam."),
  ("48", "S1", 233.3, 234.9, "Well, you used to really be scared here.", "Kiedyś strasznie się tu bałaś."),
  ("49", "S0", 236.1, 236.6, "Johnny.", "Dżoni!"),
  ("50", "S1", 237.5, 238.7, "You're still afraid.", "Nadal się boisz."),
@@ -237,7 +237,7 @@ def mix():
         s = int((a + late) * F)
         al[s:s + len(x)] += x * float(np.clip(act, ref * 0.8, ref * 1.5)) * 1.15 / u
         dip(gl, a + late, max(b, a + late + d), 10 ** (-14 / 20), 0.15)
-        rows.append((i, who, a, pl))
+        rows.append((i, who, T[k][2], pl))
     for t, w in zip(T, T[1:]):  # no scraps of the English stem in short gaps: they open and close mid-sound
         if w[2] - t[3] < 1.5:
             dip(gd, t[3], w[2], 0.0, 0.05)

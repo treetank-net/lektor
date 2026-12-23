@@ -256,15 +256,18 @@ def blur():
 
     def curve(q, v, kind, width):
         x, g = X[q["id"], v], F0[q["id"], v]
-        if kind == "pitch":
-            on = np.where(g > 0)[0]
-            if len(on) < 5:
+        smooth = lambda z: gaussian_filter1d(z, width / 0.01 / 2.355, mode="constant" if kind == "pitch" else "nearest")
+        if kind == "pitch":  # each pitched frame weighs as much as its energy: a dip inside a consonant closure is not heard as melody
+            if (g > 0).sum() < 5:
                 return None
-            y = np.interp(np.arange(len(g)), on, 12 * np.log2(g[on]))  # the speaker's median is a constant and drops out of a correlation
+            mid = np.round((len(x) / 16000 - 0.01 * (len(g) - 1)) / 2 * 16000 + np.arange(len(g)) * 160).astype(int)  # Praat centres its frames
+            e = np.array([np.mean(x[max(m - 160, 0):m + 160].astype(float) ** 2) for m in mid]) * (g > 0)
+            w = smooth(e)
+            on = np.where(w > 0)[0]  # the speaker's median is a constant and drops out of a correlation
+            y = np.interp(np.arange(len(g)), on, smooth(e * 12 * np.log2(np.where(g > 0, g, 1)))[on] / w[on])
         else:
             y = 10 * np.log10((x[:len(x) // 160 * 160].reshape(-1, 160) ** 2).mean(1) + 1e-12)
-            y = np.maximum(y, y.max() - 35)
-        y = gaussian_filter1d(y, width / 0.01 / 2.355, mode="nearest")
+            y = smooth(np.maximum(y, y.max() - 35))
         return np.interp(np.linspace(0, len(y) - 1, 100), np.arange(len(y)), y)
 
     def like(kind, width):

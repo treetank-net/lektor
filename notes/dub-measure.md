@@ -273,9 +273,16 @@ version, then compare. It is scored after the primary measure, on the same clips
 1. **Muffled audio.** Low-pass at one cutoff for every clip: 400 Hz, unless the 99th percentile of pitch of some speaker (originals and both
    versions together) is above 360 Hz; then 1.1 times the highest such value, rounded up to 10 Hz. Butterworth filter of order 8, run forwards and
    backwards. Then exactly the primary measure (XLSR layer 9 plus HuBERT layer 24, speaker's average removed per version).
-2. **Blurred curves.** Pitch in semitones relative to the speaker's median, straight lines across unvoiced gaps; loudness in dB per 10 ms, no lower
+2. **Blurred curves.** Pitch in semitones relative to the speaker's median, smoothed as a weighted average (see the change below); loudness in dB per 10 ms, no lower
    than 35 dB under the clip's peak. Each is smoothed with a Gaussian whose width at half height is 0.2 s (about a syllable), 0.5 s (a word) or 1.5 s
    (a phrase), stretched to 100 points, and compared with the original by Pearson correlation. Pitch and loudness are kept apart.
 
 That is 7 extra comparisons per language, 14 in all, and no more will be added. With 14 tries, one interval may well clear 0.5 by luck.
 XLSR and HuBERT were probably not trained on muffled speech, so a failure of point 1 would not disprove the idea.
+
+**Change to point 2, 22:16 the same evening, still before any score existed.** Pitch is smoothed as a weighted average: a frame with pitch weighs as much as
+its linear energy (mean square over 20 ms), a frame without pitch weighs nothing. Straight lines are drawn only where no pitched frame is within reach of
+the Gaussian (4 standard deviations). This replaces the unweighted smoothing with lines across gaps; it is not an added variant, so the count stays at 7 per language.
+Reason: in one X-Voice clip of line 54 the pitch dips by about 4.5 semitones for about 50 ms inside the closure of a "d", some 13 dB quieter than the vowels
+around it. The dip is real in the signal, the owner cannot hear it, and an unweighted curve treats it as melody. The weighting needs no
+aligner, so it works in any language. The control "pitch shape" stays as it was. Loudness curves are not affected.

@@ -1,14 +1,18 @@
-"""X-Voice against today's chain, blind: is it Polish, is it the actor, how does it sound. (venv/od) xv_page.py BENCH_DIR ID,ID
--> listen/xvoice/index.html. Take 0 of every version, not picked by any measure."""
+"""X-Voice against today's chain, blind: is it Polish, is it the actor, how does it sound. (venv/od) xv_page.py BENCH_DIR ID,ID [mel]
+-> listen/xvoice/index.html (take 0 of every version, not picked by any measure)
+or, with "mel", listen/xvoice2/index.html: X-Voice with Edge's melody put on it (xv_melody.py)."""
 import json, random, subprocess, sys
 from pathlib import Path
 B = Path(sys.argv[1]).expanduser()
-OUT = B / "listen/xvoice"
+MEL = "mel" in sys.argv[3:]
+OUT = B / ("listen/xvoice2" if MEL else "listen/xvoice")
 OUT.mkdir(parents=True, exist_ok=True)
 say = {int(k): v["say"] for k, v in json.load(open(B / "out/film/word-prosody-corpus/length.json")).items()}
 N = {"v2": "nowa wersja (Edge + podmiana głosu)", "pool": "X-Voice, dwie kwestie aktora jako próbka",
      "own": "X-Voice, ta sama kwestia po angielsku jako próbka", "edge": "X-Voice, polski głos Edge'a jako próbka (kontrola)"}
-rnd, D = random.Random(11), []
+if MEL:
+    N = {"v2": N["v2"], "raw": "X-Voice bez zmian", "mel": "X-Voice z melodią Edge'a", "both": "X-Voice z melodią i tempem Edge'a"}
+rnd, D = random.Random(23 if MEL else 11), []
 
 
 def mp3(src, dst):
@@ -20,7 +24,7 @@ for i in map(int, sys.argv[2].split(",")):
     vs = list(N)
     rnd.shuffle(vs)
     for n, v in enumerate(vs):
-        mp3(B / (f"learn/v2/pick/{i:04d}.wav" if v == "v2" else f"learn/xv/vc-out/{i:04d}-{v}-0.wav"), OUT / f"{i}{'abcd'[n]}.mp3")
+        mp3(B / (f"learn/v2/pick/{i:04d}.wav" if v == "v2" else f"learn/xv/mel/{i:04d}-{v}.wav" if MEL else f"learn/xv/vc-out/{i:04d}-{v}-0.wav"), OUT / f"{i}{'abcd'[n]}.mp3")
     D.append({"i": i, "t": say[i], "v": vs})
 (OUT / "index.html").write_text("""<!doctype html><html lang="pl"><meta charset="utf-8"><title>X-Voice</title><style>:root{color-scheme:light dark}
 body{font:17px/1.5 system-ui;margin:24px auto;max-width:900px;padding:0 16px}.p{padding:12px 0 18px;border-bottom:1px solid #8885}
@@ -40,4 +44,4 @@ const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 function draw(){const T=D.length*16,H=D.reduce((a,d)=>a+d.v.reduce((b,v)=>b+Q.filter(q=>A[d.i+"-"+v+"-"+q[0]]!=null).length,0),0),S=document.getElementById("s");document.querySelectorAll("button").forEach(b=>b.classList.toggle("on",A[b.dataset.k]==b.dataset.n));
 if(H<T){S.innerHTML=`<p>Ocenione: ${H} z ${T}</p>`;return}document.querySelectorAll(".g").forEach(x=>x.textContent=x.dataset.t);
 S.innerHTML=`<p>Skopiuj to do rozmowy:</p><textarea readonly>${D.map(d=>d.v.map(v=>`${d.i} ${v} głoski ${A[d.i+"-"+v+"-w"]} akcent ${A[d.i+"-"+v+"-m"]} głos ${A[d.i+"-"+v+"-g"]} brzmienie ${A[d.i+"-"+v+"-b"]}${A[d.i+"-"+v+"-c"]?" | "+esc(A[d.i+"-"+v+"-c"]):""}`).join("\\n")).join("\\n")}${A["all-c"]?"\\nogólnie: "+esc(A["all-c"]):""}</textarea>`}draw()</script></html>"""
-    .replace("DATA", json.dumps(D, ensure_ascii=False)).replace("NAMES", json.dumps(N, ensure_ascii=False)))
+    .replace("lektor-xv-1", "lektor-xv-2" if MEL else "lektor-xv-1").replace("<h1>X-Voice i obecny sposób</h1>", "<h1>X-Voice z melodią Edge'a</h1>" if MEL else "<h1>X-Voice i obecny sposób</h1>").replace("DATA", json.dumps(D, ensure_ascii=False)).replace("NAMES", json.dumps(N, ensure_ascii=False)))

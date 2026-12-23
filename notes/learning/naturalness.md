@@ -212,3 +212,20 @@ translation and the time fit, not only the melody. Owner is primed on line 52 (h
   155 ms, v2 140 ms (human 285 ms): **no gain overall**; longer on 9 lines (most where it was 10-40 ms), shorter on 4.
 - Correction to the measures table: UTMOS and NISQA-TTS were checked on Polish systems (Spearman 0.843 and 0.336,
   arXiv 2509.04830), see `notes/dubbing-weaknesses.md`; NISQA is dropped as a candidate.
+
+## X-Voice: Polish text straight to the actor's voice (2026-12-23, blind, lines 6 and 10, `bench/xvoice_run.py`, `xv_page.py`)
+
+Owner's ratings, mean of 2 lines (sounds, accent, audio 0-2; same person 0-1; higher = better). X-Voice clips are take 0, the
+chain's clip was the best of 6. Two lines, one speaker: a direction, not proof.
+
+| version | sounds | accent | same person | audio |
+|---|---|---|---|---|
+| Edge + voice conversion (v2) | 1.5 | 1.5 | 1.0 | 1.5 |
+| X-Voice, sample = two film lines | **2.0** | 1.0 | 1.0 | 1.5 |
+| X-Voice, sample = the line itself in English | **2.0** | 1.0 | 1.0 | **2.0** |
+| X-Voice, sample = Edge (control) | 2.0 | 1.5 | 0.0 | 0.5 |
+
+- The English sample does not spoil the Polish sounds. Its weak point is accent and melody; on line 10 the "own" version's
+  melody "does not go with the message": it takes over the English line's melody.
+- Next: Edge's melody (and syllable lengths) put on X-Voice (`bench/xv_melody.py`): distance from Edge's melody 2.2 -> 0.3 st
+  (line 6) and 2.2 -> 0.6 st (line 10). Not rated yet.

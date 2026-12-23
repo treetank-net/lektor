@@ -12,11 +12,30 @@ H55 = [(1, "a", 0, 3), (1, "u", 0, 6), (4, "e", 0, 6)]; H56 = [(0, "i", 0, 3), (
 L = [(55, "S0", None, "Przestań. Zachowujesz się jak dziecko.", "PRZEstań. ZAchoWUjesz się jak DZIECko.", .17, [
         ("o 3 półtony wyżej (ta, której słuchałeś)", 3, H55, 3, None, 0), ("to samo, „-ko” opada tak, jak narysowałeś", 3, H55, 3, (4, "k"), -2),
         ("to samo, „-ko” opada jeszcze niżej", 3, H55, 3, (4, "k"), -5)]),
-     (60, "S0", None, "Dżoni!", "Twój rysunek: w górę i w dół", .17, [("górka jak na rysunku", "draw", (5, 11, 4), 0, None, 0), ("ta sama górka, niżej", "draw", (2, 7, 1), 0, None, 0)]),
-     (56, "S1", None, "Idą po ciebie.", "Idą po CIEbie: górki na „i” oraz „cie”", .13, [("górki", 0, H56, 3, (2, "b"), -4), ("górki i całość o 4 półtony wyżej", 4, H56, 3, (2, "b"), -1)]),
+     (60, "S0", None, "Dżoni!", "Twój rysunek: w górę i w dół", .17, [("poprzednia", "draw", (5, 11, 4), 0, None, 0), ("stromsza, jak u aktora", "draw", (6, 14, 1), 0, None, 0), ("najbardziej stroma", "draw", (3, 15, -2), 0, None, 0)]),
+     (56, "S1", None, "Idą po ciebie.", "Idą po CIEbie: górki na „i” oraz „cie”", .13, [
+         ("poprzednie górki", 0, H56, 3, (2, "b"), -4), ("szczyty wyżej, dół w miejscu", 0, [(0, "i", 0, 6), (2, "e", 0, 10)], 3, (2, "b"), -4),
+         ("szczyty jeszcze wyżej, dół w miejscu", 0, [(0, "i", 0, 8), (2, "e", 0, 13)], 3, (2, "b"), -4),
+         ("szczyty wyżej, na wydechu", 0, [(0, "i", 0, 6), (2, "e", 0, 10)], 3, (2, "b"), -4, 1.), ("szczyty wyżej, mocno na wydechu", 0, [(0, "i", 0, 6), (2, "e", 0, 10)], 3, (2, "b"), -4, 2.)]),
      (10, "S0", own(10), "Ona nie zniesie takiej drogi.", "Ona nie ZNIEsie takiej DROgi: górki na „o”, „znie”, „dro”", .16, [
          ("górki", 0, H10, 3, (4, "g"), -7), ("mocniejsze górki", 1, [(a, b, c, 1.5 * d) for a, b, c, d in H10], 4, (4, "g"), -7)])]
 out = ""
+
+
+def breathy(s, much):
+    """Mixes in the same speech whispered: noise shaped by the voice's own spectrum. much = whisper against voice, 1 = equal in level."""
+    x = s.resample(24000); lpc = call(x, "To LPC (burg)", 26, .025, .005, 50)
+    nz = parselmouth.Sound(np.random.default_rng(0).normal(0, .1, x.values.shape), 24000, x.x1 - .5 * x.dx); w = call([lpc, nz], "Filter", "yes")
+    w = call(w, "Filter (stop Hann band)", 0, 300, 100); n = min(w.values.shape[1], x.values.shape[1]); w, v = w.values[0, :n], x.values[0, :n]
+    k = np.ones(480) / 480; lv = lambda a: np.sqrt(np.convolve(a ** 2, k, "same") + 1e-10); w = w / lv(w) * lv(v)
+    return parselmouth.Sound((v + much * w) / (1 + much), 24000)
+
+
+def hnr(s, w):  # voice against noise in dB, median over loud voiced moments; lower = more breath
+    h = s.to_harmonicity_cc(.01, 75); i = s.to_intensity(100, .01); t = h.xs(); a = np.array([i.get_value(x) or 0 for x in t]); k = (t > w[0][1]) & (t < w[-1][2]); a = np.nan_to_num(a)
+    k &= (a > a[k].max() - 15) & (h.values[0] > -100); return float(np.median(h.values[0][k]))
+
+
 for i, who, f, text, title, half, V in L:
     M = parselmouth.Sound(str(f or B / f"learn/one/pick/{i:04d}.wav")).convert_to_mono(); wl = spans(M, " ".join(words_of(text)), f"{i}-1")
     Q0 = wave(M, MED[who, 1], *wl); g0, c0 = Q0[:2]; g = np.arange(0, M.xmax, .01); word, W = -1, []
@@ -24,7 +43,7 @@ for i, who, f, text, title, half, V in L:
         word += first; W.append((word, ch, t))
     at = lambda w, ch, n=0: [t for k, c, t in W if k == w and c == ch][n]
     c = f'<div><button onclick="p(\'{i}-0.wav\')">▶ aktor</button></div>'
-    for n, (nm, lift, hl, gain, end, low) in enumerate([("my teraz", 0, [], 0, None, 0)] + V):
+    for n, (nm, lift, hl, gain, end, low, *br) in enumerate([("my teraz", 0, [], 0, None, 0)] + V):
         up = np.zeros(len(g)); w0, w1 = wl[0][0], wl[0][-1]
         if lift == "draw":
             d = np.interp(g, g0, np.interp(g0, [g0[0], (g0[0] + g0[-1]) / 2, g0[-1]], hl) - c0)
@@ -43,12 +62,15 @@ for i, who, f, text, title, half, V in L:
                 if end and x >= at(*end) or lift == "draw": hz = MED[who, 1] * 2 ** (np.interp(x, g0, c0) / 12)  # creaky ends: from the smooth wave, not from the raw slips
                 call(new, "Add point", x, hz * 2 ** (np.interp(x, g, d) / 12))
             call([m, new], "Replace pitch tier"); s = call(m, "Get resynthesis (overlap-add)"); s.values[:] *= 10 ** (np.interp(s.xs(), g, gain * up) / 20)
+        if br: s = breathy(s, br[0])
         y = s.values[0]; fn = f"gorki-{i}-{n}.wav"; parselmouth.Sound(.8 * y / np.abs(y).max(), s.sampling_frequency).save(str(O / fn), "WAV")
         c1 = c0 + np.interp(g0, g, d); k = Q0[2] < .03; b, S = slopes(g0[k], c1[k], np.ones(k.sum()), g0, wl[0])  # the hills are drawn from what was added, not measured again
         q = (g0, c1, Q0[2], 0, b, float(np.ptp(np.percentile((c1 - b)[k], [5, 95]))), 0, S); z = stroke_stats(strokes(*q[:3]))
-        print(i, nm, {a: round(float(v), 1) for a, v in z.items()}, "off", round(q[5], 1), "shift", round(d.min(), 1), round(d.max(), 1))
+        print(i, nm, "voice/noise dB", round(hnr(s, wl[0]), 1), {a: round(float(v), 1) for a, v in z.items()}, "off", round(q[5], 1), "shift", round(d.min(), 1), round(d.max(), 1))
         cap = f"załamania: {z['bends']:.1f}/s · stromość: {z['steep']:.0f} półtonów/s · odchylenie od niebieskiej: {q[5]:.0f}".replace(".", ",")
         c += f"<div><button onclick=\"p('{fn}')\">▶ {html.escape(nm)}</button>{svg(q, wl, wl[0][-1][2] + .12, 'aeiouyąęó')}<small>{cap}</small></div>"
     out += f"<section><h2>{i}. {html.escape(title)}</h2><div class='g'>{c}</div></section>"
+from scene_full import SR, T, VOC, rd
+e = next(t for t in T if t[0] == "56"); A = parselmouth.Sound(rd(VOC, e[2], e[3]), SR); print("56 actor voice/noise dB", round(hnr(A, spans(A, "they're coming for you", "56-0")[0]), 1), "bends")
 P = (O / "index.html").read_text(); head = P[:P.index("<h1>")].replace("Fale melodii", "Górki")
 (O / "gorki.html").write_text(head + f"<h1>Górki</h1>{out}" + P[P.index("<script>"):])

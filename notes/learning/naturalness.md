@@ -565,3 +565,8 @@ The owner's one liked line among the end lines is thus both high and steep. Same
 - Blue line on his request: nearly straight, one per section, cut between words where that halves the error, only in stretches over 1.2 s ("Barbara" in 52 gets its own).
   Distance from it, 5th to 95th percentile: actor 55 8 st, ours 2; 58 7 / 11; see the page. Over 41 speeches it does not separate us from the actors for sure (interval of the
   mean difference includes 0); bends per second still do.
+
+Second hearing (00:23): 55 both falls of "-ko" fine; 10 better with hills, cannot choose between the two strengths (default: the milder); 60 not steep enough; 56 the Polish melody
+irritates although closer to the actor: he hears the original as very breathy, which hides its melody, and asks for higher peaks over an unmoved bottom.
+Made, not heard: 60 with +6, +14, +1 (near the actor's +7, +14, +2) and +3, +15, -2; 56 with peaks +6/+10 and +8/+13, and two versions with whispered speech mixed in (`breathy`).
+Voice against noise in 56: actor 8.0 dB, ours 8.1, so this measure does NOT show the actor as breathier; it may miss what he hears. Mixed-in breath brings ours to about 2.5 dB.

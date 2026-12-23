@@ -10,6 +10,7 @@ L = B / "learn/full"
 VOC = B / "out/laptop-demucs/htdemucs/dialogue-2m-8m/vocals.wav"
 POOLT = {"S0": "Well, if it really bugged you, Johnny, you wouldn't do it. I think you complain just to hear yourself talk.",
          "S1": "You think I wanna blow Sunday on a scene like this? Oh, look, I already lost an hour's sleep in the time change."}
+OUT, ONE = "listen/cala", "learn/one/pick"  # scene_live.py points these at its own folders
 POOLED = ("6", "7", "27", "28")  # these lines are the base sample
 # key, who, spoken from-to in the film (word times), English as spoken, Polish. S0 Barbra, S1 Johnny, R the radio announcer.
 T = [
@@ -175,7 +176,7 @@ def mix():
     import subprocess
     import parselmouth
     F, T0, T1 = 44100, 12.0, 268.0
-    O = B / "listen/cala"
+    O = B / OUT
     O.mkdir(parents=True, exist_ok=True)
 
     def st(p):
@@ -201,7 +202,7 @@ def mix():
         w = np.full(b - a, to)
         w[:r], w[-r:] = np.linspace(1, to, r), np.linspace(to, 1, r)
         g[a:b] = np.minimum(g[a:b], w)
-    one = B / "learn/one/pick"  # third build: places and levels come with it
+    one = B / ONE  # third build: places and levels come with it
     when = json.load(open(one / "times.json")) if "one" in sys.argv else {}
     chosen = {} if when else json.load(open(B / "listen/cala/use.json")) if (B / "listen/cala/use.json").exists() else {}
     gd, gl, ad, al, rows, over = np.ones(n), np.ones(n), np.zeros(n), np.zeros(n), [], []
@@ -268,7 +269,7 @@ def page(rows, T0):
     who = {"S0": "Barbra", "S1": "Johnny", "R": "radio"}
     li = "".join(f'<p><button data-t="{max(a - T0 - 1, 0):.1f}">{int(a - T0) // 60}:{int(a - T0) % 60:02d}</button> <b>{who[w]}:</b> {html.escape(p)}</p>'
                  for _, w, a, p in rows)
-    (B / "listen/cala/index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><title>Cała scena</title><style>:root{{color-scheme:light dark}}
+    (B / OUT / "index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><title>Cała scena</title><style>:root{{color-scheme:light dark}}
 body{{font:17px/1.5 system-ui;margin:20px auto;max-width:1150px;padding:0 16px}}.w{{display:flex;gap:24px;flex-wrap:wrap}}.v{{position:sticky;top:12px;align-self:flex-start}}
 video{{width:640px;max-width:100%;display:block}}p{{margin:6px 0}}button{{font:inherit;padding:3px 14px;cursor:pointer;margin-right:6px}}button.on{{background:#2563eb;color:#fff}}
 .l{{flex:1;min-width:300px}}</style><h1>Cała scena po polsku</h1><div class="w"><div class="v"><p id="m"></p><video controls preload="auto"></video></div><div class="l">{li}</div></div>

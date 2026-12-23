@@ -1,0 +1,27 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dwie wersje sceny</title>
+<style>:root{color-scheme:light dark}body{font:18px/1.5 system-ui;margin:24px auto;max-width:760px;padding:0 16px}video{width:100%;display:block;margin:12px 0}
+button{font:inherit;padding:6px 18px;cursor:pointer;margin-right:8px}button.on{background:#2563eb;color:#fff}label{display:block;padding:4px 0;cursor:pointer}
+textarea{font:inherit;width:100%;height:110px;box-sizing:border-box}fieldset{border:0;padding:0;margin:20px 0}legend{font-weight:600;padding:0}</style>
+<h1>Dwie wersje tej samej sceny</h1>
+<p>Obejrzyj obie. Możesz przełączać w trakcie, film zostaje w tym samym miejscu.</p>
+<div id="m"><button data-n="1">Wersja 1</button><button data-n="2">Wersja 2</button></div>
+<video controls preload="auto"></video>
+<fieldset><legend>Która jest lepsza?</legend>
+<label><input type="radio" name="w" value="wersja 1"> Wersja 1</label>
+<label><input type="radio" name="w" value="wersja 2"> Wersja 2</label>
+<label><input type="radio" name="w" value="bez różnicy"> Nie widzę różnicy</label></fieldset>
+<p><label for="k"><b>Komentarz</b> (nieobowiązkowy)</label><textarea id="k"></textarea></p>
+<button id="c">Kopiuj odpowiedź</button> <span id="s" role="status"></span>
+<script>
+const v=document.querySelector("video"),K="lektor-porownanie",k=document.getElementById("k"),s=document.getElementById("s"),B=[...document.querySelectorAll("#m button")];
+function go(n){const t=v.currentTime||0,p=!v.paused;v.src="wersja"+n+".mp4";v.onloadedmetadata=()=>{v.currentTime=t;if(p)v.play()};B.forEach(b=>b.classList.toggle("on",b.dataset.n==n))}
+B.forEach(b=>b.onclick=()=>go(b.dataset.n));go(1);
+const w=()=>(document.querySelector("[name=w]:checked")||{}).value||"";
+const save=()=>{try{localStorage.setItem(K,JSON.stringify({w:w(),k:k.value}))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem(K)||"{}");k.value=o.k||"";document.querySelectorAll("[name=w]").forEach(r=>r.checked=r.value==o.w)}catch(e){}
+document.querySelectorAll("[name=w]").forEach(r=>r.onchange=save);k.oninput=save;
+document.getElementById("c").onclick=async()=>{if(!w()){s.textContent="Najpierw zaznacz odpowiedź.";return}
+const t="Porównanie scen: lepsza "+w()+(k.value?"\nKomentarz: "+k.value:"");
+try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();document.execCommand("copy");a.remove()}
+s.textContent="Skopiowane, wklej w rozmowie."};
+</script></html>

@@ -1,11 +1,20 @@
 """Livelier takes for the whole scene, one fixed voice per character (after scene_one.py; nothing there is changed).
 (venv/od) scene_live.py pilot BENCH_DIR -> learn/livep/vc-in: three ways to a livelier reading, six speeches
-          scene_live.py pilotreport BENCH_DIR"""
+          scene_live.py pilotreport BENCH_DIR
+          scene_live.py prep BENCH_DIR ARM -> learn/live/vc-in: 4 takes of every speech (the owner's own clips and the radio stay as they are)
+          scene_live.py pick BENCH_DIR     -> learn/live/pick, pick.json (rule: see pick)
+          scene_live.py mixes BENCH_DIR one -> learn/live/mix/{old,new}: both builds through one and the same mixer, equal loudness
+          scene_live.py verdict BENCH_DIR  -> learn/live/verdict.json, before anyone listens
+          scene_live.py page BENCH_DIR     -> listen/porownanie (blind), key in learn/live/key.json"""
 import json, shutil, sys
+from pathlib import Path
 import numpy as np
 import parselmouth
-from scene_full import B, SR, T, VOC, rd
-from scene_one import D as ONE, units
+import scene_full
+from scene_full import B, SR, T, VOC, rd, syl
+from scene_one import D as ONE, GLUED, KEEP, LEAD, NAMES, TAIL, db, pieces, place, speech_level, units
+LV = B / "learn/live"
+NEW42 = "Pamiętasz, jak byliśmy tu kiedyś, jeszcze jako małe dzieci?"  # the owner: the old text left out part of the original
 
 LIVE = {"S1": (("44", "45"), "S1"), "S0": (("53", "55"), "S0")}  # played film lines as the sample
 PILOT = ("10", "26", "33", "14", "31", "47")
@@ -82,6 +91,179 @@ def pilotreport():
     print("arm: range st, movement st/s, voice against the third build, against the film, worst word")
     for a, v in R.items():
         print(a, len(v), np.round(np.nanmean(v, 0), 2))
+
+
+def liveliness(x):
+    """Melody range, 5th to 95th percentile in semitones, after a 50 ms median filter (single-frame octave errors must not count)."""
+    from scipy.signal import medfilt
+    f = parselmouth.Sound(np.asarray(x, float), SR).to_pitch(time_step=0.01, pitch_floor=70, pitch_ceiling=450).selected_array["frequency"]
+    s = 12 * np.log2(medfilt(f, 5)[medfilt(f, 5) > 0])
+    return float(np.percentile(s, 95) - np.percentile(s, 5)) if len(s) > 10 else 0.0
+
+
+def text42():
+    k = next(k for k, t in enumerate(T) if t[0] == "42")
+    T[k] = (*T[k][:5], NEW42)
+
+
+def prep():
+    arm, O = sys.argv[3], LV / "vc-in"
+    O.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(B / "learn/livep/vc-in/ref", O / "ref", dirs_exist_ok=True)
+    who = {t[0]: t for t in T}
+    base = [x for x in json.load(open(ONE / "vc-in/manifest.json"))["items"] if x["seed"] == 0 and "/R." not in x["ref"]]
+    items = []
+    for q in range(4):
+        for x in base:
+            i, s = str(int(x["out"][:4])), who[str(int(x["out"][:4]))][1]
+            x = {**x, "seed": 100 + q, "out": f"{x['out'][:4]}-{arm}-{q}.wav"}
+            if i == "42":
+                x |= {"text": NEW42, "dur": round(syl(NEW42) / 5.6 + LEAD + TAIL, 2)}
+            if "wide" in arm:
+                x["ref"] = f"ref/{s}-wide.wav"
+            if "free" in arm:
+                x |= {"cfg": 1.2, "cfg2": 2.5}
+            if "play" in arm:
+                x |= {"ref": f"ref/{s}-play.wav", "ref_text": " ".join(who[k][4] for k in LIVE[s][0])}
+            items.append(x)
+    (O / "manifest.json").write_text(json.dumps({"items": items}, ensure_ascii=False))
+    print(len(items), "clips")
+
+
+MAXRANGE = 18  # above the owner's own widest edit (18.4 st): a tracking error or a broken voice
+
+
+def pick():
+    """Rule fixed before any livelier take of the full scene existed. A take is clean when: no word below -3.5 in Whisper's word score (names
+    excepted), its end is not cut (last frames at least 22 dB under the peak), its sentences do not run together, it ends at most 0.15 s
+    after the next speech starts, its voice is at most 0.05 further from the character's centre in the third build than the
+    third build's own take, and its range is at most MAXRANGE. Of the clean takes and the third build's take, the liveliest wins."""
+    from spk_sim import Spk
+    K, E1, W1, W = Spk(B), np.load(ONE / "vc-out-voice.npz"), json.load(open(ONE / "vc-out/stt.json")), json.load(open(LV / "vc-out/stt.json"))
+    U0 = units()
+    who = {f"{int(u[0][0]):04d}": u[0][1] for u in U0}
+    C = {s: (lambda m: m / np.linalg.norm(m))(np.mean([E1[f] for f in E1.files if who[f[:4]] == s and f in W1], 0)) for s in ("S0", "S1", "R")}
+
+    def rate(f, u, end, ws, e):
+        x = rd(f)
+        P, lv = pieces(x, u)
+        at, stop = place(P, u)
+        v, w, cut = float(e @ C[u[0][1]]), min([q for t, q in ws if not t.lower().startswith(NAMES)] or [0]), float(db(x)[-8:-2].max())
+        why = [n for n, q in (("CUT", cut > -22), ("WORD", w < -3.5), ("GLUED", any(q > GLUED for q in lv)), ("LATE", stop > end + 0.15)) if q]
+        cost = 3 * (1 - v) + max(-w - 2, 0) * 0.5 + (2 if cut > -22 else 0) + max(stop - end, 0) * 3 + sum(0.5 for q in lv if q > GLUED)
+        return {"f": str(f.relative_to(B)), "P": P, "at": at, "voice": round(v, 3), "word": round(w, 2), "range": round(liveliness(x), 1), "why": why, "cost": cost}
+    end = lambda j: U0[j + 1][0][2] if j + 1 < len(U0) else 268.0
+    old = {}
+    for j, u in enumerate(U0):  # the third build's choice, by its own cost
+        if u[0][0] not in KEEP and u[0][1] != "R":
+            c = [rate(f, u, end(j), W1[f.name]["words"], E1[f.name]) for f in sorted((ONE / "vc-out").glob(f"{int(u[0][0]):04d}-*.wav")) if f.name in W1]
+            old[u[0][0]] = min(c, key=lambda q: q["cost"])
+    text42()
+    U1 = units()
+    (LV / "pick").mkdir(parents=True, exist_ok=True)
+    times, R = json.load(open(ONE / "pick/times.json")), {}
+    for f in (ONE / "pick").glob("*.wav"):
+        shutil.copy(f, LV / "pick" / f.name)
+    for j, u in enumerate(U1):
+        i = u[0][0]
+        if i not in old:
+            continue
+        o = old[i]
+        c = [rate(f, u, end(j), W[f.name]["words"], K.emb(rd(f), SR)) for f in sorted((LV / "vc-out").glob(f"{int(i):04d}-*.wav"))]
+        for z in c:
+            z["why"] += [n for n, q in (("VOICE", z["voice"] < o["voice"] - 0.05), ("RANGE", z["range"] > MAXRANGE)) if q]
+        clean = [z for z in c if not z["why"]]
+        if i == "42":
+            z = max(clean, key=lambda z: z["range"]) if clean else min(c, key=lambda z: (len(z["why"]), z["cost"]))
+        else:
+            z = max(clean + [o], key=lambda z: z["range"])
+        R[i] = {"lines": [t[0] for t in u], "who": u[0][1], "new": z is not o, "clean": len(clean), "takes": len(c),
+                "old": {k: o[k] for k in ("f", "voice", "word", "range", "why")}, "use": {k: z[k] for k in ("f", "voice", "word", "range", "why")},
+                "rejected": [z["why"] for z in c if z["why"]]}
+        print(i, u[0][1], "NEW" if z is not o else "old", f"clean {len(clean)}/{len(c)}", f"range {o['range']} -> {z['range']}, voice {o['voice']} -> {z['voice']}", *z["why"], "| rejected", *["+".join(y["why"]) for y in c if y["why"]])
+        if z is o:
+            continue
+        g = 0.05 / speech_level(np.concatenate([x for x in z["P"] if x is not None]))
+        for t, x, q in zip(u, z["P"], z["at"]):
+            x = np.zeros(int(0.05 * SR)) if x is None else x
+            parselmouth.Sound(np.clip(x * g, -0.99, 0.99), SR).save(str(LV / f"pick/{int(t[0]):04d}.wav"), "WAV")
+            times[t[0]] = {"at": q, "loud": [u[0][2], u[-1][3]]}
+    json.dump(times, open(LV / "pick/times.json", "w"))
+    json.dump(R, open(LV / "pick.json", "w"), ensure_ascii=False, indent=1)
+    n = [r for r in R.values() if r["new"]]
+    print(len(n), "of", len(R), "speeches are new; range, all speeches, old -> new:", *[round(float(np.mean([r[k]["range"] for r in R.values()])), 1) for k in ("old", "use")])
+
+
+def lufs(p):
+    import re, subprocess
+    e = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(p), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", e)[-1]), float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", e)[-1])
+
+
+def mixes():
+    """Same mixer for both; only the folder of clips differs. Needs "one" on the command line (scene_full.mix reads it)."""
+    import subprocess
+    M = {}
+    for name, src in (("old", "learn/one/pick"), ("new", "learn/live/pick")):
+        scene_full.OUT, scene_full.ONE = f"learn/live/mix/{name}", src
+        O = B / scene_full.OUT
+        O.mkdir(parents=True, exist_ok=True)
+        if not (O / "obraz.mp4").exists():
+            shutil.copy(B / "listen/cala/obraz.mp4", O / "obraz.mp4")
+        scene_full.mix()
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "12", "-to", "268", "-i", str(O / "dubbing.wav"), str(O / "cut.wav")], check=True)
+        M[name] = lufs(O / "cut.wav")
+    goal = min(min(i for i, _ in M.values()), min(i - p - 1.5 for i, p in M.values()))  # the same loudness, peaks at most -1.5 dBFS
+    for name, (i, p) in M.items():
+        O = B / f"learn/live/mix/{name}"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(O / "obraz.mp4"), "-i", str(O / "cut.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", f"volume={goal - i:.2f}dB",
+                        "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-shortest", "-movflags", "+faststart", str(O / "final.mp4")], check=True)
+        print(name, "loudness and peak before", (i, p), "after", lufs(O / "final.mp4"))
+
+
+def verdict():
+    """The primary measure of notes/dub-measure.md section 8 on every line of both builds."""
+    import datetime
+    from measure_feats import Embedder, load
+    E, X = Embedder(), {}
+    P = [t for t in T if t[1] != "R"]
+    for t in P:
+        for v, a in (("orig", (VOC, t[2] - 0.05, t[3] + 0.05)), ("old", (ONE / f"pick/{int(t[0]):04d}.wav",)), ("new", (LV / f"pick/{int(t[0]):04d}.wav",))):
+            x = load(*a)
+            if np.any(x) and len(x) > 3000:
+                h, g = E(x)
+                X[t[0], v] = (h[9], g)
+    P = [t for t in P if all((t[0], v) in X for v in ("orig", "old", "new"))]
+    un = lambda v: v / np.linalg.norm(v)
+    mean = {(s, v, e): np.mean([X[t[0], v][e] for t in P if t[1] == s], 0) for s in ("S0", "S1") for v in ("orig", "old", "new") for e in (0, 1)}
+    val = lambda t, v: sum(float(un(X[t[0], "orig"][e] - mean[t[1], "orig", e]) @ un(X[t[0], v][e] - mean[t[1], v, e])) for e in (0, 1))
+    changed = {i for r in json.load(open(LV / "pick.json")).values() if r["new"] for i in r["lines"]}
+    R, rg = {"at": datetime.datetime.now().isoformat(timespec="seconds"), "scale": "sum of two cosines, -2 to 2, higher = closer to the actor's delivery"}, np.random.default_rng(0)
+    d = {t[0]: (val(t, "old"), val(t, "new")) for t in P}
+    for name, ids in (("all lines", list(d)), ("lines that differ", [i for i in d if i in changed])):
+        z = np.array([d[i][1] - d[i][0] for i in ids])
+        b = [np.mean(rg.choice(z, len(z))) for _ in range(5000)]
+        R[name] = {"n": len(z), "old": round(float(np.mean([d[i][0] for i in ids])), 3), "new": round(float(np.mean([d[i][1] for i in ids])), 3), "new minus old": round(float(z.mean()), 3),
+                   "interval95": [round(float(v), 3) for v in np.percentile(b, [2.5, 97.5])], "new better on": int((z > 0).sum())}
+    R["trusted"], R["lines"] = len(sys.argv) > 3 and sys.argv[3] == "trusted", {i: [round(v, 3) for v in q] for i, q in d.items()}
+    f = LV / "verdict.json"
+    assert not f.exists(), "a verdict is already saved; it is never replaced"
+    json.dump(R, open(f, "w"), indent=1)
+    print({k: v for k, v in R.items() if k != "lines"})
+
+
+def page():
+    import datetime, secrets
+    O = B / "listen/porownanie"
+    assert (LV / "verdict.json").exists(), "the verdict comes first"
+    assert not (LV / "key.json").exists(), "the order is already drawn"
+    O.mkdir(parents=True, exist_ok=True)
+    order = ["old", "new"] if secrets.randbelow(2) else ["new", "old"]
+    for k, n in enumerate(order, 1):
+        (O / f"wersja{k}.mp4").write_bytes((LV / f"mix/{n}/final.mp4").read_bytes())
+    json.dump({"drawn": datetime.datetime.now().isoformat(timespec="seconds"), **{f"wersja{k}": n for k, n in enumerate(order, 1)}}, open(LV / "key.json", "w"))
+    shutil.copy(Path(__file__).with_name("scene_live.html"), O / "index.html")
+    print("page", O / "index.html")
 
 
 if __name__ == "__main__":

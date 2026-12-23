@@ -353,3 +353,24 @@ Range = 5th-95th percentile of the melody, st. Left as they were: 6, 7, 10, 38, 
 - Sentences start with the actor's. Owner's clips in it: 6, 20, 27, 52, 54, 57; for 52 and 54 his earlier, shorter approved versions, since the
   last ones run 1.8 and 1.1 s into the next line.
 - X-Voice with his clip of 52 as the sample did not repeat the melody (best of 6: correlation 0.60; voice changer 0.97).
+
+## Livelier takes instead of bending (2026-12-23 22:25, `bench/scene_live.py`)
+
+Pilot: 6 speeches (10, 26, 33, 14, 31, 47), one new take per way, against the 16 third-build takes of the same speeches. Means. Range = 5th-95th
+percentile of the melody, st; movement = mean pitch change between voiced frames, st/s (higher = livelier). Voice = cosine with the
+character's average in the third build / in the film (higher = same voice).
+
+| way | range | movement | voice, third build / film |
+|---|---|---|---|
+| third build | 12.7 | 33.4 | 0.78 / 0.32 |
+| same sample, its melody stretched 1.5x around its median | 13.8 | 38.0 | 0.77 / 0.28 |
+| weaker guidance (1.2 / 2.5 instead of 3 / 4) | 11.5 | 33.9 | 0.74 / 0.31 |
+| a played film line as the sample | 12.2 | 39.0 | 0.52 / 0.27 |
+
+Chosen: the stretched sample. The gain is small and rests on 6 clips. A played sample changes the voice, as the owner had heard before. Only the
+voice *sample* is processed with PSOLA; the Polish clips are never bent.
+
+Rule for the new build, fixed before its takes existed: 4 takes per speech, same sample per character throughout. Clean = no word below -3.5 in the
+Whisper word score, end not cut (22 dB under the peak), sentences not run together, at most 0.15 s over the next speech, voice at most
+0.05 less like the character than the third build's take, range at most 18 st. The widest range wins among clean takes and the third
+build's own take. The owner's six clips (6, 20, 27, 52, 54, 57) and the radio line stay the same in both. Text differs only in 42.

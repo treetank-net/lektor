@@ -35,5 +35,6 @@ but a few hills on the right syllables were "a big improvement".
 7. **Limit.** Shifts over about 7 st start to sound distorted; then look for another take.
 8. **Tempo** is used for stress too and is not on the charts yet: syllables per second, and how much each syllable is longer than usual.
 
-For another language: 1 to 4, 6 and 8 should carry over; the stressed syllable (4), the fall of the end (5) and the numbers must be checked again.
+For another language: 1 to 6 and 8 should carry over (5 on the owner's remark: a statement falls at its end in very many languages; not for questions, unfinished
+sentences or teasing like "Barbara" in 54, which rises). The stressed syllable (4) and the numbers must be checked again.
 Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's distance, unlabelled.

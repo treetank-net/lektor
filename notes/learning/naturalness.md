@@ -696,3 +696,7 @@ spectrum of the source clip: the aligner is about 0.05 s late in this word, so I
 0.07 s long) stayed almost as it was. Now the times are given by hand (`stress_means.FIX`, `DUR`): "nn" and "a" about 0.19 s each. Variants: plain, a dip in
 loudness in the middle of "nn" (10 dB set), a step down in melody inside "nn" (388 -> 311 Hz). Verdict: open.
 Lesson for the automat: before stretching a single sound, check its borders in the spectrum; 0.05 s of alignment error is as long as the sound itself.
+
+**Ninth round (2026-12-25 22:03).** Owner on the eighth: "long nn and longer -na" (no dip) is "almost super", but "-na" should go strongly down. So the dips
+between the two n were not chosen. New variants keep the vowel at full strength for longer (65% instead of 45% of it), so the fall is heard, and go
+310 -> 172 Hz (before), 327 -> 161 (faster), 328 -> 135 (deeper), 365 -> 121 (deepest). Verdict: open.

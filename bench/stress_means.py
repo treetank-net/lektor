@@ -6,6 +6,7 @@ from abs_loop import words_of
 from scene_full import B, T
 from scene_directed import align
 from scene_hand import SRC
+import scene_notes
 from scene_notes import play
 TAIL = "być:-1*1.6 pier:.5*1.35 wsze:1*1.2 go:0*1.1"
 # fifth round (21:44): fading between "powinna" and "być" was "too weak to stress", only a real pause of 0.09 s was heard.
@@ -17,9 +18,10 @@ I, NN, A_, B_, Y_ = .925, .98, 1.055, 1.13, 1.18
 FIX = {(2, 3): .935, (2, 4): NN, (2, 5): (NN + A_) / 2, (2, 6): 1.065, (3, 0): B_}
 DUR = [(I, NN - .001, 1.6), (NN, A_ - .001, 2.6), (A_, B_, 2.6)]
 LONG = "po:-1.5 win:3>7 na:{} " + TAIL
-# (name, notes, dB lost in the middle of "nn"; None = the seventh round's way, kept for comparison)
-V = [("poprzednia („win” wznosi się)", "po:-1.5 win:3>7*1.6 na:3>-4>-7*2.5 " + TAIL, None), ("długie „nn” i dłuższe „-na”", LONG.format("6>3>-2>-7"), 0),
-     ("to samo + ciszej w środku „nn”", LONG.format("6>3>-2>-7"), 10), ("to samo + melodia w dół w środku „nn”", LONG.format("3>4>-2>-7"), 0)]
+# ninth round (22:03): "long nn and longer -na" is "almost super", but "-na" should go strongly down. The fall was partly lost because the vowel was already fading.
+# (name, notes, share of "a" held at full strength before it dies away)
+V = [("poprzednia (długie „nn” i dłuższe „-na”)", LONG.format("6>3>-2>-7"), .45), ("„-na” spada szybciej, póki je słychać", LONG.format("6>4>-6>-8"), .65),
+     ("„-na” spada głębiej", LONG.format("6>4>-5>-11"), .65), ("„-na” spada najgłębiej, od wyższego startu", LONG.format("7>6>-6>-13"), .65)]
 
 
 def when(t):
@@ -27,10 +29,10 @@ def when(t):
     return t + sum((v - 1) * (min(t, b) - a) for a, b, v in DUR if t > a)
 
 
-def shape(f, dip):
+def shape(f, hold, dip=0):
     """Loudness by hand-read times: "wi" a bit stronger, "nn" too, with a dip in its middle; "a" is held first and only then dies away before "b"."""
     M = parselmouth.Sound(str(f)); i, n, a, b, y = (when(t) for t in (I, NN, A_, B_, Y_)); m, t = (n + a) / 2, M.xs()
-    k = np.interp(t, [i - .05, i, n, a, a + .03, a + .45 * (b - a), a + .75 * (b - a), b, y - .012, y], [0, 4, 4, 4, 1, 0, -9, -40, -40, 0], left=0, right=0)
+    k = np.interp(t, [i - .05, i, n, a, a + .03, a + hold * (b - a), a + (hold + .25) * (b - a), b, y - .012, y], [0, 4, 4, 4, 1, 0, -9, -40, -40, 0], left=0, right=0)
     k -= dip * (.5 + .5 * np.cos(np.pi * np.clip((t - m) / (.45 * (a - n)), -1, 1)))
     M.values[0] *= 10 ** (k / 20); M.values[0] *= min(1, .98 / np.abs(M.values).max()); M.save(str(f), "WAV"); print("   i %.3f nn %.3f a %.3f b %.3f y %.3f" % (i, n, a, b, y))
 
@@ -67,9 +69,7 @@ def tighten(f, W, j, keep=.045):
 
 if __name__ == "__main__":
     t = T[0]; M = parselmouth.Sound(str(SRC / "0000.wav")).convert_to_mono()
-    for k, (n, s, dip) in enumerate(V):
-        f = B / f"listen/fragmenty/akcent-{k}.wav"; W = words_of(t[5]); new = dip is not None
-        play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX if new else None, DUR if new else ())
-        if new: shape(f, dip)
-        tighten(f, W, 3)
-        if not new: die(f, W, 2, 45, True); louder(f, W, 2, "powinna".index("i"), 4)
+    scene_notes.CAP = 13.  # the deep fall needs more than the usual limit of 7 st
+    for k, (n, s, hold) in enumerate(V):
+        f = B / f"listen/fragmenty/akcent-{k}.wav"
+        play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, DUR); shape(f, hold); tighten(f, words_of(t[5]), 3)

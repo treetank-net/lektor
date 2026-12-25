@@ -1,0 +1,111 @@
+"""An automat for stress: the rules of notes/recipe.md, learnt with the owner on lines 0, 2, 12, 15, 44, 45, applied to lines nobody has touched, with no correction by hand or ear.
+Only PLAN (which words are stressed) is a decision, made from the text before any sound was looked at. Borders of sounds are found from the spectrum.
+Usage: x BENCH clips [k n] -> learn/hand/auto | x BENCH base | x BENCH one mix (the word "one" is read by scene_full)"""
+import shutil, sys
+import numpy as np
+import parselmouth
+import scene_notes
+from abs_loop import words_of
+from pl_syl import pl_syllables
+from scene_directed import align
+from scene_full import T
+from scene_hand import D, nucleus
+from scene_notes import VOW, play, source
+from waves import MED
+# line: (main stress, other stressed words)
+PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("sam", ["ciekawe", "razy", "kupiliśmy"]), 41: ("sensu", ["chodził", "kościoła"])}
+CLOSED = set("pktfsśćcxh")  # voiceless: nothing to lower or lengthen
+F, HOP = 1024, .005
+
+
+class Sound:
+    """Energy of the voice band and speed of change every 5 ms, and the places of the vowels."""
+    def __init__(s, M, who, W):
+        sr = int(M.sampling_frequency); x = np.pad(M.values[0], F); n = int(.025 * sr); s.t = np.arange(0, M.xmax, HOP); w = np.hanning(n)
+        P = np.array([np.abs(np.fft.rfft(x[int(t * sr) + F - n // 2:][:n] * w, F)) ** 2 for t in s.t]); f = np.fft.rfftfreq(F, 1 / sr); db = lambda a, b: 10 * np.log10(P[:, (f >= a) & (f < b)].sum(1) + 1e-7)
+        s.mid, s.low, s.hiss = db(300, 3500), db(60, 500), db(3500, 7500); e = np.geomspace(150, 6000, 21); m = np.array([db(a, max(b, a + 60)) for a, b in zip(e, e[1:])]).T; m = np.maximum(m, m.max() - 60)
+        d = np.zeros(len(s.t)); d[2:-2] = np.sqrt(((m[4:] - m[:-4]) ** 2).mean(1)); s.flux = np.convolve(d, np.ones(3) / 3, "same")
+        p = M.to_pitch_ac(time_step=.005, pitch_floor=60.01, pitch_ceiling=(2.6 if who == "S1" else 2.) * MED[who, 1]); v = np.array([p.get_value_at_time(t) for t in s.t]); s.voiced = v == v
+        L = align(M, W)[1]; s.syl = []  # word, syllable in the word, text, letter of the vowel, aligned time of the vowel, of the first letter
+        for j, wd in enumerate(W):
+            k = 0
+            for q, y in enumerate(pl_syllables(wd)):
+                u = [a for a, c in enumerate(y) if c in VOW]
+                if u: s.syl.append((j, q, y, k + u[-1], L[j][k + u[-1]], L[j][k]))
+                k += len(y)
+        pk = []
+        for r, nx in zip(s.syl, [*s.syl[1:], None]):  # not further than half the way to the next vowel
+            a, b = max(r[4] - .03, pk[-1] + .05 if pk else 0), min(r[4] + .08, (r[4] + nx[4]) / 2 if nx else 1e9); k = np.where((s.t >= a) & (s.t <= max(b, a + .02)))[0]; pk.append(float(s.t[k[np.argmax(s.mid[k])]]))
+        i = [int(round(v / HOP)) for v in pk]; s.cons = []; s.vow = []; edges = []
+        for a, b in zip(i, i[1:]):  # the consonants between two vowels: where the band is below half of the dip
+            m = a + int(np.argmin(s.mid[a:b + 1])); h = (s.mid[m] + min(s.mid[a], s.mid[b])) / 2; c0 = c1 = m
+            while c0 > a and s.mid[c0] < h: c0 -= 1
+            while c1 < b and s.mid[c1] < h: c1 += 1
+            edges.append((c0, c1))
+        def side(a, st):
+            while 0 < a < len(s.t) - 1 and s.mid[a] > s.mid[i[0 if st < 0 else -1]] - 12: a += st
+            return a
+        s.vow = list(zip([side(i[0], -1)] + [c[1] for c in edges], [c[0] for c in edges] + [side(i[-1], 1)])); s.cons = edges
+
+    def steady(s, a, b, voiced=False, most=.6):
+        """The part of [a, b] in which the sound changes least: at least .015 s, at most `most` of it. None, if there is no voice."""
+        k = np.arange(a, b + 1)
+        if voiced: k = k[s.voiced[k] & (s.hiss[k] < s.low[k])]
+        if len(k) < 4: return None
+        k = np.arange(k[0], k[-1] + 1)[1:-1]; m = k[int(np.argmin(s.flux[k]))]; n = max(3, int(most * len(k))); lo = hi = m
+        while hi - lo < n:
+            L, R = (s.flux[lo - 1] if lo > k[0] else 1e9), (s.flux[hi + 1] if hi < k[-1] else 1e9)
+            if min(L, R) > 1e8: break
+            if L < R: lo -= 1
+            else: hi += 1
+        return (float(s.t[lo]), float(s.t[hi])) if hi - lo >= 2 else None
+
+
+def between(S, W, q):
+    """The letters between the vowels of syllables q and q + 1."""
+    (j, _, _, a, *_), (m, _, _, b, *_) = S.syl[q], S.syl[q + 1]; return set(W[j][a + 1:b] if j == m else W[j][a + 1:] + W[m][:b])
+
+
+def recipe(i, S, W):
+    main, minor = PLAN[i]; n = len(S.syl); base = np.linspace(.5, -2, n); note = [[round(float(b), 1)] for b in base]; dur, said = [], []; add = lambda r, v: r and dur.append((*r, v))
+    at = {}
+    for w in [main, *minor]:
+        j = W.index(w); s = pl_syllables(w); own = [k for k, r in enumerate(S.syl) if r[0] == j]; v = nucleus(w)[0]
+        if w.endswith(("śmy", "ście")) and len(own) > 2: own_st = own[-3]
+        else: own_st = next(k for k in own if S.syl[k][3] == v)
+        at[w] = own_st, own[-1]
+    end = lambda j: j == len(W) - 1
+    for w in minor:  # several smaller accents, 2-3 st, each with its own fall after it
+        k, l = at[w]; h = 3. if W.index(w) < len(W) - 1 else 1.; note[k] = [round(base[k], 1), round(base[k] + h, 1)]
+        if end(W.index(w)) and l > k: note[k], note[l] = [-1, -3], [-7.5]  # the end of a statement falls
+        elif l > k: note[l] = [round(base[l] - 1, 1)]
+    k, l = at[main]
+    if k: note[k - 1] = [-2, -4.5]; add(S.steady(*S.vow[k - 1]), 2.)  # the syllable before: low and long
+    if end(W.index(main)) and k == l:  # the last word: the peak at the very start of the vowel, then a deep fall
+        for q, r in ((k - 2, -1), (k - 3, 0)):
+            if q >= 0 and len(note[q]) == 1: note[q] = [r]
+        note[k] = [10, 11, 12, 5, -5]; add(S.steady(*S.vow[k]), 1.5)
+    else:  # inside the sentence: from below, up at the end of the vowel; the last syllable long with a deep fall
+        note[k] = [-3, 1, 6]
+        if l > k: note[l] = [5, 2, -5, -8]; add(S.steady(*S.vow[l]), 2.2)
+        for q in (k - 1, k):  # voiced consonants on both sides of the stressed vowel
+            if 0 <= q < len(S.cons) and not between(S, W, q) <= CLOSED | {"i"}: r = S.steady(*S.cons[q], voiced=True, most=.5); add(r, 2.6); said.append((q, r))
+        if not any(r for _, r in said):  # nothing voiced around it: the vowel itself, as in "piekle", but not over .2 s in all
+            r = S.steady(*S.vow[k], voiced=True); add(r, min(2.8, 1 + max(0, .2 - (S.vow[k][1] - S.vow[k][0]) * HOP) / (r[1] - r[0])) if r else 1)
+    dur.sort(); return note, dur, said
+
+
+def one(i):
+    t = next(t for t in T if int(t[0]) == i); W = words_of(t[5]); M = source(i, t[5]); S = Sound(M, t[1], W); note, dur, said = recipe(i, S, W); k = next(q for q, r in enumerate(S.syl) if r[0] == W.index(PLAN[i][0]))
+    for r, (a, b), p in zip(S.syl, S.vow, note): print("  %-6s vowel %.3f-%.3f (aligner %.3f) %s" % (r[2], S.t[a], S.t[b], r[4], p))
+    print("  stretched", [(round(a, 3), round(b, 3), v) for a, b, v in dur], "voiced consonants", said)
+    fix = {(r[0], r[3]): float(S.t[a]) + .02 for r, (a, b) in zip(S.syl, S.vow)}; ends = {q: float(S.t[b]) for q, (a, b) in enumerate(S.vow)}; assert all(a < b for (_, a, _), (b, _, _) in zip(dur, dur[1:]))
+    scene_notes.CAP = 13.; play(M, t[1], t[5], " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), D / "auto" / f"{i:04d}.wav", fix=fix, dur=dur, ends=ends)
+    if W[-1] == PLAN[i][0] and W[-1][-1] in CLOSED: print("  a voiceless end: should die away (not written yet)")
+
+
+if __name__ == "__main__":
+    c = sys.argv[3]; (D / "auto").mkdir(exist_ok=True)
+    if c == "base": shutil.copytree(D / "acc", D / "auto", dirs_exist_ok=True)
+    elif c == "one": scene_notes.mix("auto")
+    else: [one(i) for i in list(PLAN)[int(sys.argv[4]) if len(sys.argv) > 4 else 0::int(sys.argv[5]) if len(sys.argv) > 5 else 1]]

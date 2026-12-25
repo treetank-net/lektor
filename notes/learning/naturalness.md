@@ -793,3 +793,9 @@ Now "e" starts at its top (about 223 Hz) and falls to 112 Hz, 2.6x or 1.5x in it
 pitch tracker, so only its start (221 Hz) is measured. Candidate rule: on a last closed syllable the peak is at the START of the vowel and the rest of it is the fall. Verdict: open.
 
 **Line 44 GOLDEN (2026-12-25 23:55).** Owner: the short "e" is "ideal". Saved in `learn/hand/gold/`, with 0, 2, 12, 15, 45. All six are in the scene `learn/hand/mix/acc`.
+
+**The first automat trial (2026-12-26 00:05, `bench/auto_stress.py`).** Lines 28, 31, 37, 41: untouched by hand before. The words to stress were picked from the text; melody,
+lengths and borders of sounds come from the rules alone. Compared with the plain model voice on `listen/fragmenty`. Speech-to-text hears the right words in all four.
+What had to be fixed in the PROGRAM on the way (not in the clips): "ś" taken for a voiced sound and stretched ("siebie" became "się mnie"); a vowel looked for past the middle
+of the way to the next one ("nie ma"). A rule was missing: with only voiceless consonants around ("kupę") nothing was lengthened, so the vowel itself is, up to 0.2 s.
+Measured stressed peaks: "siebie" about 374 Hz (before 321), "kupę" 158 (105), "sam" 224 (155), "sensu" 158 (131). Verdicts: open.

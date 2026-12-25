@@ -720,3 +720,7 @@ Clip 3.18 -> 3.26 s (3.3 s of room). "win", loudness unchanged: rise 250 -> 364 
 **Fourteenth round (2026-12-25 22:29).** Owner's other idea: instead of slowing "powinna", tiny pauses after "po" and after "win" (inside "nn"). Real silence of
 30 / 60 / 100 ms at both borders, "po" at its own tempo, "i" and "nn" stretched less than before (1.3x, 2x), "-na" as chosen; melody of "win" the same
 in all (250 -> 365 Hz). Clips 3.11 / 3.17 / 3.25 s. Verdict: open.
+
+**Fifteenth round (2026-12-25 22:31).** Owner on the fourteenth: tiny silences after "po" and "win": "no, that is not it" (REJECTED). Instead: long consonants,
+"wwww" and "nnnn". "w" (0.045 s in the source) stretched to about 0.11 / 0.18 / 0.24 s and 7 dB louder, "nn" (0.075 s) to about 0.19 / 0.25 / 0.31 s;
+"o" and "i" at their own tempo, "-na" as chosen. Clips 3.14 / 3.25 / 3.37 s (3.3 s of room). Verdict: open.

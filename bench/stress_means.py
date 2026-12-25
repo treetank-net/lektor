@@ -30,9 +30,13 @@ POW = [(.82, I - .001, 1.4), (I, NN - .001, 1.9), (NN, A_ - .001, 2.8), (A_, 1.1
 # thirteenth round (22:26): slower "powinna" it is, even a bit slower, and more melody inside "win" (its loudness stays as it was).
 POW2 = [(.82, I - .001, 1.6), (I, NN - .001, 2.4), (NN, A_ - .001, 3.), (A_, 1.1, 3.4), (1.101, B_, 2.6)]
 WIN = "po:{} win:{} na:{}>-5>-11 " + TAIL
-# fourteenth round (22:29): instead of slowing, tiny silences after "po" and after "win" (in the middle of "nn"). Last number: their length in s.
-LESS, RISE = [(I, NN - .001, 1.3), (NN, A_ - .001, 2.), (A_, B_, 2.6)], WIN.format(-1.5, "0>1>6", "5>3")
-V = [("poprzednia (wolno, bez przerw)", RISE, POW2, CUT, 1.12, 1., 0)] + [(f"bez zwalniania, przerwy {n} ({g * 1000:.0f} ms)", RISE, LESS, CUT, 1.12, 1., g) for n, g in (("ledwie słyszalne", .03), ("krótkie", .06), ("wyraźne", .1))]
+# fourteenth round (22:29): tiny silences after "po" and "win": "no, that is not it".
+# fifteenth round (22:31): long consonants instead, "wwww" and "nnnn", the vowels "o" and "i" at their own tempo. "w" is voiced, but short (.045 s) and quiet, so it is made louder.
+# (name, notes, stretches, loudness of "a", end of its melody, whole line slower, silence, dB added on "w")
+W_, RISE = .878, WIN.format(-1.5, "0>1>6", "5>3")
+def cons(w, n): return [(W_, I - .003, w), (NN, A_ - .001, n), (A_, B_, 2.6)]
+V = [("poprzednia (zwolnione całe sylaby)", RISE, POW2, CUT, 1.12, 1., 0, 0), ("długie „ww” i „nn”", RISE, cons(2.5, 2.6), CUT, 1.12, 1., 0, 7),
+     ("dłuższe „wwww” i „nnn”", RISE, cons(4., 3.4), CUT, 1.12, 1., 0, 7), ("bardzo długie „wwwwww” i „nnnn”", RISE, cons(5.5, 4.2), CUT, 1.12, 1., 0, 7)]
 
 
 def split(f, D, slow, s, at=(.88, (NN + A_) / 2)):
@@ -48,10 +52,10 @@ def when(t, D=DUR):
     return t + sum((v - 1) * (min(t, b) - a) for a, b, v in D if t > a)
 
 
-def shape(f, D, sink, slow, wi=1, nn=2):
+def shape(f, D, sink, slow, w=0, wi=1, nn=2):
     """Loudness by hand-read times: "wi" a bit stronger, "nn" too, and "a" dies away before "b" as given in sink."""
     M = parselmouth.Sound(str(f)); i, n, a, b, y = (slow * when(t, D) for t in (I, NN, A_, B_, Y_)); t = M.xs()
-    q = [(i - .05, 0), (i, wi), (n, nn), (a, nn), (a + .009, nn / 2)] + [(slow * when(u, D), v) for u, v in sink] + [(b + .001, -40), (y - .012, -40), (y, 0)]
+    w0 = slow * when(W_, D); q = ([(w0 - .005, 0), (w0 + .015, w), (i - .01, w), (i + .015, wi)] if w else [(i - .05, 0), (i, wi)]) + [(n, nn), (a, nn), (a + .009, nn / 2)] + [(slow * when(u, D), v) for u, v in sink] + [(b + .001, -40), (y - .012, -40), (y, 0)]
     k = np.interp(t, *zip(*q), left=0, right=0)
     M.values[0] *= 10 ** (k / 20); M.values[0] *= min(1, .98 / np.abs(M.values).max()); M.save(str(f), "WAV"); print("   i %.3f nn %.3f a %.3f b %.3f y %.3f" % (i, n, a, b, y))
 
@@ -89,7 +93,7 @@ def tighten(f, W, j, keep=.045):
 if __name__ == "__main__":
     t = T[0]; M = parselmouth.Sound(str(SRC / "0000.wav")).convert_to_mono()
     scene_notes.CAP = 13.  # the deep fall needs more than the usual limit of 7 st
-    for k, (n, s, D, sink, end, slow, gap) in enumerate(V):
+    for k, (n, s, D, sink, end, slow, gap, w) in enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"
-        play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, D, {6: end}, slow); shape(f, D, sink, slow); tighten(f, words_of(t[5]), 3)
+        play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, D, {6: end}, slow); shape(f, D, sink, slow, w); tighten(f, words_of(t[5]), 3)
         if gap: split(f, D, slow, gap)

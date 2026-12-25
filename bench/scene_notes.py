@@ -58,7 +58,8 @@ def pause(M, L, j, s, trim):
     return parselmouth.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
 
 
-def play(M, who, text, notes, out):
+def play(M, who, text, notes, out, fix=None, dur=()):
+    """fix = {(word, letter): time} corrects the aligner by hand; dur = [(from, to, stretch)] on top of the notes, for single sounds, in the clip's own time."""
     W, R, med, sr = words_of(text), parse(notes), MED[who, 1], int(M.sampling_frequency); lv = level(M.values[0], sr)
     P = []  # word, letter of the vowel, first letter
     for j, w in enumerate(W):
@@ -70,7 +71,7 @@ def play(M, who, text, notes, out):
     assert [p[3] for p in P] == [r[0] for r in R], ([p[3] for p in P], [r[0] for r in R])
     for p, r in reversed(list(zip(P, R))):
         if r[3] is not None: M = cut(M, r[3]) if set(r[3]) & set("@~") else pause(M, align(M, W)[1], p[0], float(r[3]), False)
-    ws, L = align(M, W); top = (2.6 if who == "S1" else 2.) * med  # noise in "ści", "pie" was read as 470-575 Hz and came out as a shriek
+    ws, L = align(M, W); [L[j].__setitem__(n, t) for (j, n), t in (fix or {}).items()]; top = (2.6 if who == "S1" else 2.) * med  # noise in "ści", "pie" was read as 470-575 Hz and came out as a shriek
     f0 = M.to_pitch_ac(time_step=.005, pitch_floor=60.01, pitch_ceiling=top); t0, h0 = f0.xs(), f0.selected_array["frequency"]; k = h0 > 0; t0, h0 = t0[k], 12 * np.log2(h0[k] / med)
     h1 = np.array([np.median(h0[np.abs(t0 - t) < .05]) for t in t0]); k = np.abs(h0 - h1) < 4; g = np.arange(0, M.xmax, .005); c = np.interp(g, t0[k], np.array([h0[k][np.abs(t0[k] - t) < .025].mean() for t in t0[k]]))
     tv = [L[j][n] for j, n, _, _ in P]; ts = [L[j][n] for j, _, n, _ in P]; e = [min(b, a + .45) for a, b in zip(ts, ts[1:] + [max(t0[-1], tv[-1] + .08)])]
@@ -90,6 +91,8 @@ def play(M, who, text, notes, out):
     for a, b, r in zip(ts, e, R):
         if r[2] != 1:
             for q, v in ((a, 1), (a + .015, r[2]), (b - .015, r[2]), (b, 1)): call(dt, "Add point", max(float(q), 1e-4), v); n += 1
+    for a, b, v in dur:
+        for q, u in ((a, 1), (a + .004, v), (b - .004, v), (b, 1)): call(dt, "Add point", float(q), u); n += 1
     if n: call([m, dt], "Replace duration tier")
     s = call(m, "Get resynthesis (overlap-add)"); s.values[:] = np.clip(s.values * lv / level(s.values[0], sr), -.99, .99); s.save(str(out), "WAV")
     print(out.parent.name, text[:34], "%.2f s" % s.xmax, "shift %.1f %.1f" % (d.min(), d.max()), "slips", lost, "| own->new", " ".join(f"{p[3]}{o:+.0f}>{y:+.0f}" for p, o, y in zip(P, own, Y)) if len(X) == len(P) else "")

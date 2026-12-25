@@ -690,3 +690,9 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - 21:48, his idea: words stick together ("powinna być" gives "nab"), so make "-na" longer and let it die away quickly. Made: "-na" 2.5 and 3.5 times longer, sinking by 45 dB
   before "b" (near silence for about 0.09 and 0.15 s), and one with "win" also longer and 4 dB louder. Not yet heard.
 - 21:52: long, dying "-na" with a stronger "win" is his favourite; he wants more melody inside "powinna". Made: lower "po" and higher "win" with "-na" sliding 9 st; "win" rising to 8 st and "-na" sliding 12 st; a fall with a small turn up at the end (the turn is nearly inaudible: about 1 st, already fading). Not yet heard.
+
+**Eighth round of "powinna" (2026-12-25, after 21:58).** Owner: "win rises" is good, but "nn" is hardly heard and "-na" is short. Cause, read from the
+spectrum of the source clip: the aligner is about 0.05 s late in this word, so I had stretched the end of "a" and the closing of "b", while "nn" (0.98-1.055 s,
+0.07 s long) stayed almost as it was. Now the times are given by hand (`stress_means.FIX`, `DUR`): "nn" and "a" about 0.19 s each. Variants: plain, a dip in
+loudness in the middle of "nn" (10 dB set), a step down in melody inside "nn" (388 -> 311 Hz). Verdict: open.
+Lesson for the automat: before stretching a single sound, check its borders in the spectrum; 0.05 s of alignment error is as long as the sound itself.

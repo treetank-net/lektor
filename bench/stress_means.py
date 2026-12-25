@@ -1,5 +1,6 @@
 """One sentence, the word "powinna" stressed by one means at a time; everything else the same (owner, 2026-12-25 21:16: the fall at the end of the word, and the
 pause after it, make the stress). Usage: x BENCH -> listen/fragmenty/akcent-*.wav, used by scene_bits_page.py"""
+import sys
 import numpy as np
 import parselmouth
 from abs_loop import words_of
@@ -34,9 +35,10 @@ WIN = "po:{} win:{} na:{}>-5>-11 " + TAIL
 # fifteenth round (22:31): long consonants instead, "wwww" and "nnnn", the vowels "o" and "i" at their own tempo. "w" is voiced, but short (.045 s) and quiet, so it is made louder.
 # (name, notes, stretches, loudness of "a", end of its melody, whole line slower, silence, dB added on "w")
 W_, RISE = .878, WIN.format(-1.5, "0>1>6", "5>3")
-def cons(w, n): return [(W_, I - .003, w), (NN, A_ - .001, n), (A_, B_, 2.6)]
-V = [("poprzednia (zwolnione całe sylaby)", RISE, POW2, CUT, 1.12, 1., 0, 0), ("długie „ww” i „nn”", RISE, cons(2.5, 2.6), CUT, 1.12, 1., 0, 7),
-     ("dłuższe „wwww” i „nnn”", RISE, cons(4., 3.4), CUT, 1.12, 1., 0, 7), ("bardzo długie „wwwwww” i „nnnn”", RISE, cons(5.5, 4.2), CUT, 1.12, 1., 0, 7)]
+def cons(w, n, o=1.): return [(.822, W_ - .002, o), (W_, I - .003, w), (NN, A_ - .001, n), (A_, B_, 2.6)]
+# sixteenth round (22:33): the louder "w" works; many combinations of "w" and "n", with a slightly longer "o". A grid: rows "w", columns "n".
+V = [("poprzednia: „ww” i „nn”", RISE, cons(2.5, 2.6), CUT, 1.12, 1., 0, 7)] + [(f"{a} + {b}", RISE, cons(w, n, 1.45), CUT, 1.12, 1., 0, 7)
+     for a, w in (("ww", 2.5), ("wwww", 4.), ("wwwwww", 5.5)) for b, n in (("nn", 2.6), ("nnnnn", 4.2), ("nnnnnnnn", 6.))]
 
 
 def split(f, D, slow, s, at=(.88, (NN + A_) / 2)):
@@ -93,7 +95,7 @@ def tighten(f, W, j, keep=.045):
 if __name__ == "__main__":
     t = T[0]; M = parselmouth.Sound(str(SRC / "0000.wav")).convert_to_mono()
     scene_notes.CAP = 13.  # the deep fall needs more than the usual limit of 7 st
-    for k, (n, s, D, sink, end, slow, gap, w) in enumerate(V):
+    for k, (n, s, D, sink, end, slow, gap, w) in list(enumerate(V))[int(sys.argv[3])::int(sys.argv[4])] if len(sys.argv) > 4 else enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"
         play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, D, {6: end}, slow); shape(f, D, sink, slow, w); tighten(f, words_of(t[5]), 3)
         if gap: split(f, D, slow, gap)

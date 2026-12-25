@@ -724,3 +724,7 @@ in all (250 -> 365 Hz). Clips 3.11 / 3.17 / 3.25 s. Verdict: open.
 **Fifteenth round (2026-12-25 22:31).** Owner on the fourteenth: tiny silences after "po" and "win": "no, that is not it" (REJECTED). Instead: long consonants,
 "wwww" and "nnnn". "w" (0.045 s in the source) stretched to about 0.11 / 0.18 / 0.24 s and 7 dB louder, "nn" (0.075 s) to about 0.19 / 0.25 / 0.31 s;
 "o" and "i" at their own tempo, "-na" as chosen. Clips 3.14 / 3.25 / 3.37 s (3.3 s of room). Verdict: open.
+
+**Sixteenth round (2026-12-25 22:33).** Owner on the fifteenth: making "w" LOUDER had an effect; a long "nnnn" interests them too; many combinations, and a slightly
+longer "o". Grid of 9: "w" about 0.11 / 0.18 / 0.24 s x "nn" about 0.19 / 0.31 / 0.45 s, "w" +7 dB everywhere, "o" x1.45 (about +0.025 s). Clips 3.16-3.52 s
+(3.3 s of room before the answer). Verdict: open.

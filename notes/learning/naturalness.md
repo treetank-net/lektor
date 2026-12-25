@@ -769,3 +769,5 @@ not heard as different; "maybe lower, too?". 2: both joined versions BAD, the fi
 - 0: "w" down to 182 Hz (golden 227 Hz at the same point), "i" reaches the same 361 Hz; the third version also 10 dB quieter on "w".
 - 2: back to the first-round clip; a second one stretches only the steady "o" (0.022 s, 5x) with a dip of 2-3 st.
 The rule about steady middles a fourth time; also: a short vowel next to a stretched consonant loses its identity. Verdicts: open.
+- Speech-to-text (whisper small) on 12: round 2 "Zostało", round 3 "Zostały": it catches the same defect as the owner. On 2 it hears "No już uzma" in the first-round clip
+  and "No i już uzma" with the longer "o", so the glide into "j" may still be too audible there, and "s" in "ósma" may sound voiced.

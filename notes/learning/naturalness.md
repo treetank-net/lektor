@@ -760,3 +760,12 @@ in fact nearly the same as before); "nie": too little fall on "e"; "powinna": "w
 - 2, why "noł": in the new takes the "o" is short and already runs into "j" (F2 1400-1800 Hz; in the old take a steady 1150-1200), and stretching made that glide audible.
   Now the "no" of the old take is joined to "o->już" of a take with words before it ("Późno, no już ósma"), and only the steady "o" is stretched.
 Same lesson for the third time ("a" -> "o" in "powinna", "i" -> "e" in "piekle", "o" -> "j" here): STRETCH ONLY THE STEADY MIDDLE OF A SOUND. Verdicts: open.
+
+**Round 3 (2026-12-25 23:30).** Verdicts on round 2 (one listener): 45, long "e" dying before "kle" = IDEAL, "that is how one stresses"; "i" and "e" both longer = like
+a Russian-speaking actor; nothing stretched = also fine, but no stress. 15 "beautiful". Both are now in `learn/hand/gold/`. 0: a quieter "w" (+4, +1 dB instead of +7) is
+not heard as different; "maybe lower, too?". 2: both joined versions BAD, the first-round one better. 12: melody fine, "sta" may go higher, but it says "zostało".
+- 12, why: "ł" 3x and its passage into "y" also stretched kept F2 at 870-1150 Hz for 0.1 s, and "y" was a 0.03 s glide, so the ear got "o". Now "ł" 1.7x, only the steady
+  0.02 s of "y" 3x: F2 runs 1150-1600 Hz over 0.07 s. "sta" peak 188 Hz. Its fall into "ły" was a 50 Hz jump in 0.02 s; now it slides over 0.08 s.
+- 0: "w" down to 182 Hz (golden 227 Hz at the same point), "i" reaches the same 361 Hz; the third version also 10 dB quieter on "w".
+- 2: back to the first-round clip; a second one stretches only the steady "o" (0.022 s, 5x) with a dip of 2-3 st.
+The rule about steady middles a fourth time; also: a short vowel next to a stretched consonant loses its identity. Verdicts: open.

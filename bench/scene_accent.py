@@ -19,7 +19,7 @@ A = {
  45: dict(cuts=N[45], fix={(10, 2): 3.62}, ends={8: 1.74, 9: 2.32, 16: 3.67}, notes="po:-1 gro:0>3 ził:1>-1 mi:-1 pię:0>3.5 ścią:1>-1.5 i:-1 krzy:0>3 knął:0>-4 chło:1>6.5 pcze:-1>-4 bę:0>5 dziesz:1>-2 się:0 sma:0 żył:0 pie:1>6 kle:-1>-6",
           dur=[(.955, .995, 1.5), (1.622, 1.65, 1.8), (2.233, 2.255, 2.6), (2.423, 2.453, 1.6), (2.468, 2.52, 1.6), (2.53, 2.585, 1.9), (2.663, 2.685, 2.), (2.70, 2.73, 1.6), (3.58, 3.623, 2.2), (3.783, 3.82, 2.), (3.838, 3.878, 2.2)],
           gain=[(1.622, 1.65, 3), (2.15, 2.225, 8), (2.423, 2.453, 2), (2.53, 2.585, 7), (2.70, 2.73, 3), (3.55, 3.575, 4), (3.783, 3.82, 4), (3.905, 4.2, -10)]),
- 12: dict(cuts=N[12], notes="zo:-3 sta:1>7 ły:3>-1 je:0 szcze:-.5 ja:-.5 kieś:-2 cu:-2 kier:0 ki:6", dur=[(.095, .135, 1.6), (.168, .22, 2.6), (.285, .345, 1.3), (.36, .395, 3.), (.42, .47, 1.4)], gain=[(.095, .135, -2), (.168, .22, 9), (.36, .395, 3)]),
+ 12: dict(cuts=N[12], notes="zo:-3 sta:1>9 ły:6>2>-1 je:0 szcze:-.5 ja:-.5 kieś:-2 cu:-2 kier:0 ki:6", dur=[(.095, .135, 1.6), (.168, .22, 2.6), (.285, .345, 1.3), (.365, .385, 1.7), (.422, .442, 3.)], gain=[(.095, .135, -2), (.168, .22, 9), (.36, .39, 2), (.42, .445, 2)]),  # round 3: "ł" 3x and its passage into "y" stretched made "zostało"; now only the steady parts
  15: dict(cuts=N[15], notes="ja:3*1.4 nie:4>2>-3>-8 ja:1 na:3.5*1.2 wet:1 nie:1 pa:1 mię:2 tam:0 jak:-.5 on:-.5 wy:-1 glą:0*1.15 dał:-4", ends={1: .375}, dur=[(.168, .205, 2.2), (.25, .37, 1.35)], gain=[(.32, .39, -5)]),
 }
 A2 = {2: dict(cuts=N2[2], notes="no:1.5>-1>-2.5>-2>0*2.6 już:0>2.5 ó:4 sma:-1.5*1.3 a:-2 wciąż:1 jest:-.5 ja:-1*1.15 sno:-5", gaps=[(.385, .07)], dur=[(.262, .322, 2.8), (.335, .372, 1.6)])}
@@ -39,8 +39,9 @@ def joined(take, at, j, u, z, long):
     return dict(join=(take, at), notes=("no:2>1>-1.5>-1 już:-1>2" if long else "no:1.5>-.5 już:-.5>2") + " ó:3.5>2 sma:-1.5 a:-2 wciąż:1 jest:-.5 ja:-1 sno:-5", dur=d, gaps=[(z, .04)] if long else [], gain=[(j[0] - .02, u[1], 6)])  # "ju" is the quietest part of the new take
 J = {"jano": ("learn/noj3/vc-out/0002-jano-0.wav", 1.565, (.255, .285), (.305, .342), .425), "ano": ("learn/noj3/vc-out/0002-ano-0.wav", .64, (.245, .30), (.315, .347), .45)}
 X = {f"noj-{n}{'-long' if g else ''}": {2: joined(*v, g)} for n, v in J.items() for g in (0, 1)}  # not whole scenes: single clips to choose from
-A[2], A3[2] = joined(*J["jano"], 0), joined(*J["jano"], 1)  # chosen by the measured "o"
-SETS = {"acc": A, "acc2": A2, "acc3": A3}  # acc3 = the long "Nooo" from the new take
+# round 3 (23:25): both joined versions are bad, the first-round one (above) is better: back to it; acc3 = the same with only its steady "o" longer
+A3[2] = {**A[2], "notes": "no:2>-1.5>-1 już:-1>2.5 ó:3.5>2 sma:-1.5 a:-2 wciąż:1 jest:-.5 ja:-1 sno:-5", "dur": [(.078, .1, 5.), *A[2]["dur"][1:]]}
+SETS = {"acc": A, "acc2": A2, "acc3": A3}  # acc3 = the longer "o"
 
 
 def prep(i, a):

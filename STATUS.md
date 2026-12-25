@@ -211,4 +211,5 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-25 21:20 Owner: the fall at the end of a word may be what signals stress, plus the pause after it. Test: "powinna" stressed by 7 single means (`bench/stress_means.py`), top of `listen/fragmenty`. WAITING.
 - 2026-12-25 21:45 Third round on `listen/fragmenty` (44, 45, 2, 15, 17 + stress by slowing). WAITING. Idea next: new takes on jmpc for 2 (no comma) and 44, and the voice refresher against the metallic sound.
 - 2026-12-25 23:05 Line 0 golden (18 rounds with the owner). Its way of stressing tried on 44, 45, 12 (`bench/scene_accent.py`); line 2 from new takes with "Nojuż" as one
+- 2026-12-25 23:30 Round 3 on `listen/fragmenty`: 45 and 15 accepted (gold), 0/2/12 re-made, 44 waiting for a separate verdict. WAITING.
   word (owner's idea). Page `listen/fragmenty`, waiting for the owner's ear.

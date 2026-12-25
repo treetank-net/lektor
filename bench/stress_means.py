@@ -43,8 +43,10 @@ def low(h, o): return (WIN.format(h, "0>1>6", "5>3"), cons(2.5, 4.2, o), CUT, 1.
 GOLD = low(-4.5, 2.7); ENDS = ("dnia:-.5 la:-1.5 ta:-5", "dnia:-.5 la:-1.5>-4 ta:-7.5", "dnia:-.5 la:-2>-5 ta:-9.5")
 # The last "a" has a voice only at 2.475-2.515 s of the source, the rest is breath, which has no pitch to lower: the voice is made longer, the breath quieter.
 LAST, BREATH = (2.478, 2.512, 3.), ((2.512, 0), (2.545, -14), (2.62, -30))
-# nineteenth round (23:09): "maybe a slightly quieter w". ENDS[1] is the golden ending.
-ENDS = (ENDS[1],) * 3; V = [(n, *GOLD[:-1], w) for n, w in (("GOLDEN dotąd", 7), ("„w” ciut ciszej", 4), ("„w” wyraźnie ciszej", 1))]
+# nineteenth round (23:09): "w" +4 or +1 dB instead of +7: the owner hears no difference; "maybe lower, too?"
+# twentieth round (23:25): "w" lower in pitch, alone and together with less loudness. ENDS[1] is the golden ending.
+def deep(m, w): return (WIN.format(-4.5, m, "5>3"), *GOLD[1:-1], w)
+ENDS = (ENDS[1],) * 3; V = [("GOLDEN dotąd", *GOLD), ("„w” niżej", *deep("-5>-5>-3>3.5>6", 7)), ("„w” niżej i dużo ciszej", *deep("-5>-5>-3>3.5>6", -3))]
 
 
 def split(f, D, slow, s, at=(.88, (NN + A_) / 2)):

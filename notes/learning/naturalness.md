@@ -700,3 +700,7 @@ Lesson for the automat: before stretching a single sound, check its borders in t
 **Ninth round (2026-12-25 22:03).** Owner on the eighth: "long nn and longer -na" (no dip) is "almost super", but "-na" should go strongly down. So the dips
 between the two n were not chosen. New variants keep the vowel at full strength for longer (65% instead of 45% of it), so the fall is heard, and go
 310 -> 172 Hz (before), 327 -> 161 (faster), 328 -> 135 (deeper), 365 -> 121 (deepest). Verdict: open.
+
+**Tenth round (2026-12-25 22:05).** Owner: let "-na" also get quieter while it falls, because the slowing there makes it stand out that a pause belongs there;
+and a slightly weaker "win". Now "win" peaks at about 350 Hz instead of 388 and is about 3 dB quieter; "-na" loses about 11-13 dB over 0.12 s of its fall
+(two variants), or about 18 dB (the third). Verdict: open.

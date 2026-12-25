@@ -53,7 +53,7 @@ def dziadek(e, stress=True):
     u = lambda t: round(t - .1 * (t > 1.5), 4)  # the times were read with a pause of .3 s after "drzewa", now it is .2 s
     return dict(cuts=N[44].replace("/.3@", "/.2@"), notes=("wy:-1 sko:-2>-5 czy:0>4>7 łem:3>-2>-4" if stress else "wy:1 sko:.5 czy:1.5 łem:0") + " na:-1 cie:1 bie:0 zza:-1 drze:-1>3 wa:0>-5 a:0>-5 dzia:-4>2>7 dek:2>-2>-6 się:-3>-5 wściekł:10>11>12>5>-5",
                 ends={14: 2.57}, fix={(8, 4): 2.537}, cap=13., dur=[(u(a), u(b), v) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((1.20, 1.235, 3), (1.384, 1.396, 2), (1.826, 1.855, 6), (2.016, 2.038, 5), (2.60, 2.66, 3), (2.668, 2.70, -3), (2.70, 2.765, -5), (2.765, 2.80, -9), (2.80, 2.84, -16), (2.84, 3.1, -28))])
-A[44], A2[44] = dziadek(2.6), dziadek(1.5)
+A[44], A2[44] = dziadek(1.5), dziadek(2.6)  # 1.5 = GOLDEN (23:55)
 SETS = {"acc": A, "acc2": A2, "acc3": A3}  # acc3 = the longer "o"
 
 

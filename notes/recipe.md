@@ -51,3 +51,11 @@ Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's 
 - Sound borders must be read from the spectrum: the aligner's 0.05 s error is as long as the sounds themselves.
 - Never stretch the passage between two sounds, only the steady middle (watch F2): it failed three times in three words, each time heard at once by the owner.
 - A comma in the text makes the voice stop; leave it out where the words should run together ("No już", not "No, już").
+
+### Stress on the last word of a sentence (2026-12-25, one listener, line 44, accepted)
+- Bring the words before it down one after another, so that there is room to jump (here "dzia" up, "dek" and "się" down).
+- The peak is at the very START of the stressed vowel; the rest of the vowel is a deep fall (here 11-12 st above the usual voice at its start). The vowel stays short (its steady part 1.5x).
+  A long vowel that starts low puts the accent in its middle ("wścieEekł"), and a rise without a fall sounds unfinished.
+- Voiceless consonants after it die away; then a long pause (here about 1 s).
+- Do not lengthen "cz": it starts to sound like "sz". Lengthen the vowel before it, or stress by melody alone.
+- A lengthened voiced consonant can be lower and quieter instead of louder ("w" in "powinna", new golden).

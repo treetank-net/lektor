@@ -791,3 +791,5 @@ word goes up AND comes back down on the same vowel, then the pause; a rise alone
 and the fading on the hardly voiced "kł" should be severe. Cause: "e" 5x longer, starting at 159 Hz and swelling, so the accent came in the middle of the vowel.
 Now "e" starts at its top (about 223 Hz) and falls to 112 Hz, 2.6x or 1.5x in its steady part, and "kł" sinks by 5 to 28 dB. In the 1.5x version the fall is too fast for the
 pitch tracker, so only its start (221 Hz) is measured. Candidate rule: on a last closed syllable the peak is at the START of the vowel and the rest of it is the fall. Verdict: open.
+
+**Line 44 GOLDEN (2026-12-25 23:55).** Owner: the short "e" is "ideal". Saved in `learn/hand/gold/`, with 0, 2, 12, 15, 45. All six are in the scene `learn/hand/mix/acc`.

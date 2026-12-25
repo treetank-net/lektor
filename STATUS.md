@@ -217,3 +217,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-25 23:50 Line 44 with the melody the owner dictated and a 1 s pause after it. WAITING.
 - 2026-12-25 23:55 Line 44: "wściekł" now rises and falls at the end. WAITING.
 - 2026-12-25 23:58 Line 44: "wyskoczyłem" accepted; "wściEkł" re-made (peak at the start of "e", "kł" dies away). WAITING.
+- 2026-12-25 23:58 Golden: 0, 2, 12, 15, 44, 45, all in the scene `learn/hand/mix/acc`. Rules in `notes/recipe.md`. Next: an automat trial on lines nobody touched, with these rules.

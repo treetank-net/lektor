@@ -17,7 +17,7 @@ from scene_hand import D, SRC, level
 from waves import MED
 VOW, CAP = "aeiouyąęó", 7.
 N = {
- 0: "zmia:3 na:2 cza:2.5 su:1 po:1.5 win:4.5*1.3 na:1 być:0 /.1 pier:1 wsze:2.5*1.15 go:-1 dnia:-.5 la:-1.5*1.2 ta:-5",
+ 0: "zmia:3 na:2 cza:2.5 su:1 po:1.5 win:4.5*1.2 na:-3 być:-1*1.15 pier:.5 wsze:2.5*1.15 go:-1 dnia:-.5 la:-1.5*1.2 ta:-5",
  2: "no:0 /.27~.645 już:1*1.7 ó:2.5 sma:.5*1.5 a:-1 wciąż:2 jest:0 ja:-1*1.15 sno:-5",
  12: "zo:1 sta:4.5*1.15 ły:3 je:2 szcze:1 ja:0 kieś:-2 cu:-1 kier:.5 ki:5",
  14: "patrz:3 na:1 to:-2 /.25 wciąż:2 pa:0 mię:-1 ta:-2*1.25 my:-5",

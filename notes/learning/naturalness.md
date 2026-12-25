@@ -682,3 +682,5 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - My cuts were misplaced: 44 the pause came after "a" (the clip runs "drzewa a" together), 17 after "i"; 2 kept a piece of silence. Cuts that matter are now given by hand in seconds (`/.3@1.48`, `/.27~.645`).
 - He dictated melody for 44 and 45: more movement; high "chło", low "pcze", rising "bę", falling "dziesz", level "się smażył", rising "w pie", falling "kle".
 - Limit of the method: "wściekł" has only ~0.15 s of voice, so a melody hardly fits; such words need a new take, not more shaping [inference].
+- 21:41, the owner on line 0: a pause after "być" puts the stress ON "być", unnatural. So **a pause stresses the word before it**: never after a small word, never inside a group
+  ("powinna być"). Liked: up, fall, then slower; but the slowing after "być" irritates a little. Now: slightly slower "być" only, no pause.

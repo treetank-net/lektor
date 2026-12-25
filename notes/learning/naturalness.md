@@ -641,3 +641,6 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - Right guesses: sadness 78 %, anger 57, fear 56, surprise 47, joy 44. Joy and surprise are mixed up (25-32 %).
 - Fewer silences in every emotion than in neutral (0.31-0.46): emotional readings are more joined up. Single sentences say nothing about pauses as acting between sentences.
 - For film: read strength from the chart, name the emotion from text and situation, use the chart to check the name [proposal, not tested on film].
+- **Owner, 2026-12-25 19:56: nEMO emotions are synthetic**, people straining to play a given emotion on a sentence that does not call for it; not necessarily our way.
+  So the table above describes how people DEMONSTRATE an emotion. Rule: nothing from nEMO sets hills, endings, tempo or the check of an emotion's name in our clips; the "for film"
+  proposal above is withdrawn until it holds on film speech in context. The hand score and hill heights in `scene_hand.py` do not use nEMO.

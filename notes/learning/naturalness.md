@@ -825,3 +825,5 @@ melody was wanted only AFTER "sensu", "bo nie ma" should have none. One cause: t
 only the stress, the low syllable in front of it and what follows are written. Correction: "before" is not the plain model voice, as I had said, but the scene's clip with the melody
 of earlier work; the automat takes the melody from it. 28 now begins 362-433 Hz (before 360-425; round 3 269), "bo nie ma" 103-116 Hz (before 104-116; round 3 up to 152).
 Verdicts: open.
+
+Verdict on round 4 (2026-12-26 00:31): "beautiful, a very good round" (said of the round as a whole, not line by line). Clips kept in `learn/hand/auto-round4/`.

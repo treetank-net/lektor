@@ -741,3 +741,13 @@ What did not: a pause after the wrong word, tiny silences between syllables, a f
 0.04 s and then breath, which has no pitch, so lowering the notes alone was hardly audible: the voiced part is now 3x longer and the breath quieter. End of "lata"
 before: 196 -> 187 Hz; golden: 178 -> 166 Hz; a still lower one kept for comparison: 161 -> 146 Hz. Golden clip: `learn/hand/gold/0000.wav`, put into the scene
 mixes (`note`, `note2`); it ends just before the answer, nothing moved. Whether THIS ending is the one the owner meant: to be confirmed.
+
+**The golden recipe on other lines (2026-12-25 23:05, `bench/scene_accent.py`).** Owner (22:49): use what we changed in "powinna" elsewhere, "Dziadek" would gain;
+"Ja nie. Ja nawet" super, though "e" may be badly stretched; "i sześć godzin" fine; "no już" lacks a smooth passage from "o" to "j"; in the long "Nooo" a longer "u"
+and a pause between "ż" and "ó". Done:
+- 44, 45, 12: longer (and, where quiet, louder) consonants around the stressed vowel, that vowel at its own tempo and rising, lower syllable before it. Borders by eye.
+- 15: "nie" was 1.6x longer as a whole; now "n" 2.4x and "e" 1.2x.
+- 2: a pause cannot be edited into a passage, so X-Voice got "Nojuż ósma" as ONE word (owner's idea) and, for comparison, "No już" without the comma. In all 10 takes
+  that were not "Nooojuż" the voice runs through from "o" to "u" (0% unvoiced between them). So removing the comma alone was enough for that; the glued spelling adds
+  nothing measurable. Taken: `glued-1`, because it is the calmest (224-308 Hz on "no", most others go to 460-495 Hz).
+Verdicts: open.

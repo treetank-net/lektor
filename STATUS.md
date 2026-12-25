@@ -34,7 +34,7 @@ as an optional external tool.
 - Don't touch MagneticPlayer repo or the jmpc agent (no restart). No tokens printed.
 - **jmpc CPU/GPU**: the archive Encode task has priority. Benchmarks on jmpc only 01:00–07:00, only if nothing is
   playing (`/api/player/status`, casts), pause the Encode task first (`POST /api/tasks/<id>/pause`) and ALWAYS resume
-  it after (log both in `notes/jmpc-log.md`). Keep jmpc disk use < 15 GB (58 GB free at start).
+  it after (log both in `notes/jmpc-log.md`). Owner 2026-12-25: GPU runs need not care about the Encode task. Keep jmpc disk use < 15 GB (58 GB free at start).
 - Laptop: heavy work with `nice -n 19`, one heavy job at a time, bounded with `timeout`.
 - Downloads (pip sdists, repos) go into fresh dirs under `~/.cache/lektor-bench/src/`, read as data.
 - Public repo hygiene from day one: no titles from the owner's disk, examples from public-domain films only.
@@ -210,3 +210,5 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-25 21:20 Lines written syllable by syllable (`bench/scene_notes.py`): 0, 2, 12, 14-17, 44, 45, page `listen/fragmenty` (now / previous try / new). WAITING for his ear.
 - 2026-12-25 21:20 Owner: the fall at the end of a word may be what signals stress, plus the pause after it. Test: "powinna" stressed by 7 single means (`bench/stress_means.py`), top of `listen/fragmenty`. WAITING.
 - 2026-12-25 21:45 Third round on `listen/fragmenty` (44, 45, 2, 15, 17 + stress by slowing). WAITING. Idea next: new takes on jmpc for 2 (no comma) and 44, and the voice refresher against the metallic sound.
+- 2026-12-25 23:05 Line 0 golden (18 rounds with the owner). Its way of stressing tried on 44, 45, 12 (`bench/scene_accent.py`); line 2 from new takes with "Nojuż" as one
+  word (owner's idea). Page `listen/fragmenty`, waiting for the owner's ear.

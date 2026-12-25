@@ -12,8 +12,8 @@ from scene_full import T
 from scene_hand import D, nucleus
 from scene_notes import VOW, play, source
 from waves import MED
-# line: (main stress, other stressed words)
-PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("sam", ["ciekawe", "razy", "kupiliśmy"]), 41: ("sensu", ["chodził", "kościoła"])}
+# line: (main stress, other stressed words). 37 was "sam" in round 1: "I would never stress that" (owner); now the question word.
+PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("ile", ["razy", "kupiliśmy", "sam"]), 41: ("sensu", ["chodził", "kościoła"])}
 CLOSED = set("pktfsśćcxh")  # voiceless: nothing to lower or lengthen
 F, HOP = 1024, .005
 
@@ -66,7 +66,7 @@ def between(S, W, q):
     (j, _, _, a, *_), (m, _, _, b, *_) = S.syl[q], S.syl[q + 1]; return set(W[j][a + 1:b] if j == m else W[j][a + 1:] + W[m][:b])
 
 
-def recipe(i, S, W):
+def recipe(i, S, W, comma):
     main, minor = PLAN[i]; n = len(S.syl); base = np.linspace(.5, -2, n); note = [[round(float(b), 1)] for b in base]; dur, said = [], []; add = lambda r, v: r and dur.append((*r, v))
     at = {}
     for w in [main, *minor]:
@@ -78,6 +78,7 @@ def recipe(i, S, W):
     for w in minor:  # several smaller accents, 2-3 st, each with its own fall after it
         k, l = at[w]; h = 3. if W.index(w) < len(W) - 1 else 1.; note[k] = [round(base[k], 1), round(base[k] + h, 1)]
         if end(W.index(w)) and l > k: note[k], note[l] = [-1, -3], [-7.5]  # the end of a statement falls
+        elif end(W.index(w)): note[k] = [-1, -5]
         elif l > k: note[l] = [round(base[l] - 1, 1)]
     k, l = at[main]
     if k: note[k - 1] = [-2, -4.5]; add(S.steady(*S.vow[k - 1]), 2.)  # the syllable before: low and long
@@ -85,22 +86,28 @@ def recipe(i, S, W):
         for q, r in ((k - 2, -1), (k - 3, 0)):
             if q >= 0 and len(note[q]) == 1: note[q] = [r]
         note[k] = [10, 11, 12, 5, -5]; add(S.steady(*S.vow[k]), 1.5)
+    elif comma:  # before a pause ("sensu,"), round 2: no slides, both syllables clear, the stressed one longer and higher, the last one just falls; it is not lengthened ("sensuuuu")
+        if k: note[k - 1] = [-2]
+        note[k], note[l] = [5, 5], [0, -2, -5]; a, b = S.vow[k]; c = b - int(.35 * (b - a))
+        if between(S, W, k) & set("mnłlr") and (b - a) * HOP > .12: add(S.steady(a, c, True, .5), 1.7); add(S.steady(c + 1, b, True, .5), 2.2)  # the vowel and the "n" which closes its syllable
+        else: add(S.steady(a, b, True), 1.8)
     else:  # inside the sentence: from below, up at the end of the vowel; the last syllable long with a deep fall
-        note[k] = [-3, 1, 6]
+        soft = k and between(S, W, k - 1) - CLOSED - {"i"}; note[k] = [-3, 1, 6] if soft else [4, 6]  # the climb needs a voiced consonant to happen in ("win"); in a short vowel alone it blurs ("siuebie")
         if l > k: note[l] = [5, 2, -5, -8]; add(S.steady(*S.vow[l]), 2.2)
         for q in (k - 1, k):  # voiced consonants on both sides of the stressed vowel
-            if 0 <= q < len(S.cons) and not between(S, W, q) <= CLOSED | {"i"}: r = S.steady(*S.cons[q], voiced=True, most=.5); add(r, 2.6); said.append((q, r))
+            if 0 <= q < len(S.cons) and between(S, W, q) - CLOSED - {"i"}: r = S.steady(*S.cons[q], voiced=True, most=.5); stop = between(S, W, q) & set("bdg"); add(r, 1.3 if stop else 2.6); said += [] if stop else [(q, r)]  # a long "b" is heard as "m" ("siebie" -> "się mnie")
         if not any(r for _, r in said):  # nothing voiced around it: the vowel itself, as in "piekle", but not over .2 s in all
             r = S.steady(*S.vow[k], voiced=True); add(r, min(2.8, 1 + max(0, .2 - (S.vow[k][1] - S.vow[k][0]) * HOP) / (r[1] - r[0])) if r else 1)
     dur.sort(); return note, dur, said
 
 
 def one(i):
-    t = next(t for t in T if int(t[0]) == i); W = words_of(t[5]); M = source(i, t[5]); S = Sound(M, t[1], W); note, dur, said = recipe(i, S, W); k = next(q for q, r in enumerate(S.syl) if r[0] == W.index(PLAN[i][0]))
+    t = next(t for t in T if int(t[0]) == i); W = words_of(t[5]); M = source(i, t[5]); S = Sound(M, t[1], W); note, dur, said = recipe(i, S, W, PLAN[i][0] + "," in t[5].lower()); k = next(q for q, r in enumerate(S.syl) if r[0] == W.index(PLAN[i][0]))
     for r, (a, b), p in zip(S.syl, S.vow, note): print("  %-6s vowel %.3f-%.3f (aligner %.3f) %s" % (r[2], S.t[a], S.t[b], r[4], p))
     print("  stretched", [(round(a, 3), round(b, 3), v) for a, b, v in dur], "voiced consonants", said)
     fix = {(r[0], r[3]): float(S.t[a]) + .02 for r, (a, b) in zip(S.syl, S.vow)}; ends = {q: float(S.t[b]) for q, (a, b) in enumerate(S.vow)}; assert all(a < b for (_, a, _), (b, _, _) in zip(dur, dur[1:]))
-    scene_notes.CAP = 13.; play(M, t[1], t[5], " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), D / "auto" / f"{i:04d}.wav", fix=fix, dur=dur, ends=ends)
+    scene_notes.CAP = 13.; go = lambda c: play(M, t[1], t[5], " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), D / "auto" / f"{i:04d}.wav", fix=fix, dur=dur, ends=ends, ceil=c)
+    if (a := go(None)) and go(1.75) > a: go(None)  # octave slips: try a lower ceiling, keep it only if it helps (it does for him, not for her)
     if W[-1] == PLAN[i][0] and W[-1][-1] in CLOSED: print("  a voiceless end: should die away (not written yet)")
 
 

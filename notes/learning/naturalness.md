@@ -799,3 +799,14 @@ lengths and borders of sounds come from the rules alone. Compared with the plain
 What had to be fixed in the PROGRAM on the way (not in the clips): "ś" taken for a voiced sound and stretched ("siebie" became "się mnie"); a vowel looked for past the middle
 of the way to the next one ("nie ma"). A rule was missing: with only voiceless consonants around ("kupę") nothing was lengthened, so the vowel itself is, up to 0.2 s.
 Measured stressed peaks: "siebie" about 374 Hz (before 321), "kupę" 158 (105), "sam" 224 (155), "sensu" 158 (131). Verdicts: open.
+
+**Automat, round 2 (2026-12-26 00:25).** Verdicts on round 1 (one listener): "siebie" nearly "siuebie", but the stress is heard; "kupę" VERY GOOD, "wydajemy" in the same clip
+got rougher; "sam": maybe correct, "I would never stress that"; "sensu" BAD, "sensuuuu", a stylisation: wants it slower, by syllables, no slides, "sen" above "su", an ordinary
+fall at the end of the word. Changes to the rules (no clip was corrected by hand):
+- "wydajemy": the pitch marks of its "d" were read an octave up (227 Hz for 114), so half of each period was moved. A lower pitch ceiling (1.75x the clip's median) is tried
+  when there are such slips and kept if it helps. Harmonicity of "da" in dB (higher = cleaner): model 8/14, round 1 2/7, now 10/14. A likely source of other rough spots.
+- A climb inside the vowel only after a voiced consonant (the climb of "win" happens in "w"); after a voiceless one the vowel starts high at once ("sie", "ku").
+- Before a comma the last syllable is not lengthened and has no arc: stressed syllable flat and high (155 Hz), last one falls 108 -> 85 Hz. The long last syllable was a means
+  against words sticking together, which a pause does by itself.
+- "b", "d", "g" only 1.3x between vowels: a long closure with voice is a nasal to the ear (speech-to-text: "siebie" -> "się mnie").
+- 37 now stresses the question word "ile"; "sam" just falls. Verdicts: open.

@@ -219,3 +219,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-25 23:58 Line 44: "wyskoczyłem" accepted; "wściEkł" re-made (peak at the start of "e", "kł" dies away). WAITING.
 - 2026-12-25 23:58 Golden: 0, 2, 12, 15, 44, 45, all in the scene `learn/hand/mix/acc`. Rules in `notes/recipe.md`. Next: an automat trial on lines nobody touched, with these rules.
 - 2026-12-26 00:05 The owner: the report was a metaphor, NO report needed; what matters is what they hear. First automat trial on 28, 31, 37, 41 (`bench/auto_stress.py`), on `listen/fragmenty`. WAITING.
+- 2026-12-26 00:25 Automat round 2 on the same four lines, rules changed after the verdicts. WAITING.

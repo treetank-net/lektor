@@ -4,9 +4,10 @@ from scene_full import B, T
 O = B / "listen/fragmenty"; assert not (O / "index.html").exists() or "Krótkie fragmenty" in (O / "index.html").read_text(); O.mkdir(exist_ok=True)
 for n in ("now", "note", "note2", "acc", "acc2", "acc3", "auto"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
 W = []
-A = [("acc", "przed"), ("auto", "automat")]
-F = [("Ty chyba narzekasz…", 123.6, 126.5, "Główny akcent: „siebie”.", A), ("Co roku wydajemy…", 147.8, 150.55, "Główny akcent: „kupę”.", A),
-     ("Ciekawe, ile razy…", 163.4, 166.4, "Główny akcent na końcu: „sam”.", A), ("Bo nie ma sensu…", 212.9, 216.4, "Główny akcent: „sensu”.", A)]
+A = [("acc", "przed"), ("auto-round1", "automat 1"), ("auto", "automat 2")]
+F = [("Bo nie ma sensu…", 212.9, 216.4, "Wolniej, sylabami: „sen” wyżej, „su” niżej i krótkie, zwykły spadek na końcu.", A),
+     ("Ty chyba narzekasz…", 123.6, 126.5, "„sie” od razu wysoko, bez wjazdu od dołu.", A), ("Co roku wydajemy…", 147.8, 150.55, "Naprawiony dźwięk w „wydajemy”, „kupę” bez zmian.", A),
+     ("Ciekawe, ile razy…", 163.4, 166.4, "Akcent na „ile” zamiast na „sam”.", A)]
 h = "".join(f"<section><h2>{t}</h2><p>{w}</p><p>" + "".join(f'<button data-w="{f}.wav">▶ {n}</button> ' for f, n in V) + f"</p><p class='s'>{y}</p></section>" for t, w, y, V in W)
 for t, a, b, why, V in F:
     say = "<br>".join(html.escape(x[5]) for x in T if x[2] >= a - .1 and x[2] < b - .2)

@@ -782,3 +782,7 @@ word of a sentence. A long "cz" starts to sound like "sz": do not stretch it (th
 melody. Done: "dzia" up to 165 Hz, "się" 98 -> 83, "wściekł" 156 -> 201 Hz, then about 1.05 s of silence (below -32 dB) before "Pogroził mi" (44 starts 0.35 s earlier,
 45 0.2 s later). Two versions, "wyskoczyłem" with and without the melody. Speech-to-text hears the right words in both. Verdict: open.
 Candidate rule for the automat: an affricate is a closure plus a hiss, so longer hiss changes the sound; stretch voiced consonants, not "cz".
+
+**Round 6 on line 44 (2026-12-25 23:45).** Owner on round 5: "comical with this stress, in a good sense"; the very end of "wściekł" should go down, "the way we end words
+and sentences". Now "e" rises 159 -> 212 Hz over 0.09 s and falls to about 95 Hz over 0.1 s ("e" about 5x longer, only its steady part). Candidate rule: a stressed last
+word goes up AND comes back down on the same vowel, then the pause; a rise alone sounds unfinished. Verdict: open.

@@ -47,10 +47,10 @@ A3[2] = {**A[2], "notes": "no:2>-1.5>-1 już:-1>2.5 ó:3.5>2 sma:-1.5 a:-2 wcią
 # "wysko" longer instead. The owner doubts that "wyskoczyłem" should be stressed at all: acc = stressed by melody, acc2 = not stressed.
 def dziadek(stress):
     d = ([(.225, .245, 3.6), (.396, .412, 1.5)] if stress else []) + [(1.20, 1.225, 1.6), (1.384, 1.396, 2.), (1.785, 1.80, 4.), (1.826, 1.855, 2.8), (1.875, 1.895, 1.6), (1.955, 1.985, 1.8),
-         (2.016, 2.038, 2.6), (2.06, 2.085, 2.2), (2.30, 2.325, 1.6), (2.41, 2.48, 1.3), (2.63, 2.67, 3.6)]
+         (2.016, 2.038, 2.6), (2.06, 2.085, 2.2), (2.30, 2.325, 1.6), (2.41, 2.48, 1.3), (2.63, 2.652, 4.5), (2.653, 2.68, 5.5)]
     u = lambda t: round(t - .1 * (t > 1.5), 4)  # the times were read with a pause of .3 s after "drzewa", now it is .2 s
-    return dict(cuts=N[44].replace("/.3@", "/.2@"), notes=("wy:-1 sko:-2>-5 czy:0>4>7 łem:3>-2>-4" if stress else "wy:1 sko:.5 czy:1.5 łem:0") + " na:-1 cie:1 bie:0 zza:-1 drze:-1>3 wa:0>-5 a:0>-5 dzia:-4>2>7 dek:2>-2>-6 się:-3>-5 wściekł:2>9>13",
-                ends={14: 2.57}, cap=13., dur=[(u(a), u(b), v) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((1.20, 1.235, 3), (1.384, 1.396, 2), (1.826, 1.855, 6), (2.016, 2.038, 5), (2.60, 2.69, 3))])
+    return dict(cuts=N[44].replace("/.3@", "/.2@"), notes=("wy:-1 sko:-2>-5 czy:0>4>7 łem:3>-2>-4" if stress else "wy:1 sko:.5 czy:1.5 łem:0") + " na:-1 cie:1 bie:0 zza:-1 drze:-1>3 wa:0>-5 a:0>-5 dzia:-4>2>7 dek:2>-2>-6 się:-3>-5 wściekł:3>4>6>13>-4",
+                ends={14: 2.57}, fix={(8, 4): 2.537}, cap=13., dur=[(u(a), u(b), v) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((1.20, 1.235, 3), (1.384, 1.396, 2), (1.826, 1.855, 6), (2.016, 2.038, 5), (2.60, 2.69, 3))])
 A[44], A2[44] = dziadek(True), dziadek(False)
 SETS = {"acc": A, "acc2": A2, "acc3": A3}  # acc3 = the longer "o"
 

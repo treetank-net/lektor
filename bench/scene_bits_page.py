@@ -4,8 +4,8 @@ from scene_full import B, T
 O = B / "listen/fragmenty"; assert not (O / "index.html").exists() or "Krótkie fragmenty" in (O / "index.html").read_text(); O.mkdir(exist_ok=True)
 for n in ("now", "note", "note2", "acc", "acc2", "acc3"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
 W = []
-F = [("Dziadek", 222.1, 227.6, "„a” w dół, „dzia” w górę, „dek” i „się” w dół, „wściekł” mocno w górę i długa pauza. Wersje różnią się tylko słowem „wyskoczyłem”. „Cz” nie jest wydłużone.",
-      [("acc", "„wyskoczyłem” z akcentem melodią"), ("acc2", "„wyskoczyłem” bez akcentu"), ("acc-round4", "poprzednia")])]
+F = [("Dziadek", 222.1, 227.6, "„Wściekł” idzie w górę i na samym końcu opada. Reszta bez zmian.",
+      [("acc", "z akcentem na „wyskoczyłem”"), ("acc2", "bez akcentu na „wyskoczyłem”"), ("acc-round5", "poprzednia z akcentem"), ("acc2-round5", "poprzednia bez akcentu")])]
 h = "".join(f"<section><h2>{t}</h2><p>{w}</p><p>" + "".join(f'<button data-w="{f}.wav">▶ {n}</button> ' for f, n in V) + f"</p><p class='s'>{y}</p></section>" for t, w, y, V in W)
 for t, a, b, why, V in F:
     say = "<br>".join(html.escape(x[5]) for x in T if x[2] >= a - .1 and x[2] < b - .2)

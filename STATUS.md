@@ -215,3 +215,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-25 23:30 Round 3 on `listen/fragmenty`: 45 and 15 accepted (gold), 0/2/12 re-made, 44 waiting for a separate verdict. WAITING.
 - 2026-12-25 23:45 Golden: 0 (new), 2, 12, 15, 45. Line 44 in two stronger versions on `listen/fragmenty`. WAITING.
 - 2026-12-25 23:50 Line 44 with the melody the owner dictated and a 1 s pause after it. WAITING.
+- 2026-12-25 23:55 Line 44: "wściekł" now rises and falls at the end. WAITING.

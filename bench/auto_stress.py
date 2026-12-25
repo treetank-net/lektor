@@ -13,7 +13,8 @@ from scene_hand import D, nucleus
 from scene_notes import VOW, play, source
 from waves import MED
 # line: (main stress, other stressed words). 37 was "sam" in round 1: "I would never stress that" (owner); now the question word.
-PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("ile", ["razy", "kupiliśmy", "sam"]), 41: ("sensu", ["chodził", "kościoła"])}
+PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("razy", ["kupiliśmy", "sam"]), 41: ("sensu", ["nie", "chodził", "kościoła"])}
+GROUP = {37: "ile"}  # said in one breath with the main word, both high: "ile razy" (owner, round 3)
 CLOSED = set("pktfsśćcxh")  # voiceless: nothing to lower or lengthen
 F, HOP = 1024, .005
 
@@ -67,7 +68,9 @@ def between(S, W, q):
 
 
 def recipe(i, S, W, comma):
-    main, minor = PLAN[i]; n = len(S.syl); base = np.linspace(.5, -2, n); note = [[round(float(b), 1)] for b in base]; dur, said = [], []; add = lambda r, v: r and dur.append((*r, v))
+    main, minor = PLAN[i]; n = len(S.syl); base = np.linspace(.5, -2, n)
+    if comma: q = max(k for k, r in enumerate(S.syl) if r[0] == W.index(main)) + 1; base = np.r_[np.linspace(1, 0, q), np.linspace(1, -2, n - q)]  # every clause starts high again (round 3: "the rest has no melody")
+    note = [[round(float(b), 1)] for b in base]; dur, said = [], []; add = lambda r, v: r and dur.append((*r, v))
     at = {}
     for w in [main, *minor]:
         j = W.index(w); s = pl_syllables(w); own = [k for k, r in enumerate(S.syl) if r[0] == j]; v = nucleus(w)[0]
@@ -76,8 +79,8 @@ def recipe(i, S, W, comma):
         at[w] = own_st, own[-1]
     end = lambda j: j == len(W) - 1
     for w in minor:  # several smaller accents, 2-3 st, each with its own fall after it
-        k, l = at[w]; h = 3. if W.index(w) < len(W) - 1 else 1.; note[k] = [round(base[k], 1), round(base[k] + h, 1)]
-        if end(W.index(w)) and l > k: note[k], note[l] = [-1, -3], [-7.5]  # the end of a statement falls
+        k, l = at[w]; h = (4.5 if comma else 3.5) if W.index(w) < len(W) - 1 else 1.; note[k] = [round(base[k], 1), round(base[k] + h, 1)]
+        if end(W.index(w)) and l > k: note[k], note[l] = [3.5, 0] if comma else [-1, -3], [-7.5]  # the end of a statement falls
         elif end(W.index(w)): note[k] = [-1, -5]
         elif l > k: note[l] = [round(base[l] - 1, 1)]
     k, l = at[main]
@@ -93,11 +96,14 @@ def recipe(i, S, W, comma):
         else: add(S.steady(a, b, True), 1.8)
     else:  # inside the sentence: from below, up at the end of the vowel; the last syllable long with a deep fall
         soft = k and between(S, W, k - 1) - CLOSED - {"i"}; note[k] = [-3, 1, 6] if soft else [4, 6]  # the climb needs a voiced consonant to happen in ("win"); in a short vowel alone it blurs ("siuebie")
-        if l > k: note[l] = [5, 2, -5, -8]; add(S.steady(*S.vow[l]), 2.2)
+        if l > k: note[l] = [4.5, 1, round(base[min(l + 1, n - 1)] - 1.5, 1)]; add(S.steady(*S.vow[l]), 1.4)  # down to where the next word starts; the dive to -8 with a 2.2x vowel was heard as a break after the word
         for q in (k - 1, k):  # voiced consonants on both sides of the stressed vowel
-            if 0 <= q < len(S.cons) and between(S, W, q) - CLOSED - {"i"}: r = S.steady(*S.cons[q], voiced=True, most=.5); stop = between(S, W, q) & set("bdg"); add(r, 1.3 if stop else 2.6); said += [] if stop else [(q, r)]  # a long "b" is heard as "m" ("siebie" -> "się mnie")
+            if 0 <= q < len(S.cons) and between(S, W, q) - CLOSED - {"i"}: r = S.steady(*S.cons[q], voiced=True, most=.5); stop = between(S, W, q) & set("bdgr"); add(r, 1.3 if stop else 2.6); said += [] if stop else [(q, r)]  # a long "b" is heard as "m" ("siebie" -> "się mnie")
         if not any(r for _, r in said):  # nothing voiced around it: the vowel itself, as in "piekle", but not over .2 s in all
             r = S.steady(*S.vow[k], voiced=True); add(r, min(2.8, 1 + max(0, .2 - (S.vow[k][1] - S.vow[k][0]) * HOP) / (r[1] - r[0])) if r else 1)
+    if i in GROUP:
+        o = [q for q, r in enumerate(S.syl) if r[0] == W.index(GROUP[i])]; dur[:] = [d for d in dur if not any(S.t[S.vow[q][0]] <= d[0] <= S.t[S.vow[q][1]] for q in o)]; note[k] = [5, 6.5]
+        note[o[0]] = [3.5, 4.5]; [note.__setitem__(q, [3.]) for q in o[1:]]; note[o[0] - 1] = [-1, -3]
     dur.sort(); return note, dur, said
 
 

@@ -810,3 +810,12 @@ fall at the end of the word. Changes to the rules (no clip was corrected by hand
   against words sticking together, which a pause does by itself.
 - "b", "d", "g" only 1.3x between vowels: a long closure with voice is a nasal to the ear (speech-to-text: "siebie" -> "się mnie").
 - 37 now stresses the question word "ile"; "sam" just falls. Verdicts: open.
+
+**Automat, round 3 (2026-12-26 00:35).** Verdicts on round 2 (one listener): "sensu" better, but the rest of its sentence has no melody; stresses "even good", but there seem to
+be short breaks after the stressed word (I read this as unwanted; to be confirmed); "ile RAzy" as a whole rather than "ile". Changes to the rules:
+- Every clause starts high again, and smaller accents after a comma are 4.5 st (3.5 elsewhere, were 3): "nie" 152 Hz, "chodził" 158, "kościoła" 128 -> 70.
+- After a stress inside a sentence the last syllable falls only to where the next word begins (it dived to -8 st) and is 1.4x longer, not 2.2x.
+- Two words said as a group are both high, with no fall between them ("ile razy" 135 -> 165 Hz). Which words form a group is still decided by hand from the text.
+Verdicts: open.
+**Octave slips in the whole scene** (`bench/octave_slips.py`, model clips): 19 lines have at least 3 pitch marks more than 1.65x above their surroundings; most have 3-13, line 6
+has 57 of 435 (it may be a real wide melody there, not checked). A candidate cause of rough spots in lines changed by hand earlier. Not repaired, no accepted clip touched.

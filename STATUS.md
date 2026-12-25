@@ -221,3 +221,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-26 00:05 The owner: the report was a metaphor, NO report needed; what matters is what they hear. First automat trial on 28, 31, 37, 41 (`bench/auto_stress.py`), on `listen/fragmenty`. WAITING.
 - 2026-12-26 00:25 Automat round 2 on the same four lines, rules changed after the verdicts. WAITING.
 - 2026-12-26 00:35 Automat round 3 on `listen/fragmenty`; the owner stopped for the night. NEXT: their verdict on round 3 (are the short breaks after the stressed word gone, were they unwanted?), then octave slips in other lines, then the automat on more lines. Nothing running.
+- 2026-12-26 00:45 Automat round 4: the melody before the stress is kept. The owner is off for the night, verdict tomorrow. Nothing running.

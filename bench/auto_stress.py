@@ -13,7 +13,7 @@ from scene_hand import D, nucleus
 from scene_notes import VOW, play, source
 from waves import MED
 # line: (main stress, other stressed words). 37 was "sam" in round 1: "I would never stress that" (owner); now the question word.
-PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("razy", ["kupiliśmy", "sam"]), 41: ("sensu", ["nie", "chodził", "kościoła"])}
+PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("razy", ["kupiliśmy", "sam"]), 41: ("sensu", ["chodził", "kościoła"])}
 GROUP = {37: "ile"}  # said in one breath with the main word, both high: "ile razy" (owner, round 3)
 CLOSED = set("pktfsśćcxh")  # voiceless: nothing to lower or lengthen
 F, HOP = 1024, .005
@@ -104,6 +104,9 @@ def recipe(i, S, W, comma):
     if i in GROUP:
         o = [q for q, r in enumerate(S.syl) if r[0] == W.index(GROUP[i])]; dur[:] = [d for d in dur if not any(S.t[S.vow[q][0]] <= d[0] <= S.t[S.vow[q][1]] for q in o)]; note[k] = [5, 6.5]
         note[o[0]] = [3.5, 4.5]; [note.__setitem__(q, [3.]) for q in o[1:]]; note[o[0] - 1] = [-1, -3]
+    first = (o[0] if i in GROUP else k) - (0 if comma else 1)  # round 4: everything before the stress (and the low syllable in front of it) keeps the model's own melody
+    for q in range(max(first, 0)): note[q] = [float("nan")]
+    if comma and k: dur[:] = [d for d in dur if d[0] >= S.t[S.vow[k][0]]]
     dur.sort(); return note, dur, said
 
 
@@ -112,7 +115,8 @@ def one(i):
     for r, (a, b), p in zip(S.syl, S.vow, note): print("  %-6s vowel %.3f-%.3f (aligner %.3f) %s" % (r[2], S.t[a], S.t[b], r[4], p))
     print("  stretched", [(round(a, 3), round(b, 3), v) for a, b, v in dur], "voiced consonants", said)
     fix = {(r[0], r[3]): float(S.t[a]) + .02 for r, (a, b) in zip(S.syl, S.vow)}; ends = {q: float(S.t[b]) for q, (a, b) in enumerate(S.vow)}; assert all(a < b for (_, a, _), (b, _, _) in zip(dur, dur[1:]))
-    scene_notes.CAP = 13.; go = lambda c: play(M, t[1], t[5], " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), D / "auto" / f"{i:04d}.wav", fix=fix, dur=dur, ends=ends, ceil=c)
+    R = parselmouth.Sound(str(D / "acc" / f"{i:04d}.wav")).convert_to_mono(); print("  same timing as the scene's clip: %.3f %.3f s" % (R.xmax, M.xmax)); assert abs(R.xmax - M.xmax) < .02  # the melody the owner knows as "before"
+    scene_notes.CAP = 13.; go = lambda c: play(M, t[1], t[5], " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), D / "auto" / f"{i:04d}.wav", fix=fix, dur=dur, ends=ends, ceil=c, ref=R)
     if (a := go(None)) and go(1.75) > a: go(None)  # octave slips: try a lower ceiling, keep it only if it helps (it does for him, not for her)
     if W[-1] == PLAN[i][0] and W[-1][-1] in CLOSED: print("  a voiceless end: should die away (not written yet)")
 

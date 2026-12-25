@@ -819,3 +819,9 @@ be short breaks after the stressed word (I read this as unwanted; to be confirme
 Verdicts: open.
 **Octave slips in the whole scene** (`bench/octave_slips.py`, model clips): 19 lines have at least 3 pitch marks more than 1.65x above their surroundings; most have 3-13, line 6
 has 57 of 435 (it may be a real wide melody there, not checked). A candidate cause of rough spots in lines changed by hand earlier. Not repaired, no accepted clip touched.
+
+**Automat, round 4 (2026-12-26 00:45).** Owner on round 3: "before" of 28 has a nice melody, it begins high as if "ty" were stressed too, and the automat lost it; in 41 the
+melody was wanted only AFTER "sensu", "bo nie ma" should have none. One cause: the automat rewrote whole sentences. New rule: EVERYTHING BEFORE THE STRESS KEEPS ITS MELODY,
+only the stress, the low syllable in front of it and what follows are written. Correction: "before" is not the plain model voice, as I had said, but the scene's clip with the melody
+of earlier work; the automat takes the melody from it. 28 now begins 362-433 Hz (before 360-425; round 3 269), "bo nie ma" 103-116 Hz (before 104-116; round 3 up to 152).
+Verdicts: open.

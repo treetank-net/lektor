@@ -58,7 +58,7 @@ def pause(M, L, j, s, trim):
     return parselmouth.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
 
 
-def play(M, who, text, notes, out, fix=None, dur=(), ends=None, slow=1., ceil=None):
+def play(M, who, text, notes, out, fix=None, dur=(), ends=None, slow=1., ceil=None, ref=None):
     """fix = {(word, letter): time} corrects the aligner by hand; dur = [(from, to, stretch)] on top of the notes, for single sounds, in the clip's own time;
     ends = {syllable number: time} where its melody ends, if earlier than the syllable; slow = the whole line that much longer;
     ceil = highest pitch of this clip, times its median: a "d" read an octave up makes the voice rough."""
@@ -83,6 +83,9 @@ def play(M, who, text, notes, out, fix=None, dur=(), ends=None, slow=1., ceil=No
         X += [t] if len(r[1]) == 1 else list(np.linspace(max(t - .05, a), max(b - .02, t + .04), len(r[1]))); Y += r[1]
     for i in range(1, len(X)): X[i] = max(X[i], X[i - 1] + .02)
     X, Y = np.array(X), np.array(Y); own = np.array([np.median(c[np.abs(g - x) < .03]) if (np.abs(g - x) < .03).any() else np.interp(x, g, c) for x in X])
+    if np.isnan(Y).any():  # the note "nan": the melody stays as it was, in this clip or in `ref`, another version of it with the same timing
+        q = (ref or M).to_pitch_ac(time_step=.005, pitch_floor=60.01, pitch_ceiling=top if who == "S1" else 2.6 * med); a, b = q.xs(), q.selected_array["frequency"]; a, b = a[b > 0], 12 * np.log2(b[b > 0] / med)
+        Y = np.where(np.isnan(Y), [np.median(b[np.abs(a - x) < .03]) if (np.abs(a - x) < .03).any() else np.interp(x, a, b) for x in X], Y)
     x = np.arange(0, M.xmax, .005); f = lambda V: PchipInterpolator(np.r_[-.01, X, max(M.xmax, X[-1] + .01) + .01], np.r_[V[0], V, V[-1]])(x); d = np.clip(f(Y) - f(own), -CAP, CAP)
     m = call(M, "To Manipulation", .005, 60, top)
     pt = call(m, "Extract pitch tier"); new = call("Create PitchTier", "n", 0, M.xmax); lost = 0

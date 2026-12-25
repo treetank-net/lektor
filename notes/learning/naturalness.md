@@ -771,3 +771,8 @@ not heard as different; "maybe lower, too?". 2: both joined versions BAD, the fi
 The rule about steady middles a fourth time; also: a short vowel next to a stretched consonant loses its identity. Verdicts: open.
 - Speech-to-text (whisper small) on 12: round 2 "Zostało", round 3 "Zostały": it catches the same defect as the owner. On 2 it hears "No już uzma" in the first-round clip
   and "No i już uzma" with the longer "o", so the glide into "j" may still be too audible there, and "s" in "ósma" may sound voiced.
+
+**Round 4 (2026-12-25 23:35).** Verdicts on round 3 (one listener): 0 with "w" lower AND much quieter = super, new golden (so the first gain of +7 dB on "w" was not needed
+once the sound was long and low); 12 now says "zostały", accepted; 2: both fine, the first-round clip kept. 12 and 2 are in `learn/hand/gold/`.
+44: the accents are there, but would be heard better if the stressed words were more "syllabled", with consonants longer and lower as in "powinna". Two strengths made
+(`dziadek(k)`, stretches x1 and x1.5): syllable before the stress at 86-92 Hz, stressed peak 160-168 Hz, last syllable falling. Clips 3.33 / 3.57 s. Verdict: open.

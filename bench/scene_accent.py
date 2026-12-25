@@ -41,6 +41,15 @@ J = {"jano": ("learn/noj3/vc-out/0002-jano-0.wav", 1.565, (.255, .285), (.305, .
 X = {f"noj-{n}{'-long' if g else ''}": {2: joined(*v, g)} for n, v in J.items() for g in (0, 1)}  # not whole scenes: single clips to choose from
 # round 3 (23:25): both joined versions are bad, the first-round one (above) is better: back to it; acc3 = the same with only its steady "o" longer
 A3[2] = {**A[2], "notes": "no:2>-1.5>-1 już:-1>2.5 ó:3.5>2 sma:-1.5 a:-2 wciąż:1 jest:-.5 ja:-1 sno:-5", "dur": [(.078, .1, 5.), *A[2]["dur"][1:]]}
+# line 44, round 4 (23:35): accents are there, but would be heard better with the consonants of the stressed words longer and lower, as in "powinna". So: the syllable before low and
+# long, "cz", "ł", "dź", "d", "w", "ś" longer, only steady parts; the short "y" gets a bit too, or "ł" would swallow it. k = how strongly.
+def dziadek(k):
+    d = [(.225, .24, 2.6), (.285, .32, 1.6), (.335, .37, 2.4), (.396, .412, 2.2), (.42, .433, 3.4), (.525, .55, 2.2), (1.20, 1.225, 2.), (1.243, 1.27, 1.8), (1.384, 1.396, 2.6), (1.785, 1.80, 2.),
+         (1.826, 1.855, 3.2), (1.875, 1.895, 2.6), (1.955, 1.985, 1.3), (2.016, 2.038, 3.4), (2.06, 2.085, 1.8), (2.41, 2.48, 1.6), (2.505, 2.535, 1.8), (2.56, 2.58, 1.8), (2.63, 2.665, 2.6)]
+    u = lambda t: round(t - .1 * (t > 1.5), 4)  # the times were read with a pause of .3 s after "drzewa", now it is .2 s
+    return dict(cuts=N[44].replace("/.3@", "/.2@"), notes="wy:0 sko:-4.5 czy:-1>3>7 łem:3>-2>-5 na:-1 cie:1 bie:0 zza:-3 drze:-3>1>4 wa:-1>-6 a:-4 dzia:-4>1>7 dek:2>-3>-7 się:-3 wściekł:5>1>-7",
+                dur=[(u(a), u(b), 1 + k * (v - 1)) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((.335, .37, 3), (.42, .433, 4), (.525, .55, 3), (1.20, 1.27, 4), (1.384, 1.396, 3), (1.826, 1.855, 7), (1.875, 1.895, 4), (2.016, 2.038, 6), (2.41, 2.48, 3), (2.56, 2.69, 3))])
+A[44], A2[44] = dziadek(1.), dziadek(1.5)
 SETS = {"acc": A, "acc2": A2, "acc3": A3}  # acc3 = the longer "o"
 
 

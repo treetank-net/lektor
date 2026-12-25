@@ -3,10 +3,9 @@ import html, shutil
 from scene_full import B, T
 O = B / "listen/fragmenty"; assert not (O / "index.html").exists() or "Krótkie fragmenty" in (O / "index.html").read_text(); O.mkdir(exist_ok=True)
 for n in ("now", "note", "note2", "acc", "acc2", "acc3"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
-W = [("Powinna: niższe „w”", "„W” schodzi niżej, „i” wskakuje tak samo wysoko jak dotąd.", "Zmiana czasu powinna być pierwszego dnia lata.", [("akcent-0", "GOLDEN dotąd"), ("akcent-1", "„w” niżej"), ("akcent-2", "„w” niżej i dużo ciszej")])]
-F = [("Cukierki", 42.1, 45.0, "Wróciło „ły”, a „sta” jest jeszcze wyżej.", [("acc-round2", "„zostało”"), ("acc", "nowa")]),
-     ("No już ósma", 18.4, 20.95, "Powrót do poprzedniej. Druga ma dłuższe tylko czyste „o”, bez przejścia w „j”.", [("acc", "poprzednia"), ("acc3", "dłuższe „o”")]),
-     ("Dziadek", 222.4, 226.0, "Akcenty jak w „powinna”: „wyskoCZYłem”, „DZIAdek”.", [("note", "stara"), ("acc", "nowa")])]
+W = []
+F = [("Dziadek", 222.4, 226.25, "„wyskoCZYłem”, „DZIAdek”, „WŚCIEKŁ”: dłuższe i niższe spółgłoski, wcześniejsza sylaba nisko, ostatnia mocno w dół.", [("acc-round3", "poprzednia"), ("acc", "mocniej"), ("acc2", "najmocniej")]),
+     ("Dziadek razem z piekłem", 222.4, 230.8, "Cała wypowiedź.", [("acc", "mocniej"), ("acc2", "najmocniej")])]
 h = "".join(f"<section><h2>{t}</h2><p>{w}</p><p>" + "".join(f'<button data-w="{f}.wav">▶ {n}</button> ' for f, n in V) + f"</p><p class='s'>{y}</p></section>" for t, w, y, V in W)
 for t, a, b, why, V in F:
     say = "<br>".join(html.escape(x[5]) for x in T if x[2] >= a - .1 and x[2] < b - .2)

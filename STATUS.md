@@ -213,3 +213,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-25 23:05 Line 0 golden (18 rounds with the owner). Its way of stressing tried on 44, 45, 12 (`bench/scene_accent.py`); line 2 from new takes with "Nojuż" as one
   word (owner's idea). Page `listen/fragmenty`, waiting for the owner's ear.
 - 2026-12-25 23:30 Round 3 on `listen/fragmenty`: 45 and 15 accepted (gold), 0/2/12 re-made, 44 waiting for a separate verdict. WAITING.
+- 2026-12-25 23:45 Golden: 0 (new), 2, 12, 15, 45. Line 44 in two stronger versions on `listen/fragmenty`. WAITING.

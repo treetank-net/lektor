@@ -45,6 +45,7 @@ GOLD = low(-4.5, 2.7); ENDS = ("dnia:-.5 la:-1.5 ta:-5", "dnia:-.5 la:-1.5>-4 ta
 LAST, BREATH = (2.478, 2.512, 3.), ((2.512, 0), (2.545, -14), (2.62, -30))
 # nineteenth round (23:09): "w" +4 or +1 dB instead of +7: the owner hears no difference; "maybe lower, too?"
 # twentieth round (23:25): "w" lower in pitch, alone and together with less loudness. ENDS[1] is the golden ending.
+# 23:35: the third one (lower and much quieter "w") is "super": the NEW GOLDEN, in learn/hand/gold.
 def deep(m, w): return (WIN.format(-4.5, m, "5>3"), *GOLD[1:-1], w)
 ENDS = (ENDS[1],) * 3; V = [("GOLDEN dotąd", *GOLD), ("„w” niżej", *deep("-5>-5>-3>3.5>6", 7)), ("„w” niżej i dużo ciszej", *deep("-5>-5>-3>3.5>6", -3))]
 

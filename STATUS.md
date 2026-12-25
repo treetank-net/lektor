@@ -209,3 +209,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-25 20:45 Lines directed after his notes (0, 1, 2, 3, 12, 14-18, 44, 45), `bench/scene_directed.py`, page `listen/fragmenty`. Keep 50 and 51 from "mine". WAITING for his ear.
 - 2026-12-25 21:20 Lines written syllable by syllable (`bench/scene_notes.py`): 0, 2, 12, 14-17, 44, 45, page `listen/fragmenty` (now / previous try / new). WAITING for his ear.
 - 2026-12-25 21:20 Owner: the fall at the end of a word may be what signals stress, plus the pause after it. Test: "powinna" stressed by 7 single means (`bench/stress_means.py`), top of `listen/fragmenty`. WAITING.
+- 2026-12-25 21:45 Third round on `listen/fragmenty` (44, 45, 2, 15, 17 + stress by slowing). WAITING. Idea next: new takes on jmpc for 2 (no comma) and 44, and the voice refresher against the metallic sound.

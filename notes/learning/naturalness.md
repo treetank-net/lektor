@@ -673,3 +673,12 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
   In 44 the chosen take has almost no voice in "wściekł"; replaced by take 0043-one-2 of the same speech.
 - New way: the whole line written syllable by syllable as one line (`sma:2.5 żył:.5 /.2 pie:3.5*1.35 kle:-4`), peaks 2 to 5 st. The clip keeps its own fine movement.
   To make room, lines 15, 45, 47 start 0.2 to 0.55 s later. Not yet heard.
+
+## Third round: height, fall, pause (2026-12-25 21:33, one listener)
+
+- "powinna" by one means at a time: no stress ok, only up ok, only the fall on "-na" ok but hardly noticeable (4 st, maybe too small), **every version with a pause after the stressed word irritates**.
+  His idea: slowing the FOLLOWING words may matter more. This narrows his earlier "pauses alone can stress": a pause belongs between clauses or sentences, not after a stressed word.
+- New line 0 better stressed; 12 ok except a metallic voice (likely from moving the pitch; not checked).
+- My cuts were misplaced: 44 the pause came after "a" (the clip runs "drzewa a" together), 17 after "i"; 2 kept a piece of silence. Cuts that matter are now given by hand in seconds (`/.3@1.48`, `/.27~.645`).
+- He dictated melody for 44 and 45: more movement; high "chło", low "pcze", rising "bę", falling "dziesz", level "się smażył", rising "w pie", falling "kle".
+- Limit of the method: "wściekł" has only ~0.15 s of voice, so a melody hardly fits; such words need a new take, not more shaping [inference].

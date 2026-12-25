@@ -58,8 +58,9 @@ def pause(M, L, j, s, trim):
     return parselmouth.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
 
 
-def play(M, who, text, notes, out, fix=None, dur=()):
-    """fix = {(word, letter): time} corrects the aligner by hand; dur = [(from, to, stretch)] on top of the notes, for single sounds, in the clip's own time."""
+def play(M, who, text, notes, out, fix=None, dur=(), ends=None):
+    """fix = {(word, letter): time} corrects the aligner by hand; dur = [(from, to, stretch)] on top of the notes, for single sounds, in the clip's own time;
+    ends = {syllable number: time} where its melody ends, if earlier than the syllable."""
     W, R, med, sr = words_of(text), parse(notes), MED[who, 1], int(M.sampling_frequency); lv = level(M.values[0], sr)
     P = []  # word, letter of the vowel, first letter
     for j, w in enumerate(W):
@@ -75,7 +76,7 @@ def play(M, who, text, notes, out, fix=None, dur=()):
     f0 = M.to_pitch_ac(time_step=.005, pitch_floor=60.01, pitch_ceiling=top); t0, h0 = f0.xs(), f0.selected_array["frequency"]; k = h0 > 0; t0, h0 = t0[k], 12 * np.log2(h0[k] / med)
     h1 = np.array([np.median(h0[np.abs(t0 - t) < .05]) for t in t0]); k = np.abs(h0 - h1) < 4; g = np.arange(0, M.xmax, .005); c = np.interp(g, t0[k], np.array([h0[k][np.abs(t0[k] - t) < .025].mean() for t in t0[k]]))
     tv = [L[j][n] for j, n, _, _ in P]; ts = [L[j][n] for j, _, n, _ in P]; e = [min(b, a + .45) for a, b in zip(ts, ts[1:] + [max(t0[-1], tv[-1] + .08)])]
-    X, Y = [], []
+    X, Y, e0 = [], [], e; e = [(ends or {}).get(i, v) for i, v in enumerate(e)]
     for t, a, b, r in zip(tv, ts, e, R):
         X += [t] if len(r[1]) == 1 else list(np.linspace(max(t - .05, a), max(b - .02, t + .04), len(r[1]))); Y += r[1]
     for i in range(1, len(X)): X[i] = max(X[i], X[i - 1] + .02)
@@ -88,7 +89,7 @@ def play(M, who, text, notes, out, fix=None, dur=()):
         if abs(st - s0) > 4: st = s0; lost += 1  # a slip of the tracker: take the smooth melody
         call(new, "Add point", t, med * 2 ** ((st + np.interp(t, x, d)) / 12))
     call([m, new], "Replace pitch tier"); dt = call("Create DurationTier", "d", 0, M.xmax); n = 0
-    for a, b, r in zip(ts, e, R):
+    for a, b, r in zip(ts, e0, R):
         if r[2] != 1:
             for q, v in ((a, 1), (a + .015, r[2]), (b - .015, r[2]), (b, 1)): call(dt, "Add point", max(float(q), 1e-4), v); n += 1
     for a, b, v in dur:

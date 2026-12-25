@@ -20,21 +20,25 @@ DUR = [(I, NN - .001, 1.6), (NN, A_ - .001, 2.6), (A_, B_, 2.6)]
 LONG = "po:-1.5 win:3>7 na:{} " + TAIL
 # ninth round (22:03): "long nn and longer -na" is "almost super", but "-na" should go strongly down. The fall was partly lost because the vowel was already fading.
 # tenth round (22:05): quieter along with the fall (the slowing there sounds like a place for a pause), and a slightly weaker "win".
-# (name, notes, dB added on "wi", dB added on "nn", loudness of "a" as (share of it, dB))
-WEAK, SINK, SINK2 = "po:-1 win:2.5>5 na:{} " + TAIL, ((.15, 0), (.4, -6), (.7, -14), (.9, -40)), ((.05, 0), (.3, -9), (.55, -18), (.8, -40))
-V = [("poprzednia („-na” spada głębiej)", LONG.format("6>4>-5>-11"), 4, 4, ((.65, 0), (.9, -9), (1, -40))), ("spada szybciej i cichnie, słabsze „win”", WEAK.format("4.5>3>-6>-8"), 1, 2, SINK),
-     ("spada głębiej i cichnie, słabsze „win”", WEAK.format("4.5>3>-5>-11"), 1, 2, SINK), ("spada głębiej i cichnie jeszcze szybciej, słabsze „win”", WEAK.format("4.5>3>-5>-11"), 1, 2, SINK2)]
+# eleventh round (22:08): the stretched "a" turns into "o". From 1.10 s the lips close for "b" (F1 780 -> 560, F2 1870 -> 1500 Hz) and that was stretched too.
+# Now the voice is gone before that. (name, notes, stretches, loudness of "a" as (time in the source clip, dB), time where the melody of "-na" ends)
+WEAK = "po:-1 win:2.5>5 na:4.5>3>-5>-11 " + TAIL
+def durs(*a): return [(I, NN - .001, 1.6), (NN, A_ - .001, 2.6), *a]
+V = [("poprzednia („-na” spada głębiej i cichnie)", WEAK, DUR, ((1.066, 0), (1.085, -6), (1.107, -14), (1.122, -40)), B_),
+     ("„-na” urywa się nagle, zanim zrobi się „o”", WEAK, DUR, ((1.092, 0), (1.102, -40)), 1.12),
+     ("trochę cichnie, potem nagle się urywa; rozciągnięte tylko czyste „a”", WEAK, durs((A_, 1.064, 1.5), (1.065, 1.095, 4.), (1.096, B_, 1.8)), ((1.07, 0), (1.09, -6), (1.098, -40)), 1.115),
+     ("„a” krótsze, urywa się nagle, przerwa taka jak w 2", WEAK.replace("-11", "-9"), durs((A_, 1.097, 1.7), (1.098, B_, 2.6)), ((1.09, 0), (1.102, -40)), 1.12)]
 
 
-def when(t):
+def when(t, D=DUR):
     """Time in the source clip -> time in the stretched one (nothing before "powinna" is stretched)."""
-    return t + sum((v - 1) * (min(t, b) - a) for a, b, v in DUR if t > a)
+    return t + sum((v - 1) * (min(t, b) - a) for a, b, v in D if t > a)
 
 
-def shape(f, wi, nn, sink):
+def shape(f, D, sink, wi=1, nn=2):
     """Loudness by hand-read times: "wi" a bit stronger, "nn" too, and "a" dies away before "b" as given in sink."""
-    M = parselmouth.Sound(str(f)); i, n, a, b, y = (when(t) for t in (I, NN, A_, B_, Y_)); t = M.xs()
-    q = [(i - .05, 0), (i, wi), (n, nn), (a, nn), (a + .009, nn / 2)] + [(a + u * (b - a), v) for u, v in sink] + [(b + .001, -40), (y - .012, -40), (y, 0)]
+    M = parselmouth.Sound(str(f)); i, n, a, b, y = (when(t, D) for t in (I, NN, A_, B_, Y_)); t = M.xs()
+    q = [(i - .05, 0), (i, wi), (n, nn), (a, nn), (a + .009, nn / 2)] + [(when(u, D), v) for u, v in sink] + [(b + .001, -40), (y - .012, -40), (y, 0)]
     k = np.interp(t, *zip(*q), left=0, right=0)
     M.values[0] *= 10 ** (k / 20); M.values[0] *= min(1, .98 / np.abs(M.values).max()); M.save(str(f), "WAV"); print("   i %.3f nn %.3f a %.3f b %.3f y %.3f" % (i, n, a, b, y))
 
@@ -72,6 +76,6 @@ def tighten(f, W, j, keep=.045):
 if __name__ == "__main__":
     t = T[0]; M = parselmouth.Sound(str(SRC / "0000.wav")).convert_to_mono()
     scene_notes.CAP = 13.  # the deep fall needs more than the usual limit of 7 st
-    for k, (n, s, *how) in enumerate(V):
+    for k, (n, s, D, sink, end) in enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"
-        play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, DUR); shape(f, *how); tighten(f, words_of(t[5]), 3)
+        play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, D, {6: end}); shape(f, D, sink); tighten(f, words_of(t[5]), 3)

@@ -704,3 +704,8 @@ between the two n were not chosen. New variants keep the vowel at full strength 
 **Tenth round (2026-12-25 22:05).** Owner: let "-na" also get quieter while it falls, because the slowing there makes it stand out that a pause belongs there;
 and a slightly weaker "win". Now "win" peaks at about 350 Hz instead of 388 and is about 3 dB quieter; "-na" loses about 11-13 dB over 0.12 s of its fall
 (two variants), or about 18 dB (the third). Verdict: open.
+
+**Eleventh round (2026-12-25 22:08).** Owner still hears the stretched "a" turn into "o". Cause in the spectrum of the source clip: from about 1.10 s the lips close
+for "b" (F1 780 -> 560, F2 1870 -> 1500 Hz), and that part was stretched 2.6x too. Now the voice drops by 40 dB within about 0.03 s before it, and that part only
+serves as silence (about 0.12 s until "być"). No silence is inserted. F1 stays at 760-800 Hz to the end of the audible "a". Verdict: open.
+Lesson for the automat: stretch only the steady middle of a vowel, never its passage into the next consonant.

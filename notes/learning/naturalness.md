@@ -663,3 +663,13 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - Line 45 needs a pause at the colon. Line 50 mocking, almost asking: good. Line 51 high "Przestań": "really good", the most important one. Keep both.
 - The part of A he meant is the talk about the wreath (14-18). There "kilka akcentów" = the words of A and of my score together.
 - Page `listen/fragmenty` now holds these; not yet heard.
+
+## Second round of short pieces, and lines written like notes (2026-12-25 21:07, one listener; `bench/scene_notes.py`)
+
+- "A lot grates": too many defects, tones too high. Several accents helped line 3 ("rules"), "Słucham?" with more movement is fine, "wciąż pamiętamy" better than now.
+- What he asked for instead of height: a short pause after "na to", "ja nie", before "a dziadek", after "smażył"; slower "minut", "godzin"; falling "wciąż pamiętamy"; a fall AFTER
+  the stressed syllable. "Pauses alone can stress." Line 2 moved in steps, without a natural flow. Lines 16, 17: he suspects this goes beyond what the actors did; an exercise.
+- Shriek in "wściekł" and "piekle": noise read as a voice of 470-575 Hz and then raised. Pitch range is now limited to the character (Johnny 294 Hz, Barbra 516 Hz).
+  In 44 the chosen take has almost no voice in "wściekł"; replaced by take 0043-one-2 of the same speech.
+- New way: the whole line written syllable by syllable as one line (`sma:2.5 żył:.5 /.2 pie:3.5*1.35 kle:-4`), peaks 2 to 5 st. The clip keeps its own fine movement.
+  To make room, lines 15, 45, 47 start 0.2 to 0.55 s later. Not yet heard.

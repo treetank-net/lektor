@@ -41,3 +41,5 @@ Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's 
 
 - **Questions are not statements with a hill** (2026-12-25). Polish yes/no and echo questions ("Słucham?", "Pamiętasz?"): stressed syllable low, last syllable jumps up, and the jump
   ends on the last voiced sound. Other languages place it differently: take it from the language, not from this recipe. [rule from general knowledge; our clips not yet judged by ear]
+- **Stress is not mainly height** (owner, 2026-12-25): slow the word down, put a short pause after it or before the next clause, let the line fall right AFTER the stressed syllable.
+  Write the whole line syllable by syllable as one flowing course, small peaks, never separate hills that jump. Limit the pitch range to the character, or noise in "ś", "ci", "p" turns into shrieks.

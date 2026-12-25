@@ -2,14 +2,12 @@
 import html, shutil
 from scene_full import B, T
 O = B / "listen/fragmenty"; assert not (O / "index.html").exists() or "Krótkie fragmenty" in (O / "index.html").read_text(); O.mkdir(exist_ok=True)
-for n in ("now", "other", "ask", "dir", "dir2"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
-F = [("Rozmowa o wieńcu", 46.6, 63.3, "Ta wymiana zdań, o której pisałeś. „Kilka akcentów” to akcenty rozłożone po całym zdaniu.", [("now", "obecna"), ("other", "ta z A"), ("dir", "kilka akcentów")]),
-     ("Zmiana czasu", 14.1, 17.4, "Pouczająco: dłuższe i mocniejsze „poWINna” i „pierWSZEgo”, na końcu stanowczy spadek.", [("now", "obecna"), ("dir", "pouczająco")]),
-     ("Słucham?", 17.3, 18.35, "Więcej ruchu: zaczyna wyżej, schodzi w dół i skacze.", [("ask", "poprzednie pytanie"), ("dir", "więcej ruchu")]),
-     ("No już ósma", 18.4, 20.95, "Dwa Twoje pomysły.", [("now", "obecna"), ("dir", "„No już Ósma” jednym ciągiem"), ("dir2", "„Nooo… już ósma”")]),
-     ("Dużo nam z tego", 21.0, 23.7, "Nagłe „światła” to był mój błąd w pomiarze. Teraz akcenty są w całym zdaniu.", [("now", "obecna"), ("ask", "poprzednia, z nagłym „światła”"), ("dir", "kilka akcentów")]),
-     ("Cukierki", 42.1, 44.5, "Ruch w całym pytaniu, nie tylko na końcu.", [("ask", "poprzednie pytanie"), ("dir", "więcej ruchu")]),
-     ("Dziadek", 222.4, 230.25, "Pauza przy dwukropku i mocniejsze akcenty.", [("now", "obecna"), ("dir", "z pauzą")])]
+for n in ("now", "dir", "note", "note2"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
+F = [("Rozmowa o wieńcu", 46.6, 58.6, "Pauzy po „na to” i „ja nie”, „pamiętamy” opada, „minut” i „godzin” wolniej, bez skoku na „pięć” i „sześć”.", [("now", "obecna"), ("dir", "poprzednia próba"), ("note", "nowa")]),
+     ("Zmiana czasu", 14.1, 17.4, "Mocne „poWINna”, delikatne „pierWSZEgo” z opadnięciem na „-go”, krótka pauza przed „pierwszego”.", [("now", "obecna"), ("dir", "poprzednia próba"), ("note", "nowa")]),
+     ("No już ósma", 18.4, 20.95, "Niższe „ó”, dłuższe „ma”, bez schodków. W drugiej „Nooo” powoli opada i wpada w „już”.", [("now", "obecna"), ("note", "jednym ciągiem"), ("note2", "„Nooo… już ósma”")]),
+     ("Cukierki", 42.1, 44.5, "Szczyt na „zoSTAły”, spadek do „-kieś”, wzrost do „-ki”.", [("now", "obecna"), ("note", "nowa")]),
+     ("Dziadek", 222.4, 230.8, "Bez krzyku w „wściekł” i „piekle”, dłuższa przerwa przed „a”, pauza po „smażył”, akcent na „bę” i „pie”.", [("now", "obecna"), ("dir", "poprzednia próba"), ("note", "nowa")])]
 h = ""
 for t, a, b, why, V in F:
     say = "<br>".join(html.escape(x[5]) for x in T if x[2] >= a - .1 and x[2] < b - .2)

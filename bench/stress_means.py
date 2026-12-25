@@ -30,8 +30,17 @@ POW = [(.82, I - .001, 1.4), (I, NN - .001, 1.9), (NN, A_ - .001, 2.8), (A_, 1.1
 # thirteenth round (22:26): slower "powinna" it is, even a bit slower, and more melody inside "win" (its loudness stays as it was).
 POW2 = [(.82, I - .001, 1.6), (I, NN - .001, 2.4), (NN, A_ - .001, 3.), (A_, 1.1, 3.4), (1.101, B_, 2.6)]
 WIN = "po:{} win:{} na:{}>-5>-11 " + TAIL
-V = [("poprzednia (wolniejsze „po-win-na”)", WEAK, POW, CUT, 1.12, 1.), ("jeszcze wolniej, „win” startuje nisko i wznosi się", WIN.format(-1.5, "0>1>6", "5>3"), POW2, CUT, 1.12, 1.),
-     ("to samo, „win” wznosi się wyżej", WIN.format(-2, "-1>0>8", "7>4"), POW2, CUT, 1.12, 1.), ("jeszcze wolniej, „win” w górę i zaraz w dół", WIN.format(-1.5, "0>7>3", "2>1"), POW2, CUT, 1.12, 1.)]
+# fourteenth round (22:29): instead of slowing, tiny silences after "po" and after "win" (in the middle of "nn"). Last number: their length in s.
+LESS, RISE = [(I, NN - .001, 1.3), (NN, A_ - .001, 2.), (A_, B_, 2.6)], WIN.format(-1.5, "0>1>6", "5>3")
+V = [("poprzednia (wolno, bez przerw)", RISE, POW2, CUT, 1.12, 1., 0)] + [(f"bez zwalniania, przerwy {n} ({g * 1000:.0f} ms)", RISE, LESS, CUT, 1.12, 1., g) for n, g in (("ledwie słyszalne", .03), ("krótkie", .06), ("wyraźne", .1))]
+
+
+def split(f, D, slow, s, at=(.88, (NN + A_) / 2)):
+    """Silence of s seconds at the borders po|win and win|na (times in the source clip)."""
+    M = parselmouth.Sound(str(f)); sr = int(M.sampling_frequency); x = M.values[0]; o, i = int(.012 * sr), int(.008 * sr)
+    for t in sorted(at, reverse=True):
+        q = int(slow * when(t, D) * sr); y, z = x[:q].copy(), x[q:].copy(); y[-o:] *= np.linspace(1, 0, o); z[:i] *= np.linspace(0, 1, i); x = np.r_[y, np.zeros(int(s * sr)), z]; print("   silence at %.3f s" % (q / sr))
+    parselmouth.Sound(x, sr).save(str(f), "WAV")
 
 
 def when(t, D=DUR):
@@ -80,6 +89,7 @@ def tighten(f, W, j, keep=.045):
 if __name__ == "__main__":
     t = T[0]; M = parselmouth.Sound(str(SRC / "0000.wav")).convert_to_mono()
     scene_notes.CAP = 13.  # the deep fall needs more than the usual limit of 7 st
-    for k, (n, s, D, sink, end, slow) in enumerate(V):
+    for k, (n, s, D, sink, end, slow, gap) in enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"
         play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, D, {6: end}, slow); shape(f, D, sink, slow); tighten(f, words_of(t[5]), 3)
+        if gap: split(f, D, slow, gap)

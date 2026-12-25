@@ -716,3 +716,7 @@ the three syllables of "powinna" (clip 3.11 -> 3.18 s), the whole line x1.12 (3.
 **Thirteenth round (2026-12-25 22:26).** Owner: the slower "powinna" is the one (not the whole line), a bit slower still, and more melody inside "win".
 Clip 3.18 -> 3.26 s (3.3 s of room). "win", loudness unchanged: rise 250 -> 364 Hz; rise 250 -> 409 Hz; up to 386 and down to about 305 Hz within the same syllable and "nn"
 (before: nearly flat at 350). Verdict: open.
+
+**Fourteenth round (2026-12-25 22:29).** Owner's other idea: instead of slowing "powinna", tiny pauses after "po" and after "win" (inside "nn"). Real silence of
+30 / 60 / 100 ms at both borders, "po" at its own tempo, "i" and "nn" stretched less than before (1.3x, 2x), "-na" as chosen; melody of "win" the same
+in all (250 -> 365 Hz). Clips 3.11 / 3.17 / 3.25 s. Verdict: open.

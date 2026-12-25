@@ -14,7 +14,7 @@ Q = {1: 0, 12: 3, 47: 0}  # line: which word carries the question
 UP = {"ask": 7., "ask2": 11.}
 
 
-def ask(f, who, text, j, up, out, slow=1.):
+def ask(f, who, text, j, up, out, slow=1., start=None, low=-1.):
     M = parselmouth.Sound(str(f)).convert_to_mono(); W = words_of(text); wl = spans(M, " ".join(W), "ask"); g0, c0, gap, _, b0 = wave(M, MED[who, 1], *wl, raw=text)[:5]
     L, w = [], -1
     for ch, t, first in wl[1]:
@@ -24,9 +24,10 @@ def ask(f, who, text, j, up, out, slow=1.):
     n, more, last = nucleus(W[j]); a, b, z = wl[0][j][1], L[j][n], L[j][last]; z1 = min(wl[0][j][2], M.xmax - .02)
     v = next(k for k in range(last, len(W[j])) if W[j][k] in "aeiouyąęó"); z = max(L[j][v] - .02, b + .05)
     f = M.to_pitch_ac(time_step=.005, pitch_floor=70, pitch_ceiling=500); x, h = f.xs(), f.selected_array["frequency"]; z1 = float(x[(h > 0) & (x >= a) & (x <= z1)].max())  # the rise ends where the voice ends, not on "sz"
+    if start is not None: a = float(x[(h > 0) & (x >= a)].min()); b = min(max(b, a + .05), z - .02)  # a high start must fall on a voiced sound
     z = min(z, z1 - .06); g = np.arange(0, M.xmax, .005); c = np.interp(g, g0, c0)
-    y0 = np.interp(a, g, c); base = min(float(np.interp(b, g0, b0)), 1.)
-    line = PchipInterpolator([a - .001, b, z, z1], [y0, base - 1, base, base + up]); k = (g >= a) & (g <= z1 + .1); y = c.copy(); y[k] = line(np.minimum(g[k], z1))
+    y0 = np.interp(a, g, c) if start is None else start; base = min(float(np.interp(b, g0, b0)), 1.)
+    line = PchipInterpolator([a - .001, b, z, z1], [y0, base + low, base + low + 1, base + up]); k = (g >= a) & (g <= z1 + .1); y = c.copy(); y[k] = line(np.minimum(g[k], z1))
     m = call(M, "To Manipulation", .01, 70, 500); pt = call(m, "Extract pitch tier"); new = call("Create PitchTier", "n", 0, M.xmax); hz = lambda st: MED[who, 1] * 2 ** (st / 12)
     for i in range(1, call(pt, "Get number of points") + 1):
         x = call(pt, "Get time from index", i)
@@ -38,7 +39,7 @@ def ask(f, who, text, j, up, out, slow=1.):
         for x, v in ((z - .01, 1), (z, slow), (z1, slow), (z1 + .01, 1)): call(d, "Add point", float(x), v)
         call([m, d], "Replace duration tier")
     s = call(m, "Get resynthesis (overlap-add)"); s.values[:] *= level(M.values[0], M.sampling_frequency) / level(s.values[0], s.sampling_frequency)
-    s.save(str(out), "WAV"); print(out.parent.name, text, "len %.2f -> %.2f" % (M.xmax, s.xmax), "low %.1f end %.1f" % (base - 1, base + up), "rise over %.2f s" % ((z1 - z) * slow))
+    s.save(str(out), "WAV"); print(out.parent.name, text, "len %.2f -> %.2f" % (M.xmax, s.xmax), "low %.1f end %.1f" % (base + low, base + up), "rise over %.2f s" % ((z1 - z) * slow))
 
 
 if __name__ == "__main__":

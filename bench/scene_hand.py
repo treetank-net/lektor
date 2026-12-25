@@ -32,8 +32,19 @@ def nucleus(word):
     return a + v[-1], len(s) > 1, sum(map(len, s[:-1]))
 
 
+def quiet_ends(M, med):
+    """Copy for measuring only: short bits of noise far above the voice, before its first or after its last real sound, are silenced
+    (in line 3 a breath read as 371 Hz lifted the blue line by 17 st and made the accent on "światła" jump). -> copy, what was silenced"""
+    p = M.to_pitch_ac(time_step=.005, pitch_floor=60, pitch_ceiling=600); x, f = p.xs(), p.selected_array["frequency"]; v = np.where(f > 0)[0]; A, cut = M.copy(), []
+    if not len(v): return A, cut
+    R = np.split(v, np.where(np.diff(v) > 2)[0] + 1); far = lambda r: len(r) < 24 and np.median(f[r]) > 2.8 * med and len(R) > 1
+    while len(R) > 1 and far(R[-1]): r = R.pop(); A.values[0][M.xs() > x[R[-1][-1]] + .015] = 0; cut.append(("end", round(float(x[r[0]]), 2), int(np.median(f[r]))))
+    while len(R) > 1 and far(R[0]): r = R.pop(0); A.values[0][M.xs() < x[R[0][0]] - .015] = 0; cut.append(("start", round(float(x[r[-1]]), 2), int(np.median(f[r]))))
+    return A, cut
+
+
 def render(M, who, text, hills, st, end, fn):
-    wl = spans(M, " ".join(words_of(text)), "hand"); g0, c0, gap, _, b0 = wave(M, MED[who, 1], *wl, raw=text)[:5]; g = np.arange(0, M.xmax, .005)
+    wl = spans(M, " ".join(words_of(text)), "hand"); g0, c0, gap, _, b0 = wave(quiet_ends(M, MED[who, 1])[0], MED[who, 1], *wl, raw=text)[:5]; g = np.arange(0, M.xmax, .005)
     L, w = [], -1
     for ch, t, first in wl[1]:
         w += first

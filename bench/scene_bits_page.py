@@ -2,12 +2,14 @@
 import html, shutil
 from scene_full import B, T
 O = B / "listen/fragmenty"; assert not (O / "index.html").exists() or "Krótkie fragmenty" in (O / "index.html").read_text(); O.mkdir(exist_ok=True)
-for n in ("now", "other", "ask", "ask2"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
-F = [("„Słucham?” jako pytanie", 16.9, 20.4, "Koniec słowa idzie teraz w górę.", [("now", "obecna"), ("ask", "pytanie"), ("ask2", "mocniejsze pytanie")]),
-     ("Początek: czy jest mniej drętwo?", 14.0, 27.5, "Ten fragment podobał Ci się w A, czyli przy akcentach na innych słowach.", [("now", "obecna"), ("ask", "akcenty według tekstu"), ("other", "akcenty na innych słowach")]),
-     ("Cukierki: pytanie", 41.9, 44.2, "Też pytanie, które wcześniej nie pytało.", [("now", "obecna"), ("ask", "pytanie"), ("ask2", "mocniejsze pytanie")]),
-     ("Dziadek", 222.3, 232.2, "Opowieść z popisem, na końcu „Pamiętasz?”.", [("now", "obecna"), ("ask", "akcenty według tekstu")]),
-     ("Nadal się boisz. Przestań już!", 237.2, 241.4, "Ten okrzyk, który Ci się spodobał.", [("now", "obecna"), ("ask", "akcenty według tekstu")])]
+for n in ("now", "other", "ask", "dir", "dir2"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
+F = [("Rozmowa o wieńcu", 46.6, 63.3, "Ta wymiana zdań, o której pisałeś. „Kilka akcentów” to akcenty rozłożone po całym zdaniu.", [("now", "obecna"), ("other", "ta z A"), ("dir", "kilka akcentów")]),
+     ("Zmiana czasu", 14.1, 17.4, "Pouczająco: dłuższe i mocniejsze „poWINna” i „pierWSZEgo”, na końcu stanowczy spadek.", [("now", "obecna"), ("dir", "pouczająco")]),
+     ("Słucham?", 17.3, 18.35, "Więcej ruchu: zaczyna wyżej, schodzi w dół i skacze.", [("ask", "poprzednie pytanie"), ("dir", "więcej ruchu")]),
+     ("No już ósma", 18.4, 20.95, "Dwa Twoje pomysły.", [("now", "obecna"), ("dir", "„No już Ósma” jednym ciągiem"), ("dir2", "„Nooo… już ósma”")]),
+     ("Dużo nam z tego", 21.0, 23.7, "Nagłe „światła” to był mój błąd w pomiarze. Teraz akcenty są w całym zdaniu.", [("now", "obecna"), ("ask", "poprzednia, z nagłym „światła”"), ("dir", "kilka akcentów")]),
+     ("Cukierki", 42.1, 44.5, "Ruch w całym pytaniu, nie tylko na końcu.", [("ask", "poprzednie pytanie"), ("dir", "więcej ruchu")]),
+     ("Dziadek", 222.4, 230.25, "Pauza przy dwukropku i mocniejsze akcenty.", [("now", "obecna"), ("dir", "z pauzą")])]
 h = ""
 for t, a, b, why, V in F:
     say = "<br>".join(html.escape(x[5]) for x in T if x[2] >= a - .1 and x[2] < b - .2)

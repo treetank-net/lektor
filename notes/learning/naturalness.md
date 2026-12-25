@@ -652,3 +652,14 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - C, "Przestań już": a nicely overdone cry that could really have happened. The line he liked in C, 6, is the same clip in all three.
 - "Słucham?" does not ask. True: none of our takes rises, the actor does. My score treated yes/no and echo questions like statements. `bench/scene_ask.py`: stressed syllable
   low, last one jumps, and the rise must end on the last VOICED sound (on "-sz" it is lost). Lines 1, 12, 47; two sizes. Page `listen/fragmenty`. Not yet heard by him.
+
+## Short named pieces, first round, and lines directed by his notes (2026-12-25 20:30, one listener; `bench/scene_directed.py`)
+
+- Question at 7 and 11 st: "almost no difference". His idea: a stronger question needs more swings, not a higher end. Done so in 1 and 12.
+- Line 3: one sudden accent in an otherwise even sentence is jarring; accents should be spread over the whole sentence. Cause of the jump here: a breath after the last vowel,
+  read as 371 Hz, lifted the blue line by 17 st. `scene_hand.quiet_ends` now silences such tails for measuring. Also found in 4, 38, 39, 44, 48: EARLIER statistics on
+  distance from the line in OUR clips (`wave_stats.py`) may contain the same error and were not run again.
+- Line 0 is a pretentious claim: a lecturing tone, "poWINna", "pierWSZEgo", stronger and longer. Line 2: "No już Ósma" in one go, or "Nooo... już ósma" with a flat "no".
+- Line 45 needs a pause at the colon. Line 50 mocking, almost asking: good. Line 51 high "Przestań": "really good", the most important one. Keep both.
+- The part of A he meant is the talk about the wreath (14-18). There "kilka akcentów" = the words of A and of my score together.
+- Page `listen/fragmenty` now holds these; not yet heard.

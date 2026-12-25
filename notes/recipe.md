@@ -49,3 +49,5 @@ Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's 
 - Start the stressed syllable low and let it rise; let the syllable before it sit lower.
 - Last syllable: long, falling deeply, cut off within about 0.03 s BEFORE the voice starts passing into the next consonant (otherwise "a" turns into "o").
 - Sound borders must be read from the spectrum: the aligner's 0.05 s error is as long as the sounds themselves.
+- Never stretch the passage between two sounds, only the steady middle (watch F2): it failed three times in three words, each time heard at once by the owner.
+- A comma in the text makes the voice stop; leave it out where the words should run together ("No już", not "No, już").

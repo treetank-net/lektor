@@ -751,3 +751,12 @@ and a pause between "ż" and "ó". Done:
   that were not "Nooojuż" the voice runs through from "o" to "u" (0% unvoiced between them). So removing the comma alone was enough for that; the glued spelling adds
   nothing measurable. Taken: `glued-1`, because it is the calmest (224-308 Hz on "no", most others go to 460-495 Hz).
 Verdicts: open.
+
+**Round 2 on the other lines (2026-12-25 23:09).** Verdicts on the first round: "w piekle": do not stretch the passage from "i" to "e" (BAD): stretch both sounds, or
+none, or only "e" and let it die before "kle"; "nojuż" so-so; the long "Nooo" BAD, it came out as the English "no" ("noł"); sweets: "seem untouched" (the melody was
+in fact nearly the same as before); "nie": too little fall on "e"; "powinna": "w" perhaps a bit quieter. Done:
+- 45: three variants as the owner described. 12: "zo" 122 -> 97 Hz, "sta" up to 166, "s" 2.6x and +9 dB, "ł" 3x. 15: "nie" 142 -> 70 Hz (was 121 -> 90).
+- 0: "w" +4 or +1 dB instead of +7; the golden clip itself is unchanged.
+- 2, why "noł": in the new takes the "o" is short and already runs into "j" (F2 1400-1800 Hz; in the old take a steady 1150-1200), and stretching made that glide audible.
+  Now the "no" of the old take is joined to "o->już" of a take with words before it ("Późno, no już ósma"), and only the steady "o" is stretched.
+Same lesson for the third time ("a" -> "o" in "powinna", "i" -> "e" in "piekle", "o" -> "j" here): STRETCH ONLY THE STEADY MIDDLE OF A SOUND. Verdicts: open.

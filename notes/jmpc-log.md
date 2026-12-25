@@ -102,3 +102,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 22:44 livelier takes (`learn/live`), stopped by hand after 2 min on the coordinator's request (6 of 168 clips exist), Encode 8ec9653e resumed 22:47:03 (state: queued; safety timer gone). Next jmpc run after 08:00.
 - 2026-12-25 22:50-22:58 `noj` (X-Voice, 13 takes of line 2 with "Nojuż" as one word), 472 s, Encode 8ec9653e paused 22:50:40, resumed 22:58:52 (state: queued; safety timer stopped).
   Owner at 22:50: when a run uses the GPU, do not worry about the encoding (it uses the CPU: the GPU was at 0% before the run), so a GPU run need not pause it.
+- 2026-12-25 23:09-23:16 `noj2` (stopped after 1 take) and `noj3` (8 of 12 takes, then stopped), X-Voice next to the running Encode task, which was not paused (owner's word); about 40 s a take.

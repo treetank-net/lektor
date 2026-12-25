@@ -43,7 +43,8 @@ def low(h, o): return (WIN.format(h, "0>1>6", "5>3"), cons(2.5, 4.2, o), CUT, 1.
 GOLD = low(-4.5, 2.7); ENDS = ("dnia:-.5 la:-1.5 ta:-5", "dnia:-.5 la:-1.5>-4 ta:-7.5", "dnia:-.5 la:-2>-5 ta:-9.5")
 # The last "a" has a voice only at 2.475-2.515 s of the source, the rest is breath, which has no pitch to lower: the voice is made longer, the breath quieter.
 LAST, BREATH = (2.478, 2.512, 3.), ((2.512, 0), (2.545, -14), (2.62, -30))
-V = [(n, *GOLD) for n in ("poprzednia („lata” jak dotąd)", "GOLDEN: „lata” kończy się niżej", "„lata” kończy się jeszcze niżej")]
+# nineteenth round (23:09): "maybe a slightly quieter w". ENDS[1] is the golden ending.
+ENDS = (ENDS[1],) * 3; V = [(n, *GOLD[:-1], w) for n, w in (("GOLDEN dotąd", 7), ("„w” ciut ciszej", 4), ("„w” wyraźnie ciszej", 1))]
 
 
 def split(f, D, slow, s, at=(.88, (NN + A_) / 2)):
@@ -103,6 +104,6 @@ if __name__ == "__main__":
     for k, (n, s, D, sink, end, slow, gap, w) in list(enumerate(V))[int(sys.argv[3])::int(sys.argv[4])] if len(sys.argv) > 4 else enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"
         src = M.copy()
-        if k: D = [*D, LAST]; src.values[0] *= 10 ** (np.interp(src.xs(), *zip(*BREATH)) / 20)
+        D = [*D, LAST]; src.values[0] *= 10 ** (np.interp(src.xs(), *zip(*BREATH)) / 20)
         play(src, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} {ENDS[k]}", f, FIX, D, {6: end}, slow); shape(f, D, sink, slow, w); tighten(f, words_of(t[5]), 3)
         if gap: split(f, D, slow, gap)

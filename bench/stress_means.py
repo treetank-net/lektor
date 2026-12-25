@@ -27,8 +27,11 @@ def durs(*a): return [(I, NN - .001, 1.6), (NN, A_ - .001, 2.6), *a]
 CUT = ((1.092, 0), (1.102, -40))
 # twelfth round (22:24): "-na breaks off suddenly" is fine; now every syllable a bit slower. (name, notes, stretches, loudness of "a", end of its melody, whole line slower)
 POW = [(.82, I - .001, 1.4), (I, NN - .001, 1.9), (NN, A_ - .001, 2.8), (A_, 1.1, 3.), (1.101, B_, 2.6)]
-V = [("wybrana („-na” urywa się nagle)", WEAK, DUR, CUT, 1.12, 1.), ("wolniejsze tylko „po-win-na”", WEAK, POW, CUT, 1.12, 1.),
-     ("całe zdanie trochę wolniej", WEAK, DUR, CUT, 1.12, 1.12), ("całe zdanie wyraźnie wolniej", WEAK, DUR, CUT, 1.12, 1.25)]
+# thirteenth round (22:26): slower "powinna" it is, even a bit slower, and more melody inside "win" (its loudness stays as it was).
+POW2 = [(.82, I - .001, 1.6), (I, NN - .001, 2.4), (NN, A_ - .001, 3.), (A_, 1.1, 3.4), (1.101, B_, 2.6)]
+WIN = "po:{} win:{} na:{}>-5>-11 " + TAIL
+V = [("poprzednia (wolniejsze „po-win-na”)", WEAK, POW, CUT, 1.12, 1.), ("jeszcze wolniej, „win” startuje nisko i wznosi się", WIN.format(-1.5, "0>1>6", "5>3"), POW2, CUT, 1.12, 1.),
+     ("to samo, „win” wznosi się wyżej", WIN.format(-2, "-1>0>8", "7>4"), POW2, CUT, 1.12, 1.), ("jeszcze wolniej, „win” w górę i zaraz w dół", WIN.format(-1.5, "0>7>3", "2>1"), POW2, CUT, 1.12, 1.)]
 
 
 def when(t, D=DUR):

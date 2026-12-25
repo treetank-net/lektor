@@ -712,3 +712,7 @@ Lesson for the automat: stretch only the steady middle of a vowel, never its pas
 
 **Twelfth round (2026-12-25 22:24).** Owner on the eleventh: "'-na' breaks off suddenly" is fine (CHOSEN so far); now every syllable a bit slower. Variants: only
 the three syllables of "powinna" (clip 3.11 -> 3.18 s), the whole line x1.12 (3.47 s), the whole line x1.25 (3.87 s). The scene leaves 3.3 s before the answer. Verdict: open.
+
+**Thirteenth round (2026-12-25 22:26).** Owner: the slower "powinna" is the one (not the whole line), a bit slower still, and more melody inside "win".
+Clip 3.18 -> 3.26 s (3.3 s of room). "win", loudness unchanged: rise 250 -> 364 Hz; rise 250 -> 409 Hz; up to 386 and down to about 305 Hz within the same syllable and "nn"
+(before: nearly flat at 350). Verdict: open.

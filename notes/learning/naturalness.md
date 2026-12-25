@@ -689,3 +689,4 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - 21:46: fading in the middle is too weak to stress "powinna"; a real pause of 0.09 s is heard.
 - 21:48, his idea: words stick together ("powinna być" gives "nab"), so make "-na" longer and let it die away quickly. Made: "-na" 2.5 and 3.5 times longer, sinking by 45 dB
   before "b" (near silence for about 0.09 and 0.15 s), and one with "win" also longer and 4 dB louder. Not yet heard.
+- 21:52: long, dying "-na" with a stronger "win" is his favourite; he wants more melody inside "powinna". Made: lower "po" and higher "win" with "-na" sliding 9 st; "win" rising to 8 st and "-na" sliding 12 st; a fall with a small turn up at the end (the turn is nearly inaudible: about 1 st, already fading). Not yet heard.

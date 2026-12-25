@@ -45,13 +45,15 @@ A3[2] = {**A[2], "notes": "no:2>-1.5>-1 już:-1>2.5 ó:3.5>2 sma:-1.5 a:-2 wcią
 # long, "cz", "ł", "dź", "d", "w", "ś" longer, only steady parts; the short "y" gets a bit too, or "ł" would swallow it. k = how strongly.
 # round 5 (23:42): more melody: "a" down, "dzia" up, "dek" down, "się" down, "wściekł" far up, then a long pause (AT in scene_notes). "cz" longer turns into "sz": left alone, "o" of
 # "wysko" longer instead. The owner doubts that "wyskoczyłem" should be stressed at all: acc = stressed by melody, acc2 = not stressed.
-def dziadek(stress):
+# round 7 (23:51): "wyskoczyłem" with its melody is good; "wściekł" came out as "wścieEekł", not "wściEkł": the long "e" began low and swelled. Now "e" starts high, is
+# shorter (e = its stretch) and falls, and the hardly voiced "kł" dies away.
+def dziadek(e, stress=True):
     d = ([(.225, .245, 3.6), (.396, .412, 1.5)] if stress else []) + [(1.20, 1.225, 1.6), (1.384, 1.396, 2.), (1.785, 1.80, 4.), (1.826, 1.855, 2.8), (1.875, 1.895, 1.6), (1.955, 1.985, 1.8),
-         (2.016, 2.038, 2.6), (2.06, 2.085, 2.2), (2.30, 2.325, 1.6), (2.41, 2.48, 1.3), (2.63, 2.652, 4.5), (2.653, 2.68, 5.5)]
+         (2.016, 2.038, 2.6), (2.06, 2.085, 2.2), (2.30, 2.325, 1.6), (2.41, 2.48, 1.3), (2.63, 2.67, e)]
     u = lambda t: round(t - .1 * (t > 1.5), 4)  # the times were read with a pause of .3 s after "drzewa", now it is .2 s
-    return dict(cuts=N[44].replace("/.3@", "/.2@"), notes=("wy:-1 sko:-2>-5 czy:0>4>7 łem:3>-2>-4" if stress else "wy:1 sko:.5 czy:1.5 łem:0") + " na:-1 cie:1 bie:0 zza:-1 drze:-1>3 wa:0>-5 a:0>-5 dzia:-4>2>7 dek:2>-2>-6 się:-3>-5 wściekł:3>4>6>13>-4",
-                ends={14: 2.57}, fix={(8, 4): 2.537}, cap=13., dur=[(u(a), u(b), v) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((1.20, 1.235, 3), (1.384, 1.396, 2), (1.826, 1.855, 6), (2.016, 2.038, 5), (2.60, 2.69, 3))])
-A[44], A2[44] = dziadek(True), dziadek(False)
+    return dict(cuts=N[44].replace("/.3@", "/.2@"), notes=("wy:-1 sko:-2>-5 czy:0>4>7 łem:3>-2>-4" if stress else "wy:1 sko:.5 czy:1.5 łem:0") + " na:-1 cie:1 bie:0 zza:-1 drze:-1>3 wa:0>-5 a:0>-5 dzia:-4>2>7 dek:2>-2>-6 się:-3>-5 wściekł:10>11>12>5>-5",
+                ends={14: 2.57}, fix={(8, 4): 2.537}, cap=13., dur=[(u(a), u(b), v) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((1.20, 1.235, 3), (1.384, 1.396, 2), (1.826, 1.855, 6), (2.016, 2.038, 5), (2.60, 2.66, 3), (2.668, 2.70, -3), (2.70, 2.765, -5), (2.765, 2.80, -9), (2.80, 2.84, -16), (2.84, 3.1, -28))])
+A[44], A2[44] = dziadek(2.6), dziadek(1.5)
 SETS = {"acc": A, "acc2": A2, "acc3": A3}  # acc3 = the longer "o"
 
 

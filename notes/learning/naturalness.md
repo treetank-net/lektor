@@ -786,3 +786,8 @@ Candidate rule for the automat: an affricate is a closure plus a hiss, so longer
 **Round 6 on line 44 (2026-12-25 23:45).** Owner on round 5: "comical with this stress, in a good sense"; the very end of "wściekł" should go down, "the way we end words
 and sentences". Now "e" rises 159 -> 212 Hz over 0.09 s and falls to about 95 Hz over 0.1 s ("e" about 5x longer, only its steady part). Candidate rule: a stressed last
 word goes up AND comes back down on the same vowel, then the pause; a rise alone sounds unfinished. Verdict: open.
+
+**Round 7 on line 44 (2026-12-25 23:51).** Verdicts on round 6: the melodic stress on "wyskoczyłem" is GOOD now; "wściekł" is odd, "wścieEekł" instead of "wściEkł"; the fall
+and the fading on the hardly voiced "kł" should be severe. Cause: "e" 5x longer, starting at 159 Hz and swelling, so the accent came in the middle of the vowel.
+Now "e" starts at its top (about 223 Hz) and falls to 112 Hz, 2.6x or 1.5x in its steady part, and "kł" sinks by 5 to 28 dB. In the 1.5x version the fall is too fast for the
+pitch tracker, so only its start (221 Hz) is measured. Candidate rule: on a last closed syllable the peak is at the START of the vowel and the rest of it is the fall. Verdict: open.

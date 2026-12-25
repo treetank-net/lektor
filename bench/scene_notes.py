@@ -120,6 +120,7 @@ def clips():
         if v == "note2": [shutil.copy(D / "note" / f"{i:04d}.wav", D / v / f"{i:04d}.wav") for i in N]
         for i, s in (N if v == "note" else N2).items():
             play(source(i, tt[i][5]), tt[i][1], tt[i][5], s, D / v / f"{i:04d}.wav")
+        for f in (D / "gold").glob("*.wav"): shutil.copy(f, D / v / f.name)  # clips the owner called golden (0: made by stress_means.py) win over the notes
 
 
 def mix(v):

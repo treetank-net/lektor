@@ -39,7 +39,11 @@ def cons(w, n, o=1.): return [(.822, W_ - .002, o), (W_, I - .003, w), (NN, A_ -
 # sixteenth round (22:33): a grid of three lengths of "w" by three of "n": some are comical, "ww + nnnn" chosen.
 # seventeenth round (22:36): that one, with "o" a bit lower and longer still.
 def low(h, o): return (WIN.format(h, "0>1>6", "5>3"), cons(2.5, 4.2, o), CUT, 1.12, 1., 0, 7)
-V = [("wybrana (ww + nnnnn)", *low(-1.5, 1.45)), ("„o” ciut niżej i dłużej", *low(-3, 2.)), ("„o” ciut niżej i jeszcze dłużej", *low(-3, 2.7)), ("„o” wyraźnie niżej i jeszcze dłużej", *low(-4.5, 2.7))]
+# eighteenth round (22:39): "o" clearly lower is GOLDEN, once the end of "lata" goes lower. First value: the notes after "być pierwszego".
+GOLD = low(-4.5, 2.7); ENDS = ("dnia:-.5 la:-1.5 ta:-5", "dnia:-.5 la:-1.5>-4 ta:-7.5", "dnia:-.5 la:-2>-5 ta:-9.5")
+# The last "a" has a voice only at 2.475-2.515 s of the source, the rest is breath, which has no pitch to lower: the voice is made longer, the breath quieter.
+LAST, BREATH = (2.478, 2.512, 3.), ((2.512, 0), (2.545, -14), (2.62, -30))
+V = [(n, *GOLD) for n in ("poprzednia („lata” jak dotąd)", "GOLDEN: „lata” kończy się niżej", "„lata” kończy się jeszcze niżej")]
 
 
 def split(f, D, slow, s, at=(.88, (NN + A_) / 2)):
@@ -98,5 +102,7 @@ if __name__ == "__main__":
     scene_notes.CAP = 13.  # the deep fall needs more than the usual limit of 7 st
     for k, (n, s, D, sink, end, slow, gap, w) in list(enumerate(V))[int(sys.argv[3])::int(sys.argv[4])] if len(sys.argv) > 4 else enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"
-        play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} dnia:-.5 la:-1.5 ta:-5", f, FIX, D, {6: end}, slow); shape(f, D, sink, slow, w); tighten(f, words_of(t[5]), 3)
+        src = M.copy()
+        if k: D = [*D, LAST]; src.values[0] *= 10 ** (np.interp(src.xs(), *zip(*BREATH)) / 20)
+        play(src, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 {s} {ENDS[k]}", f, FIX, D, {6: end}, slow); shape(f, D, sink, slow, w); tighten(f, words_of(t[5]), 3)
         if gap: split(f, D, slow, gap)

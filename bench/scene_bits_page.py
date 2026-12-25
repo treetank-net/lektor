@@ -5,12 +5,12 @@ O = B / "listen/fragmenty"; assert not (O / "index.html").exists() or "Krótkie 
 for n in ("now", "dir", "note", "note2"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
 PR, NW = ("prev", "poprzednia"), ("note", "nowa")
 F = [("Dziadek", 222.4, 230.8, "Całe „a dziadek”, więcej melodii w obu zdaniach, wysokie „chło” i niskie „-pcze”, rosnące „bę”, równe „się smażył”, rosnące „pie”.", [("dir", "przedostatnia"), PR, NW]),
-     ("Zmiana czasu w scenie", 14.1, 17.4, "Bez pauzy po „być”, z opadnięciem na „-na”.", [PR, NW]),
+     ("Zmiana czasu w scenie", 14.1, 18.2, "Złote „powinna” i niższy koniec „lata”, razem z obrazem.", [PR, ("note", "GOLDEN")]),
      ("No już ósma", 18.4, 20.95, "Dłuższe „już”, sklejone z „no”.", [("prev", "poprzednia, jednym ciągiem"), ("note", "nowa, jednym ciągiem"), ("prev2", "poprzednie „Nooo”"), ("note2", "nowe „Nooo”")]),
      ("Ja nie. Ja nawet…", 48.8, 52.1, "Dłuższe „ja nie”, „nie” opada jak koniec zdania.", [PR, NW]),
      ("…i sześć godzin jazdy", 54.0, 58.2, "Bez dziwnej przerwy między „i” a „sześć”.", [PR, NW])]
 from stress_means import V as ST
-h = "<section><h2>Czym się akcentuje: „powinna”</h2><p>To samo zdanie. Wszędzie „ww + nnnnn”. Różni się tylko „o” w „po”.</p><p>" + "".join(f'<button data-w="akcent-{k}.wav">▶ {n}</button> ' for k, (n, *_) in enumerate(ST)) + "</p><p class='s'>Zmiana czasu powinna być pierwszego dnia lata.</p></section>"
+h = "<section><h2>Czym się akcentuje: „powinna”</h2><p>To samo zdanie. Wszędzie wyraźnie niższe „o”. „lata” kończy się niżej, prawdziwym głosem zamiast wydechu.</p><p>" + "".join(f'<button data-w="akcent-{k}.wav">▶ {n}</button> ' for k, (n, *_) in enumerate(ST)) + "</p><p class='s'>Zmiana czasu powinna być pierwszego dnia lata.</p></section>"
 for t, a, b, why, V in F:
     say = "<br>".join(html.escape(x[5]) for x in T if x[2] >= a - .1 and x[2] < b - .2)
     h += f"<section><h2>{t}</h2><p>{why}</p><p>" + "".join(f'<button data-f="{v}" data-a="{a - 12:.2f}" data-b="{b - 12:.2f}">▶ {n}</button> ' for v, n in V) + f"</p><p class='s'>{say}</p></section>"

@@ -736,3 +736,8 @@ stress 'powinna' in 'powinna być' although there is almost no pause between the
 What carried the stress of "powinna" in the end (one listener, one sentence): longer and louder CONSONANTS around the stressed vowel ("w", "nn") with the vowel
 "i" at its own tempo; a rise inside the stressed syllable from below; a long "-na" with a deep fall that ends abruptly before the next consonant.
 What did not: a pause after the wrong word, tiny silences between syllables, a fade in the middle, slowing the whole line.
+
+**Eighteenth round (2026-12-25 22:39): line 0 GOLDEN.** Owner: "o" clearly lower, and the end of "lata" lower still = golden. The last "a" had a voice for only
+0.04 s and then breath, which has no pitch, so lowering the notes alone was hardly audible: the voiced part is now 3x longer and the breath quieter. End of "lata"
+before: 196 -> 187 Hz; golden: 178 -> 166 Hz; a still lower one kept for comparison: 161 -> 146 Hz. Golden clip: `learn/hand/gold/0000.wav`, put into the scene
+mixes (`note`, `note2`); it ends just before the answer, nothing moved. Whether THIS ending is the one the owner meant: to be confirmed.

@@ -8,9 +8,23 @@ from scene_directed import align
 from scene_hand import SRC
 from scene_notes import play
 TAIL = "być:-1*1.6 pier:.5*1.35 wsze:1*1.2 go:0*1.1"
-# fifth round (owner, 21:44): a pause between "powinna" and "być", or the sound there made longer and faded in the very middle instead of cut. (name, notes, dB, half-width s)
-V = [("bez przerwy (poprzednia nr 3)", "win:4.5 na:-3 " + TAIL, 0, 0), ("dłuższe „-na”, lekkie przygaszenie", "win:4.5 na:-3*1.5 " + TAIL, 12, .07),
-     ("dłuższe „-na”, mocne przygaszenie", "win:4.5 na:-3*1.5 " + TAIL, 35, .08), ("krótka prawdziwa pauza", "win:4.5 na:-3 /.09 " + TAIL, 0, 0)]
+# fifth round (21:44): fading between "powinna" and "być" was "too weak to stress", only a real pause of 0.09 s was heard.
+# sixth round (21:48): "-na" longer and dying away quickly, so that it does not stick to "być" ("nab"). (name, notes, dB lost by the end of "-na", dB added on "win")
+V = [("krótka pauza (poprzednia nr 4)", "win:4.5 na:-3 /.09 " + TAIL, 0, 0), ("długie „-na”, szybko cichnie", "win:4.5 na:-3*2.5 " + TAIL, 45, 0),
+     ("jeszcze dłuższe „-na”, szybko cichnie", "win:4.5 na:-3*3.5 " + TAIL, 45, 0), ("długie, cichnące „-na” i mocniejsze „win”", "win:4.5*1.4 na:-3*2.5 " + TAIL, 45, 4)]
+
+
+def die(f, W, j, db):
+    """The last vowel of word j sinks quickly by db and stays there until the next word, which starts at full strength."""
+    M = parselmouth.Sound(str(f)); L = align(M, W)[1]; sr = int(M.sampling_frequency); x = M.values[0]; t = M.xs(); h = int(.01 * sr); e = np.convolve(x ** 2, np.ones(h) / h, "same")
+    a = L[j][-1]; q0, q1 = int((L[j + 1][0] - .05) * sr), int((L[j + 1][0] + .05) * sr); z = (q0 + int(np.argmin(e[q0:q1]))) / sr; a = min(a, z - .1)  # z = the closing of the lips before "b"
+    k = np.interp(t, [a, a + .6 * (z - a), z, z + .012], [0, db, db, 0], left=0, right=0); M.values[0] *= 10 ** (-k / 20); M.save(str(f), "WAV"); print("   -na sinks from %.2f s, next word from %.2f s" % (a, z))
+
+
+def louder(f, W, j, n, db, half=.14):
+    """Letter n of word j and its surroundings louder by db, smoothly."""
+    M = parselmouth.Sound(str(f)); t = align(M, W)[1][j][n]; lv = np.abs(M.values).max(); u = np.clip(1 - np.abs(M.xs() - t) / half, 0, 1); M.values[0] *= 10 ** (db * np.minimum(1, 1.6 * (.5 - .5 * np.cos(np.pi * u))) / 20)
+    M.values[0] *= min(1, .98 / np.abs(M.values).max()); M.save(str(f), "WAV"); print("   louder at %.2f s, peak %.2f -> %.2f" % (t, lv, np.abs(M.values).max()))
 
 
 def fade(f, W, j, db, half):
@@ -32,7 +46,8 @@ def tighten(f, W, j, keep=.045):
 
 if __name__ == "__main__":
     t = T[0]; M = parselmouth.Sound(str(SRC / "0000.wav")).convert_to_mono()
-    for k, (n, s, db, half) in enumerate(V):
+    for k, (n, s, sink, up) in enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"; play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 po:1 {s} dnia:-.5 la:-1.5 ta:-5", f)
         tighten(f, words_of(t[5]), 3)
-        if db: fade(f, words_of(t[5]), 2, db, half)
+        if sink: die(f, words_of(t[5]), 2, sink)
+        if up: louder(f, words_of(t[5]), 2, "powinna".index("i"), up)

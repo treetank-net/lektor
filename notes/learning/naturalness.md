@@ -686,3 +686,6 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
   ("powinna być"). Liked: up, fall, then slower; but the slowing after "być" irritates a little. Now: slightly slower "być" only, no pause.
 - 21:44: he asks for a break between "powinna" and "być", or a longer sound faded in the middle. Made: 12 dB and 35 dB fades, and a 0.09 s pause. Found on the way: slowing "być" also
   stretched the silence between "ć" and "p" (an unintended pause after "być", also in the versions of 21:42); it is now kept at 0.045 s (`stress_means.tighten`).
+- 21:46: fading in the middle is too weak to stress "powinna"; a real pause of 0.09 s is heard.
+- 21:48, his idea: words stick together ("powinna być" gives "nab"), so make "-na" longer and let it die away quickly. Made: "-na" 2.5 and 3.5 times longer, sinking by 45 dB
+  before "b" (near silence for about 0.09 and 0.15 s), and one with "win" also longer and 4 dB louder. Not yet heard.

@@ -58,9 +58,9 @@ def pause(M, L, j, s, trim):
     return parselmouth.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
 
 
-def play(M, who, text, notes, out, fix=None, dur=(), ends=None):
+def play(M, who, text, notes, out, fix=None, dur=(), ends=None, slow=1.):
     """fix = {(word, letter): time} corrects the aligner by hand; dur = [(from, to, stretch)] on top of the notes, for single sounds, in the clip's own time;
-    ends = {syllable number: time} where its melody ends, if earlier than the syllable."""
+    ends = {syllable number: time} where its melody ends, if earlier than the syllable; slow = the whole line that much longer."""
     W, R, med, sr = words_of(text), parse(notes), MED[who, 1], int(M.sampling_frequency); lv = level(M.values[0], sr)
     P = []  # word, letter of the vowel, first letter
     for j, w in enumerate(W):
@@ -91,9 +91,10 @@ def play(M, who, text, notes, out, fix=None, dur=(), ends=None):
     call([m, new], "Replace pitch tier"); dt = call("Create DurationTier", "d", 0, M.xmax); n = 0
     for a, b, r in zip(ts, e0, R):
         if r[2] != 1:
-            for q, v in ((a, 1), (a + .015, r[2]), (b - .015, r[2]), (b, 1)): call(dt, "Add point", max(float(q), 1e-4), v); n += 1
+            for q, v in ((a, 1), (a + .015, r[2]), (b - .015, r[2]), (b, 1)): call(dt, "Add point", max(float(q), 1e-4), v * slow); n += 1
     for a, b, v in dur:
-        for q, u in ((a, 1), (a + .004, v), (b - .004, v), (b, 1)): call(dt, "Add point", float(q), u); n += 1
+        for q, u in ((a, 1), (a + .004, v), (b - .004, v), (b, 1)): call(dt, "Add point", float(q), u * slow); n += 1
+    if slow != 1: call(dt, "Add point", 1e-5, slow); call(dt, "Add point", M.xmax, slow); n += 1
     if n: call([m, dt], "Replace duration tier")
     s = call(m, "Get resynthesis (overlap-add)"); s.values[:] = np.clip(s.values * lv / level(s.values[0], sr), -.99, .99); s.save(str(out), "WAV")
     print(out.parent.name, text[:34], "%.2f s" % s.xmax, "shift %.1f %.1f" % (d.min(), d.max()), "slips", lost, "| own->new", " ".join(f"{p[3]}{o:+.0f}>{y:+.0f}" for p, o, y in zip(P, own, Y)) if len(X) == len(P) else "")

@@ -709,3 +709,6 @@ and a slightly weaker "win". Now "win" peaks at about 350 Hz instead of 388 and 
 for "b" (F1 780 -> 560, F2 1870 -> 1500 Hz), and that part was stretched 2.6x too. Now the voice drops by 40 dB within about 0.03 s before it, and that part only
 serves as silence (about 0.12 s until "być"). No silence is inserted. F1 stays at 760-800 Hz to the end of the audible "a". Verdict: open.
 Lesson for the automat: stretch only the steady middle of a vowel, never its passage into the next consonant.
+
+**Twelfth round (2026-12-25 22:24).** Owner on the eleventh: "'-na' breaks off suddenly" is fine (CHOSEN so far); now every syllable a bit slower. Variants: only
+the three syllables of "powinna" (clip 3.11 -> 3.18 s), the whole line x1.12 (3.47 s), the whole line x1.25 (3.87 s). The scene leaves 3.3 s before the answer. Verdict: open.

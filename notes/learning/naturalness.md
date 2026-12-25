@@ -607,3 +607,37 @@ Rule now: a new line only after punctuation, and only where the voice jumps 2 st
   10 10.2 / 4.6 / 8.0-10.4; (56 8.1 / 4.4 / 7.7). So "at least as far as the actor" becomes "about as far, from 0.8 up"; what he disliked stands at 0.3-0.85 of the actor's.
   60 at 0.85 was "not steep enough", so the border is not sharp.
 - Sections as a sign of instability, 41 speeches: per second actor 1.08, ours 1.12, mean difference +0.04 [-0.12, +0.20]; no difference. They now follow the punctuation, so this measure can say little.
+
+## Reading the text like a director: a hand-made score (2026-12-25, `bench/score_hand.py`, committed 82c626b before measuring)
+
+Claude read text and situation only and wrote for 45 lines: mood, strength 1-3, English word the actor should stress, Polish hills, ending. The 10 lines studied with
+the owner are left out. Checked against the actors' measured melody (`bench/score_check.py`; after the run only the lookup of "praying's" was fixed).
+
+- **Strength works, moderately**: strength 1 / 2 / 3 in the text, actor's median distance from the blue line 4.1 / 6.5 / 8.1 st; rank correlation 0.33, p 0.026, 45 lines.
+- **The word: weak.** My main word is among the actor's two highest words in 0.40 of 42 lines (0.26-0.55); last content word 0.33, chance 0.27. No proven gain over the last word.
+  EXPLORATORY, made after seeing that (`score_check2.py`): my word is higher than an average other content word of the line in 0.64 (0.54-0.74), longer in 0.64, louder in 0.51; 0.5 = guessing.
+  The actors often lift small words (I, you, up, and). The measure itself is unchecked by ear.
+- Ending: where I wrote "falls", 0.68 of 40 really fall. The 5 "rises": 3 clearly rise, one is flat, one falls.
+- Page `listen/scena-akcenty`: whole scene now / with my hills / the same heights on other words (control). In 11 of the 37 changed clips there is no other content word, so mine = control.
+  Changes hit the 7 st cap in lines 3, 28, 39, 40, 50, 53: distortion possible there. Not heard by anyone yet.
+
+## Emotionality, its strength, or single emotions? Shape, endings, pauses (owner's question, 2026-12-25; `bench/emotion_groups.py`)
+
+nEMO again (acted single sentences, owner's reservation stands), 1226 clips, 9 speakers, tested on speakers not seen. Features centred on speaker and sentence, which
+needs other recordings of the same speaker and sentence. A: emotional or neutral, AUC, 0.5 = guessing. B: which of 5 emotions, 0.20 = guessing. Higher = better; worst-best speaker.
+
+| Features | A | B |
+|---|---|---|
+| height | 0.78 (0.52-0.91) | 0.37 |
+| shape: strokes, range, slope, arc | 0.53 (0.30-0.65) | 0.38 |
+| endings: pitch and loudness of the last 0.25 s | 0.51 (0.30-0.66) | 0.35 |
+| pauses and tempo | 0.62 (0.47-0.92) | 0.33 |
+| loudness movement | 0.50 | 0.23 |
+| all but height | 0.65 | 0.47 (0.33-0.58) |
+| all | 0.81 (0.62-0.89) | 0.53 (0.35-0.65) |
+
+- Shape and endings hardly say WHETHER there is emotion, but help to say WHICH, because emotions pull them opposite ways: sadness ends relatively high and slow (end height above
+  neutral in 0.68 of pairs, tempo 0.37), anger ends low and goes fast (0.34, 0.78), surprise is steep (0.85), fear is high (0.95) but not steep (0.38).
+- Right guesses: sadness 78 %, anger 57, fear 56, surprise 47, joy 44. Joy and surprise are mixed up (25-32 %).
+- Fewer silences in every emotion than in neutral (0.31-0.46): emotional readings are more joined up. Single sentences say nothing about pauses as acting between sentences.
+- For film: read strength from the chart, name the emotion from text and situation, use the chart to check the name [proposal, not tested on film].

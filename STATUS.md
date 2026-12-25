@@ -200,3 +200,7 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   `~/.cache/lektor-bench/tools-20261224/` (paths inside may still point at the old scratchpad). WHEN HE IS BACK, in this order: (1) scene with his hill clips next to the current one;
   (2) 52 and 54: his sketch's melody on clean takes at the actor's tempo; (3) automatic hills on new lines at three strengths, blind; (4) tempo on the charts: syllables per second and
   lengthened syllables; (5) the height pilot and livelier scene on jmpc, only if still worth it after 1-3. Report due 2026-12-28 ~18:00: start it on the 27th at the latest.
+- 2026-12-25 20:00 Owner is back; asked for scores by hand from text and situation. Done: score, check, scene in three versions `listen/scena-akcenty` (`bench/scene_hand.py`, mixes in
+  `learn/hand/mix`), emotion test by feature groups. Results: end of `notes/learning/naturalness.md`. WAITING for his ear on A/B/C (key on the page: A control, B now, C mine). His four hill
+  clips are in A and C. Slip: the page first overwrote `listen/scena/index.html` (23.12); that page was made again from `scene_mix.py`, audio and video untouched. NEXT: if C wins, use the score
+  in the scene; if A = C, place does not matter and strength is enough; then 52/54 at the actor's tempo, tempo on charts, report from the 27th.

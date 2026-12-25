@@ -684,3 +684,5 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - Limit of the method: "wściekł" has only ~0.15 s of voice, so a melody hardly fits; such words need a new take, not more shaping [inference].
 - 21:41, the owner on line 0: a pause after "być" puts the stress ON "być", unnatural. So **a pause stresses the word before it**: never after a small word, never inside a group
   ("powinna być"). Liked: up, fall, then slower; but the slowing after "być" irritates a little. Now: slightly slower "być" only, no pause.
+- 21:44: he asks for a break between "powinna" and "być", or a longer sound faded in the middle. Made: 12 dB and 35 dB fades, and a 0.09 s pause. Found on the way: slowing "być" also
+  stretched the silence between "ć" and "p" (an unintended pause after "być", also in the versions of 21:42); it is now kept at 0.045 s (`stress_means.tighten`).

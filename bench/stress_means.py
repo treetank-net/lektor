@@ -20,8 +20,19 @@ def fade(f, W, j, db, half):
     M.save(str(f), "WAV"); print("   faded at %.2f s, letters" % t, [round(float(v), 2) for v in L[j][-2:] + L[j + 1]])
 
 
+def tighten(f, W, j, keep=.045):
+    """Slowing a word also stretches the silence at its end ("ć" before "p"), which sounds like a pause after it. That silence goes back to `keep` seconds."""
+    M = parselmouth.Sound(str(f)); L = align(M, W)[1]; sr = int(M.sampling_frequency); x = M.values[0]; h = int(.01 * sr); e = np.convolve(x ** 2, np.ones(h) / h, "same"); e = 10 * np.log10(e / e.max() + 1e-9)
+    a, b = int(L[j][-1] * sr), int((L[j + 1][0] + .06) * sr); q = a + int(np.argmin(e[a:b])); i0 = i1 = q
+    while e[i0] < -45: i0 -= 1
+    while e[i1] < -45: i1 += 1
+    n = i1 - i0 - int(keep * sr); print("   silence after word %d: %.3f s" % (j, (i1 - i0) / sr))
+    if n > 0: m = (i0 + i1 - n) // 2; parselmouth.Sound(np.r_[x[:m], x[m + n:]], sr).save(str(f), "WAV")
+
+
 if __name__ == "__main__":
     t = T[0]; M = parselmouth.Sound(str(SRC / "0000.wav")).convert_to_mono()
     for k, (n, s, db, half) in enumerate(V):
         f = B / f"listen/fragmenty/akcent-{k}.wav"; play(M, t[1], t[5], f"zmia:2 na:1.5 cza:1.5 su:1 po:1 {s} dnia:-.5 la:-1.5 ta:-5", f)
+        tighten(f, words_of(t[5]), 3)
         if db: fade(f, words_of(t[5]), 2, db, half)

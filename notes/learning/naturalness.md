@@ -776,3 +776,9 @@ The rule about steady middles a fourth time; also: a short vowel next to a stret
 once the sound was long and low); 12 now says "zostały", accepted; 2: both fine, the first-round clip kept. 12 and 2 are in `learn/hand/gold/`.
 44: the accents are there, but would be heard better if the stressed words were more "syllabled", with consonants longer and lower as in "powinna". Two strengths made
 (`dziadek(k)`, stretches x1 and x1.5): syllable before the stress at 86-92 Hz, stressed peak 160-168 Hz, last syllable falling. Clips 3.33 / 3.57 s. Verdict: open.
+
+**Round 5 on line 44 (2026-12-25 23:42).** Owner's direction: "a" down, "dzia" up, "dek" down, "się" down, "wściekł" far up, and a LONG PAUSE after an accent on the last
+word of a sentence. A long "cz" starts to sound like "sz": do not stretch it (the vowel before it instead). "wyskoczyłem" may not need a stress at all; if it does, by
+melody. Done: "dzia" up to 165 Hz, "się" 98 -> 83, "wściekł" 156 -> 201 Hz, then about 1.05 s of silence (below -32 dB) before "Pogroził mi" (44 starts 0.35 s earlier,
+45 0.2 s later). Two versions, "wyskoczyłem" with and without the melody. Speech-to-text hears the right words in both. Verdict: open.
+Candidate rule for the automat: an affricate is a closure plus a hiss, so longer hiss changes the sound; stretch voiced consonants, not "cz".

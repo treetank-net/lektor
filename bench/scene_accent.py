@@ -43,13 +43,15 @@ X = {f"noj-{n}{'-long' if g else ''}": {2: joined(*v, g)} for n, v in J.items() 
 A3[2] = {**A[2], "notes": "no:2>-1.5>-1 już:-1>2.5 ó:3.5>2 sma:-1.5 a:-2 wciąż:1 jest:-.5 ja:-1 sno:-5", "dur": [(.078, .1, 5.), *A[2]["dur"][1:]]}
 # line 44, round 4 (23:35): accents are there, but would be heard better with the consonants of the stressed words longer and lower, as in "powinna". So: the syllable before low and
 # long, "cz", "ł", "dź", "d", "w", "ś" longer, only steady parts; the short "y" gets a bit too, or "ł" would swallow it. k = how strongly.
-def dziadek(k):
-    d = [(.225, .24, 2.6), (.285, .32, 1.6), (.335, .37, 2.4), (.396, .412, 2.2), (.42, .433, 3.4), (.525, .55, 2.2), (1.20, 1.225, 2.), (1.243, 1.27, 1.8), (1.384, 1.396, 2.6), (1.785, 1.80, 2.),
-         (1.826, 1.855, 3.2), (1.875, 1.895, 2.6), (1.955, 1.985, 1.3), (2.016, 2.038, 3.4), (2.06, 2.085, 1.8), (2.41, 2.48, 1.6), (2.505, 2.535, 1.8), (2.56, 2.58, 1.8), (2.63, 2.665, 2.6)]
+# round 5 (23:42): more melody: "a" down, "dzia" up, "dek" down, "się" down, "wściekł" far up, then a long pause (AT in scene_notes). "cz" longer turns into "sz": left alone, "o" of
+# "wysko" longer instead. The owner doubts that "wyskoczyłem" should be stressed at all: acc = stressed by melody, acc2 = not stressed.
+def dziadek(stress):
+    d = ([(.225, .245, 3.6), (.396, .412, 1.5)] if stress else []) + [(1.20, 1.225, 1.6), (1.384, 1.396, 2.), (1.785, 1.80, 4.), (1.826, 1.855, 2.8), (1.875, 1.895, 1.6), (1.955, 1.985, 1.8),
+         (2.016, 2.038, 2.6), (2.06, 2.085, 2.2), (2.30, 2.325, 1.6), (2.41, 2.48, 1.3), (2.63, 2.67, 3.6)]
     u = lambda t: round(t - .1 * (t > 1.5), 4)  # the times were read with a pause of .3 s after "drzewa", now it is .2 s
-    return dict(cuts=N[44].replace("/.3@", "/.2@"), notes="wy:0 sko:-4.5 czy:-1>3>7 łem:3>-2>-5 na:-1 cie:1 bie:0 zza:-3 drze:-3>1>4 wa:-1>-6 a:-4 dzia:-4>1>7 dek:2>-3>-7 się:-3 wściekł:5>1>-7",
-                dur=[(u(a), u(b), 1 + k * (v - 1)) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((.335, .37, 3), (.42, .433, 4), (.525, .55, 3), (1.20, 1.27, 4), (1.384, 1.396, 3), (1.826, 1.855, 7), (1.875, 1.895, 4), (2.016, 2.038, 6), (2.41, 2.48, 3), (2.56, 2.69, 3))])
-A[44], A2[44] = dziadek(1.), dziadek(1.5)
+    return dict(cuts=N[44].replace("/.3@", "/.2@"), notes=("wy:-1 sko:-2>-5 czy:0>4>7 łem:3>-2>-4" if stress else "wy:1 sko:.5 czy:1.5 łem:0") + " na:-1 cie:1 bie:0 zza:-1 drze:-1>3 wa:0>-5 a:0>-5 dzia:-4>2>7 dek:2>-2>-6 się:-3>-5 wściekł:2>9>13",
+                ends={14: 2.57}, cap=13., dur=[(u(a), u(b), v) for a, b, v in d], gain=[(u(a), u(b), g) for a, b, g in ((1.20, 1.235, 3), (1.384, 1.396, 2), (1.826, 1.855, 6), (2.016, 2.038, 5), (2.60, 2.69, 3))])
+A[44], A2[44] = dziadek(True), dziadek(False)
 SETS = {"acc": A, "acc2": A2, "acc3": A3}  # acc3 = the longer "o"
 
 
@@ -81,7 +83,7 @@ def louder(M, gain):
 def clips(k=0, n=1):
     scene_notes.CAP = 10.
     for v, V in [(v, i) for v, X in SETS.items() for i in X][k::n]:
-        a = SETS[v][V]; t, M = prep(V, a); play(louder(M, a.get("gain", ())), t[1], t[5], a["notes"], D / v / f"{V:04d}.wav", dur=a["dur"], ends=a.get("ends"), fix=a.get("fix"))
+        a = SETS[v][V]; scene_notes.CAP = a.get("cap", 10.); t, M = prep(V, a); play(louder(M, a.get("gain", ())), t[1], t[5], a["notes"], D / v / f"{V:04d}.wav", dur=a["dur"], ends=a.get("ends"), fix=a.get("fix"))
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ N = {
  44: "wy:1 sko:3 czy:6.5*1.2 łem:2 na:0 cie:4 bie:0 zza:0 drze:4*1.15 wa:-3*1.3 /.3@1.48 a:1*1.9 dzia:4.5*1.25 dek:0 się:1 wściekł:5>-4*1.7",
  45: "po:0 gro:3 ził:1 mi:0 pię:2.5 ścią:0 i:0 krzy:2 knął:-1 /.4 chło:6*1.3 pcze:-2 bę:1>4.5*1.35 dziesz:-1 się:0 sma:0 żył:0 pie:1>5*1.5 kle:-4"}
 N2 = {2: "no:1.5>-1>-2.5>-2>0*2.6 /.27~.645 już:1.5*1.7 ó:4 sma:-1.5*1.3 a:-2 wciąż:1 jest:-.5 ja:-1*1.15 sno:-5"}
-AT = {"15": 49.0, "45": 226.1, "47": 230.85}  # later starts, so the pauses fit
+AT = {"15": 49.0, "44": 222.25, "45": 226.3, "47": 230.85}  # later starts, so the pauses fit
 
 
 def parse(s):

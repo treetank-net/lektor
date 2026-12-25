@@ -38,3 +38,6 @@ but a few hills on the right syllables were "a big improvement".
 For another language: 1 to 6 and 8 should carry over (5 on the owner's remark: a statement falls at its end in very many languages; not for questions, unfinished
 sentences or teasing like "Barbara" in 54, which rises). The stressed syllable (4) and the numbers must be checked again.
 Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's distance, unlabelled.
+
+- **Questions are not statements with a hill** (2026-12-25). Polish yes/no and echo questions ("Słucham?", "Pamiętasz?"): stressed syllable low, last syllable jumps up, and the jump
+  ends on the last voiced sound. Other languages place it differently: take it from the language, not from this recipe. [rule from general knowledge; our clips not yet judged by ear]

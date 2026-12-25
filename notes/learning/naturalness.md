@@ -644,3 +644,11 @@ needs other recordings of the same speaker and sentence. A: emotional or neutral
 - **Owner, 2026-12-25 19:56: nEMO emotions are synthetic**, people straining to play a given emotion on a sentence that does not call for it; not necessarily our way.
   So the table above describes how people DEMONSTRATE an emotion. Rule: nothing from nEMO sets hills, endings, tempo or the check of an emotion's name in our clips; the "for film"
   proposal above is withdrawn until it holds on film speech in context. The hand score and hill heights in `scene_hand.py` do not use nEMO.
+
+## The owner on the three scenes (2026-12-25 20:11, one listener)
+
+- Often hears no difference; four minutes cannot be remembered, "too much of a blind test". From now on: short pieces, versions named openly, only where they differ.
+- A (same heights on OTHER words) seemed less stiff at the beginning, with moments where emotion suffered. So at the start movement may matter more than place [one impression].
+- C, "Przestań już": a nicely overdone cry that could really have happened. The line he liked in C, 6, is the same clip in all three.
+- "Słucham?" does not ask. True: none of our takes rises, the actor does. My score treated yes/no and echo questions like statements. `bench/scene_ask.py`: stressed syllable
+  low, last one jumps, and the rise must end on the last VOICED sound (on "-sz" it is lost). Lines 1, 12, 47; two sizes. Page `listen/fragmenty`. Not yet heard by him.

@@ -205,3 +205,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   clips are in A and C. Slip: the page first overwrote `listen/scena/index.html` (23.12); that page was made again from `scene_mix.py`, audio and video untouched. NEXT: if C wins, use the score
   in the scene; if A = C, place does not matter and strength is enough; then 52/54 at the actor's tempo, tempo on charts, report from the 27th.
 - 2026-12-25 19:56 Owner: nEMO emotions are played on demand, not our way. No rules from nEMO; only film speech in context decides (rule in `notes/learning/naturalness.md`).
+- 2026-12-25 20:15 Owner heard A/B/C: mostly no difference, no more 4-minute blind tests. "Słucham?" fixed as a question (`bench/scene_ask.py`), page `listen/fragmenty` with 5 short named pieces. WAITING for his ear on it.

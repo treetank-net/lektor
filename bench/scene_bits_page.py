@@ -10,7 +10,7 @@ F = [("Dziadek", 222.4, 230.8, "Całe „a dziadek”, więcej melodii w obu zda
      ("Ja nie. Ja nawet…", 48.8, 52.1, "Dłuższe „ja nie”, „nie” opada jak koniec zdania.", [PR, NW]),
      ("…i sześć godzin jazdy", 54.0, 58.2, "Bez dziwnej przerwy między „i” a „sześć”.", [PR, NW])]
 from stress_means import V as ST
-h = "<section><h2>Czym się akcentuje: „powinna”</h2><p>To samo zdanie, wszędzie „win” w górę i „-na” w dół, bez pauz. Różni się tylko zwolnienie potem. Sam dźwięk.</p><p>" + "".join(f'<button data-w="akcent-{k}.wav">▶ {n}</button> ' for k, (n, _) in enumerate(ST)) + "</p><p class='s'>Zmiana czasu powinna być pierwszego dnia lata.</p></section>"
+h = "<section><h2>Czym się akcentuje: „powinna”</h2><p>To samo zdanie, wszędzie „win” w górę i „-na” w dół, bez pauz. Różni się tylko długość „być” i kolejnych sylab. Sam dźwięk.</p><p>" + "".join(f'<button data-w="akcent-{k}.wav">▶ {n}</button> ' for k, (n, _) in enumerate(ST)) + "</p><p class='s'>Zmiana czasu powinna być pierwszego dnia lata.</p></section>"
 for t, a, b, why, V in F:
     say = "<br>".join(html.escape(x[5]) for x in T if x[2] >= a - .1 and x[2] < b - .2)
     h += f"<section><h2>{t}</h2><p>{why}</p><p>" + "".join(f'<button data-f="{v}" data-a="{a - 12:.2f}" data-b="{b - 12:.2f}">▶ {n}</button> ' for v, n in V) + f"</p><p class='s'>{say}</p></section>"

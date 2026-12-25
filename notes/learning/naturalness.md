@@ -728,3 +728,11 @@ in all (250 -> 365 Hz). Clips 3.11 / 3.17 / 3.25 s. Verdict: open.
 **Sixteenth round (2026-12-25 22:33).** Owner on the fifteenth: making "w" LOUDER had an effect; a long "nnnn" interests them too; many combinations, and a slightly
 longer "o". Grid of 9: "w" about 0.11 / 0.18 / 0.24 s x "nn" about 0.19 / 0.31 / 0.45 s, "w" +7 dB everywhere, "o" x1.45 (about +0.025 s). Clips 3.16-3.52 s
 (3.3 s of room before the answer). Verdict: open.
+
+**Seventeenth round (2026-12-25 22:36).** Owner on the grid: some are comical; "ww + nnnn" chosen (I took the label nearest to it, "ww + nnnnn", nn 0.31 s), with
+"o" a bit lower and longer still. "o" 0.08 s at 240 Hz (reference) / 0.11 s at 222 / 0.15 s at 220 / 0.15 s at 203 Hz. Owner's summary: "we have almost learned to
+stress 'powinna' in 'powinna być' although there is almost no pause between them". Verdict on the three: open.
+
+What carried the stress of "powinna" in the end (one listener, one sentence): longer and louder CONSONANTS around the stressed vowel ("w", "nn") with the vowel
+"i" at its own tempo; a rise inside the stressed syllable from below; a long "-na" with a deep fall that ends abruptly before the next consonant.
+What did not: a pause after the wrong word, tiny silences between syllables, a fade in the middle, slowing the whole line.

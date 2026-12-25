@@ -36,9 +36,10 @@ WIN = "po:{} win:{} na:{}>-5>-11 " + TAIL
 # (name, notes, stretches, loudness of "a", end of its melody, whole line slower, silence, dB added on "w")
 W_, RISE = .878, WIN.format(-1.5, "0>1>6", "5>3")
 def cons(w, n, o=1.): return [(.822, W_ - .002, o), (W_, I - .003, w), (NN, A_ - .001, n), (A_, B_, 2.6)]
-# sixteenth round (22:33): the louder "w" works; many combinations of "w" and "n", with a slightly longer "o". A grid: rows "w", columns "n".
-V = [("poprzednia: „ww” i „nn”", RISE, cons(2.5, 2.6), CUT, 1.12, 1., 0, 7)] + [(f"{a} + {b}", RISE, cons(w, n, 1.45), CUT, 1.12, 1., 0, 7)
-     for a, w in (("ww", 2.5), ("wwww", 4.), ("wwwwww", 5.5)) for b, n in (("nn", 2.6), ("nnnnn", 4.2), ("nnnnnnnn", 6.))]
+# sixteenth round (22:33): a grid of three lengths of "w" by three of "n": some are comical, "ww + nnnn" chosen.
+# seventeenth round (22:36): that one, with "o" a bit lower and longer still.
+def low(h, o): return (WIN.format(h, "0>1>6", "5>3"), cons(2.5, 4.2, o), CUT, 1.12, 1., 0, 7)
+V = [("wybrana (ww + nnnnn)", *low(-1.5, 1.45)), ("„o” ciut niżej i dłużej", *low(-3, 2.)), ("„o” ciut niżej i jeszcze dłużej", *low(-3, 2.7)), ("„o” wyraźnie niżej i jeszcze dłużej", *low(-4.5, 2.7))]
 
 
 def split(f, D, slow, s, at=(.88, (NN + A_) / 2)):

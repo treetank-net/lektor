@@ -43,3 +43,9 @@ Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's 
   ends on the last voiced sound. Other languages place it differently: take it from the language, not from this recipe. [rule from general knowledge; our clips not yet judged by ear]
 - **Stress is not mainly height** (owner, 2026-12-25): slow the word down, pause between clauses and sentences (a pause stresses the word BEFORE it, so never after a small word and never inside a group such as "powinna być"), let the line fall right AFTER the stressed syllable.
   Write the whole line syllable by syllable as one flowing course, small peaks, never separate hills that jump. Limit the pitch range to the character, or noise in "ś", "ci", "p" turns into shrieks.
+
+### Stressing a word without a pause after it (2026-12-25, one listener, one sentence, still being tuned)
+- Lengthen the voiced consonants before and after the stressed vowel (here "w" x2.5, "nn" x4) and raise a quiet one (+7 dB); keep the vowel's own tempo.
+- Start the stressed syllable low and let it rise; let the syllable before it sit lower.
+- Last syllable: long, falling deeply, cut off within about 0.03 s BEFORE the voice starts passing into the next consonant (otherwise "a" turns into "o").
+- Sound borders must be read from the spectrum: the aligner's 0.05 s error is as long as the sounds themselves.

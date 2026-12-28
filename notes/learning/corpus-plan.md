@@ -56,7 +56,7 @@ Next: the same test with a Polish language model reading the speeches before it;
 The owner heard "gazetach" lower than "publika" (the page drew words without a reading at zero) and no drop at "automobile" (the reading jumped from 187 to 95 Hz, exactly an octave).
 Cause: in a weak, relaxed voice every second cycle is weaker and the tracker reads half the pitch; nobody hears a fall. Natural voice, NOT a fault of the recording (his remark; these recordings are clean).
 Repair: `bench/play_voice.py` (harmonics) and `bench/play_creak.py` (best path over f and 2f, usual height of the character as reference); 5 to 9 % of voiced frames doubled. `bench/play_check.py` = his judgements as a test, 4 of 4 pass
-(the thresholds were set on these same places, so this guards against going back, it does not prove the rest). Still unsure: the tenant 1985 to 2009 s, narration in Rozmowy.
+(the thresholds were set on these same places, so this guards against going back, it does not prove the rest). The owner then found "trzeba" (1992 s) too high: one false reading on the hissing start of the word pulled the rest up; such lone readings are now dropped, 5 of 5 checks pass. Words standing more than 8 st above or below both neighbours (some are real) went from 66 to 52 of about 5300 in Dulska, 23 to 21 of about 1850 in Rozmowy; leave those out of any fitting. Still unsure: the tenant 1985 to 2009 s, narration in Rozmowy.
 Withdrawn: "resignation = a run of sentences sinking to -9 st".
 
 **Recording conditions count (owner).** Background to speech: the plays have digital silence between phrases (gap 79 dB and more), sound up to 16 kHz; the 1968 film has a gap of 19 dB and sound up to about 6 kHz.

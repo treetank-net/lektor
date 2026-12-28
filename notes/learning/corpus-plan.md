@@ -91,3 +91,7 @@ Eight pieces on `listen/gniew` (`bench/play_like_page.py`; picked by hand from t
 
 **The owner on the eight pieces (`heard-dulska.jsonl`).** Anger in some form: "Kłamie!" (shouted), "Znowu?" (impatience), "Daj ty mi spokój" (with air), "Kłamiesz"; "obedrzeć" is an accent inside a sentence upset as a whole. Not anger: "Żywo" (command), "Proszę" (mockery), "Wyszedł?" (surprise).
 So likeness of one word to an angry word is not enough: 5 of 8, and the eight were hand-picked. Likeness finds strong emphasis; what kind it is lies in the sentence and the context. Next: whole-sentence measures plus the strongest word, with separate classes (shouted, held back, impatience, command, surprise, mockery). Sources on acting: `emotion-sources.md`.
+
+**Staircase melody (`bench/play_stairs.py`, 755 sentences of 5+ words in Dulska).** Falling as such is the norm (median drop 2.5 st, rank correlation of height with place -0.60); the staircase is the extreme of it: 9 to 16 st, nearly every word lower, words nearly level.
+Ranked by sound alone, "cztery ściany i sufit" is 6th of 755. The best eight are on `listen/schodki`, not picked by hand. Read from the text (a guess, not a verdict): most state something as settled, tell off or order: "Trzeba jednak przyznać...", "Nie pożyczę, to się świat nie zawali", "Trudno ażebym ja do ciebie wchodziła", "Mów, co mi masz powiedzieć", "Siedź tu spokojnie i czekaj";
+one does not fit: Hanka shyly giving notice. Share in the best tenth against all: Mela .28 / .14, Zbyszko .05 / .15, so it is not simply Dulska's lecturing.

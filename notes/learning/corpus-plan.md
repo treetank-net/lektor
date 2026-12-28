@@ -95,3 +95,11 @@ So likeness of one word to an angry word is not enough: 5 of 8, and the eight we
 **Staircase melody (`bench/play_stairs.py`, 755 sentences of 5+ words in Dulska).** Falling as such is the norm (median drop 2.5 st, rank correlation of height with place -0.60); the staircase is the extreme of it: 9 to 16 st, nearly every word lower, words nearly level.
 Ranked by sound alone, "cztery ściany i sufit" is 6th of 755. The best eight are on `listen/schodki`, not picked by hand. Read from the text (a guess, not a verdict): most state something as settled, tell off or order: "Trzeba jednak przyznać...", "Nie pożyczę, to się świat nie zawali", "Trudno ażebym ja do ciebie wchodziła", "Mów, co mi masz powiedzieć", "Siedź tu spokojnie i czekaj";
 one does not fit: Hanka shyly giving notice. Share in the best tenth against all: Mela .28 / .14, Zbyszko .05 / .15, so it is not simply Dulska's lecturing.
+
+**The owner on the staircase (`heard-dulska.jsonl`).** It is NOT one meaning: lecturing for sure in one, perhaps in three more, once plain recitation, once grievance, once tearful, once strong accents with some impatience. My guess "that is settled" is withdrawn.
+The owner's rule to test: who lectures, adds a lot of melody (falling, with many swings).
+
+**Tested (`bench/play_lecture.py`).** 64 sentences marked as lecturing from the text alone, before measuring and without those the owner had judged, against 459 others of the same three characters, length evened out:
+- steps between neighbouring words +0.28 of a spread (p 0.036; larger for all three characters: 3.8 / 3.5, 3.2 / 2.7, 2.5 / 2.0 st), range +0.26 (p 0.043). Agrees with the owner's rule, but it is weak: six measures tried, none would pass a correction for that, and the marking is mine.
+- fall, height of the start, tempo, loudness: no difference shown. So the swings are the candidate, not the staircase.
+- A tendency, not a sign: many lecturing sentences are flat and many others lively. Six on `listen/pouczenia`, three with the most and three with the least melody: does the flat one still lecture?

@@ -5,3 +5,11 @@
 {"act": 1, "from": 1899.0, "to": 1911.6, "text": "Na to mamy cztery ściany i sufit...", "heard": "know-it-all, lecturing", "why": "'learnt wisdom' fits too, but keep the label simple"}
 {"act": 1, "from": 1931.0, "to": 1940.6, "text": "Felicjan? To niemożliwe. Pani go nie zna.", "heard": "disbelief", "why": "self-assured as well, but the emotion itself is disbelief"}
 {"act": 1, "from": 2053.0, "to": 2057.0, "text": "Tylko gumy i automobile.", "heard": "tiredness, NO irony, no sudden drop at 'automobile'", "why": "the text says 'ironically', the actress does not play it: sound decides, not the stage direction"}
+{"act": 2, "from": 2385.0, "to": 2394.0, "text": "Kłamie!", "heard": "definitely anger, shouted; Zbyszko's line before it has light anger, a grievance", "why": "anger"}
+{"act": 2, "from": 1762.0, "to": 1769.0, "text": "Zęby? / Żywo samowar!", "heard": "not anger: 'Zęby?' is a surprised question, 'Żywo' is a command", "why": "a command can sound like anger to the measurement"}
+{"act": 2, "from": 1980.0, "to": 1989.0, "text": "Proszę, proszę powiedzieć, proszę się nie krępować.", "heard": "not anger but full of emotion: a mocking invitation to go on, so that the other sinks deeper; ironic? hard to tell without context", "why": "mockery"}
+{"act": 1, "from": 289.0, "to": 295.0, "text": "Znowu?", "heard": "a form of anger: impatience", "why": "impatience"}
+{"act": 2, "from": 1795.0, "to": 1802.0, "text": "Wyszedł?", "heard": "surprise, not anger", "why": "surprise"}
+{"act": 3, "from": 2079.0, "to": 2085.0, "text": "Cóż ty ze skóry mnie chcesz obedrzeć?", "heard": "the whole sentence is upset, not one word; a strong accent on 'obedrzeć'", "why": "maybe such an accent inside an upset sentence is characteristic"}
+{"act": 1, "from": 2472.0, "to": 2478.0, "text": "Daj ty mi spokój!", "heard": "full of air and, it seems, anger; the context says so too", "why": "breath + anger"}
+{"act": 2, "from": 2060.0, "to": 2068.0, "text": "Jezus, Maria! Co? jak? Kłamiesz, kłamiesz. Chcesz mnie chyba zabić! Strach!", "heard": "anger, and many other good emotions in the same speech", "why": "mixed"}

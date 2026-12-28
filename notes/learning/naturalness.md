@@ -842,3 +842,11 @@ Lesson: the weak point is now the choice of the word, not how it is stressed. Tw
 
 Public checkpoint (English, VCTK voices), one line (44), melody unchanged, two voices, `bench/promonet_try.py`. Whisper small hears our clip correctly; ProMoNet's as "za ziemię, a Johnny krzywdźciek" and "za dźwięk i dźwięk się wściekł": the start survives, "zza drzewa, a dziadek" does not. One line only.
 Laptop CPU: 92-96 s of synthesis for 3.1 s of sound at low priority. Without adaptation it is no replacement for PSOLA. Not tested: adaptation on Polish clips of our two voices (needs a GPU; whether it repairs the consonants is unknown).
+
+### Second pass, 21:50 (owner's remarks at 21:43)
+
+- "okropny": stress right, but an English r ("as if with a bun in the mouth"); F3 minimum of that r 1825 Hz. 14 new takes (X-Voice), 7 with the usual English sample of her voice, 7 with a Polish line of hers as the sample. F3 minimum above 2200 Hz: 2 of 7 with the Polish sample, 0 of 7 with the English one, but the Polish one also gave 3 of 7 under 1750: more seeds matter as much as the sample. `bench/takes_r.py` measures it. Three takes are on the page; "kro" is still moved up by 12 to 13 st, so it may sound rough.
+- "No co ty": almost level, should fall over the three words -> a flat clause (span under 3 st) before the main one now falls.
+- "Z radiem wszystko w porządku": stress correct, but it then means "yes, it was me who fixed the radio" -> the strong stress is an answer to somebody; a neutral statement gets the topic high ("radiem") and a calm fall.
+- "Trochę go wyczyści i jest jak nowy": wants an accent on "wyczyści" too.
+- ProMoNet: both samples "hopeless, very like a robot"; stress survives, but it was copied from our finished clip, so it says nothing about ProMoNet choosing stress. Dropped.

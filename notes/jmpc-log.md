@@ -103,3 +103,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 2026-12-25 22:50-22:58 `noj` (X-Voice, 13 takes of line 2 with "Nojuż" as one word), 472 s, Encode 8ec9653e paused 22:50:40, resumed 22:58:52 (state: queued; safety timer stopped).
   Owner at 22:50: when a run uses the GPU, do not worry about the encoding (it uses the CPU: the GPU was at 0% before the run), so a GPU run need not pause it.
 - 2026-12-25 23:09-23:16 `noj2` (stopped after 1 take) and `noj3` (8 of 12 takes, then stopped), X-Voice next to the running Encode task, which was not paused (owner's word); about 40 s a take.
+- 2026-12-28 21:47 jobs-okr.json: 14 takes of line 53 with X-Voice, --now 20
+- 2026-12-28 21:50 jobs-okr done (385 s); Encode task paused 21:43:51, resumed 21:50:36, ffmpeg running again.

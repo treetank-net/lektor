@@ -17,7 +17,10 @@ PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wy
 # 2026-12-28: ten more lines, words again chosen from the text alone, before listening or measuring
 PLAN |= {4: ("trzy", ["drogi"]), 23: ("porządku", ["stacja"]), 26: ("późno", ["wcześniej"]), 30: ("zeszłego", ["roku"]), 33: ("usychają", ["dozorca", "wyrzuca"]), 35: ("nowy", []),
          39: ("modlić", ["chodź"]), 40: ("dawno", ["kościele"]), 50: ("nadal", ["boisz"]), 53: ("okropny", [])}
-TAKE = {53: "learn/full/vc-out/0053-mix-0.wav"}  # the scene's take is half whisper ("jhesteś okhropny", owner): a cleaner one, 13.3 against 8.4 dB of voice over noise
+TAKE = {53: "learn/okr/pl-7.wav"}  # owner: the scene's take is half whisper ("jhesteś okhropny"), the "full" one has an English r; new takes, a Polish line of hers as the sample, chosen by voice and F3 of the r (takes_r.py)
+TOPIC = {23: "radiem"}  # what the sentence is about, against what comes next ("not the radio, the station"): it is high, and the main word only falls calmly.
+# With the full stress on "porządku" it meant "yes, it was me who mended the radio" (owner, 2026-12-28)
+ALSO = {35: "wyczyści"}  # a second accent before the main one, over the clip's own melody
 GROUP = {37: "ile"}  # said in one breath with the main word, both high: "ile razy" (owner, round 3)
 CLOSED = set("pktfsśćcxh")  # voiceless: nothing to lower or lengthen
 F, HOP = 1024, .005
@@ -115,6 +118,14 @@ def recipe(i, S, W, comma, fresh=False):
     first = (o[0] if i in GROUP else k) - (0 if comma or fresh else 1)  # round 4: everything before the stress (and the low syllable in front of it) keeps the model's own melody
     for q in range(max(first, 0)): note[q] = [float("nan")]
     if comma and k: dur[:] = [d for d in dur if d[0] >= S.t[S.vow[k][0]]]
+    for w, h in ((TOPIC.get(i), 5.), (ALSO.get(i), 4.5)):
+        if not w: continue
+        o = [q for q, r in enumerate(S.syl) if r[0] == W.index(w)]; q = next(q for q in o if S.syl[q][3] == nucleus(w)[0]); note[q] = [h - 2.5, h]; add(S.steady(*S.vow[q], voiced=True), 1.4)
+        if q: note[q - 1] = [-1.]
+        if q < o[-1]: note[o[-1]] = [h - 3, 0.]
+    if i in TOPIC:  # no plateau and no long vowel: a small step up and a calm fall to the end of the clause
+        a, b = (S.t[v] for v in S.vow[k]); dur[:] = [d for d in dur if not a <= d[0] <= b]; note[k - 1], note[k], note[l] = [0.], [2.5, 1], [-2, -5]
+        for q in range(max(o) + 1, k - 1): note[q] = [round(1.5 - .5 * (q - max(o)), 1)]
     dur.sort(); return note, dur, said
 
 
@@ -126,6 +137,9 @@ def one(i):
     print("  stretched", [(round(a, 3), round(b, 3), v) for a, b, v in dur], "voiced consonants", said)
     fix = {(r[0], r[3]): float(S.t[a]) + .02 for r, (a, b) in zip(S.syl, S.vow)}; ends = {q: float(S.t[b]) for q, (a, b) in enumerate(S.vow)}; assert all(a < b for (_, a, _), (b, _, _) in zip(dur, dur[1:]))
     R = M if i in TAKE else parselmouth.Sound(str(D / "acc" / f"{i:04d}.wav")).convert_to_mono(); print("  same timing as the scene's clip: %.3f %.3f s" % (R.xmax, M.xmax)); assert abs(R.xmax - M.xmax) < .02  # the melody the owner knows as "before"
+    if any(c + " " + PLAN[i][0] in t[5].lower() for c in ",."):  # a flat clause before the main one falls ("no co ty": "I would give it a downward slope", owner)
+        p = R.to_pitch_ac(time_step=.005, pitch_floor=60.01, pitch_ceiling=2.6 * MED[t[1], 1]).selected_array["frequency"]; p = p[:int(S.t[S.vow[k - 1][1]] / .005)]; p = 12 * np.log2(p[p > 0]); span = float(np.subtract(*np.percentile(p, [90, 10]))); print("  clause before: span %.1f st" % span)
+        if span < 3: note[:k] = [[round(float(v), 1)] for v in np.linspace(4, -2, k)]; note[k - 1] += [-5.]
     scene_notes.CAP = 13.; go = lambda c: play(M, t[1], t[5], " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), D / "auto" / f"{i:04d}.wav", fix=fix, dur=dur, ends=ends, ceil=c, ref=R)
     if (a := go(None)) and go(1.75) > a: go(None)  # octave slips: try a lower ceiling, keep it only if it helps (it does for him, not for her)
     if W[-1] == PLAN[i][0] and W[-1][-1] in CLOSED: print("  a voiceless end: should die away (not written yet)")

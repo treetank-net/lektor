@@ -3,11 +3,11 @@ import html, shutil
 from scene_full import B, T
 O = B / "listen/fragmenty"; assert not (O / "index.html").exists() or "Krótkie fragmenty" in (O / "index.html").read_text(); O.mkdir(exist_ok=True)
 for n in ("now", "note", "note2", "acc", "acc2", "acc3", "auto"): shutil.copy(B / f"learn/hand/mix/{n}/dubbing.mp4", O / f"{n}.mp4")
-W = [("Które „okropny”?", "Trzy nowe nagrania, wszystkie z tym samym akcentem. Pierwsze jest w scenie.", "Przestań. Jesteś okropny.", [("okropny-pl-7", "1"), ("okropny-pl-6", "2"), ("okropny-en-4", "3")])]
+W = [("Które „okropny”?", "Teraz także „PRZEstań” ma akcent. Nr 3 trzyma się niskiego głosu z nagrania i jest w scenie.", "Przestań. Jesteś okropny.", [("okropny-en-4b", "3, poprawione"), ("okropny-pl-7b", "1, poprawione"), ("okropny-en-4", "3, poprzednie")])]
 A = [("acc", "przed"), ("auto", "automat")]
-F = [("Jesteś okropny", 248.5, 251.1, "Nowe nagranie (nr 1); akcent: „oKROPny”.", A), ("Modlić się trzeba w kościele", 204.5, 208.2, "„No co ty” opada, akcent na „MOdlić” bez zmian.", A), ("Z radiem wszystko w porządku", 89.9, 93.7, "Wyżej „RAdiem”, a „w porządku” już tylko spokojnie opada.", A), ("Trochę go wyczyści…", 158.2, 161.8, "Dwa akcenty: „wyCZYści” i „NOwy”.", A), ("A przed nami trzy godziny…", 23.6, 26.0, "Akcent: „TRZY”.", A), ("No bo późno", 117.9, 120.75, "Akcent: „PÓŹno”.", A),
-     ("Ciekawe, co się stało…", 143.9, 147.0, "Akcent: „zeSZŁEgo”.", A), ("No, kwiaty usychają…", 153.1, 157.7, "Akcent: „usyCHAją”.", A), 
-     ("Dawno cię nie widziałam", 209.0, 211.6, "Akcent: „DAWno”.", A), ("Nadal się boisz", 237.3, 239.1, "Akcent: „NAdal”.", A)]
+F = [("Jesteś okropny", 248.5, 251.1, "Nagranie nr 3; akcenty: „PRZEstań” i „oKROPny”.", A), ("Modlić się trzeba w kościele", 204.5, 208.8, "Pauza przed „chodź”, a samo „chodź” z innego nagrania: mocno i w dół.", A), ("No, kwiaty usychają…", 153.1, 157.7, "„No” już nie opada, tylko prowadzi do „kwiaty”; akcent na „usyCHAją” ten sam.", A), ("No bo późno", 117.9, 120.75, "Doszedł lekki akcent na „BYło”.", A), ("Z radiem wszystko w porządku", 89.9, 93.7, "Wyżej „RAdiem”, a „w porządku” już tylko spokojnie opada.", A), ("Trochę go wyczyści…", 158.2, 161.8, "Akcenty: „TAK”, „wyCZYści” i „NOwy”.", A), ("A przed nami trzy godziny…", 23.6, 26.0, "Akcent: „TRZY”.", A), 
+     ("Ciekawe, co się stało…", 143.9, 147.0, "Akcent: „zeSZŁEgo”.", A), 
+     ("Dawno cię nie widziałam", 209.0, 211.6, "Akcent: „DAWno”.", A), ("Nadal się boisz", 237.3, 239.1, "Bez zmian wobec „przed”: akcent był niepotrzebny.", A)]
 bits = "".join(f"<section><h2>{t}</h2><p>{w}</p><p>" + "".join(f'<button data-w="{f}.wav">▶ {n}</button> ' for f, n in V) + f"</p><p class='s'>{y}</p></section>" for t, w, y, V in W)
 h = ""
 for t, a, b, why, V in F:

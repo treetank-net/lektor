@@ -850,3 +850,13 @@ Laptop CPU: 92-96 s of synthesis for 3.1 s of sound at low priority. Without ada
 - "Z radiem wszystko w porządku": stress correct, but it then means "yes, it was me who fixed the radio" -> the strong stress is an answer to somebody; a neutral statement gets the topic high ("radiem") and a calm fall.
 - "Trochę go wyczyści i jest jak nowy": wants an accent on "wyczyści" too.
 - ProMoNet: both samples "hopeless, very like a robot"; stress survives, but it was copied from our finished clip, so it says nothing about ProMoNet choosing stress. Dropped.
+
+### Third pass, 22:04 to 22:20
+
+Owner: "przestań" had no stress at all, which made takes 1 and 2 dreadful; take 3 is lower but its melody holds together. Radio fine ("not pushy"), "trzy godziny" fine, "późno" fine, "nadal" correct but needless, "chodź" came too fast and bored, "tak" wants a stress, the "no" of "No, kwiaty" confirms where it should announce.
+- Bug behind "przestań": keeping the clip's melody before the main word also wiped the accents of the sentences before it. Every short sentence or opening word needs a movement of its own (`SHORT`).
+- A take which is low as a whole stays low: heights relative to the take, not to the character's usual voice (so far by hand, for line 53 only).
+- An announcing "no" leads up to the next word (276, 297, 279 Hz; before 252 falling to 178).
+- One-word sentence at the end ("Chodź."): 0.4 s of silence before it, high start, fall. The scene's take had almost no clean voice in it, so the word comes from another take.
+- An accent that is correct but not needed is left out: "nadal" is back to the scene's clip.
+- Not automatic: `SHORT`, `PAUSE`, `TOPIC`, `ALSO`, `FINE` are my decisions from the owner's remarks, line by line. To be chosen by meaning (kind of "no", order, answer or plain statement), probably by an LLM with the scene as context.

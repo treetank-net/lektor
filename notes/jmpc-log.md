@@ -105,3 +105,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 2026-12-25 23:09-23:16 `noj2` (stopped after 1 take) and `noj3` (8 of 12 takes, then stopped), X-Voice next to the running Encode task, which was not paused (owner's word); about 40 s a take.
 - 2026-12-28 21:47 jobs-okr.json: 14 takes of line 53 with X-Voice, --now 20
 - 2026-12-28 21:50 jobs-okr done (385 s); Encode task paused 21:43:51, resumed 21:50:36, ffmpeg running again.
+- 2026-12-28 22:30 play_emit.py: letter probabilities for two plays (175 min of sound) on the GPU, Encode task not paused
+- 2026-12-28 22:41 play_emit.py done (935 s of GPU work), Encode task was not paused.

@@ -14,4 +14,20 @@ nEMO only as a check of the instruments: 9 speakers, same sentence, emotion minu
 - sadness: clear tone (CPP) -0.42 (8/9), softer +0.67 (7/9), pitch shake +0.16 (8/9), vowels fade out more +0.17 (8/9). Agrees with the owner: tearful = more air, unsteady. The effects are small except softness.
 - anger: harder voice (tilt -0.85, 8/9), clear tone +0.70 (7/9), sharper s and z +0.38 (9/9), faster +0.98 (8/9), jaw MORE open +0.47 (8/9). On average this is shouted anger; "through the teeth" is not seen in the mean and may hide in some clips.
 - H1-H2 is no measure of air here: it rises in anger and fear, not in sadness.
-- "Through the teeth": in 16 % of 718 angry clips the jaw is more closed than in the same person's neutral sentence; 72 of them also have a harder voice. Six are on `listen/zeby` for the owner to judge; until then no claim that the meter hears it.
+- "Through the teeth": the jaw measure (F1 against the neutral sentence) picked six clips; the owner hears it in NONE of them. **Dropped**: a low F1 is not speaking through the teeth, and there is still no sure example.
+
+# The owner's own cues in those six clips, measured (`bench/anger_cues.py`; remarks on single clips stay in `~/.cache/lektor-bench/learn/heard-nemo.jsonl`)
+
+| what they heard | what the numbers show against the neutral version |
+|---|---|
+| a rushed first word | 11 % shorter than the pace of the rest explains, and moving over 7.9 st instead of 1.5 |
+| preposition and noun run together | the preposition 16 % shorter, no break after it (loudness step 1.5 dB instead of 12) |
+| a hard consonant | loudness jumps by 29.5 dB per 10 ms instead of 23.7, the only content word of that clip with a harder start |
+| a melody shared by two clips with no obvious anger | high start (+3 st), then word by word down like a staircase (to -2 and -4), each word nearly level (2 to 3 st inside, neutral 5 to 8) |
+| vibrato near the end | pitch swing 1.65 st instead of 0.46, movement 11 st instead of 4, on a lengthened word |
+| a second pair run together | not clear: the words before are faster, the last one is 39 % longer |
+
+The numbers were looked up after hearing where to look, so they show the meter CAN see these cues, not that the cues mean anger.
+Over all 748 pairs of anger and neutral (9 speakers): 10 % shorter (8/9), last word longer than the rest explains (+10 %, 9/9), softer steps of loudness between sounds (-3.5 dB, 9/9; sadness +0.3, happiness -0.8), so words flow into each other;
+this may partly be a louder background of breath, not checked. No common direction for vibrato, for the range inside words or for a rushed first word: these are separate ways of being angry, an average hides them.
+**Way on:** a list of cues looked for one by one, each clip described by which it has, instead of one "anger" score. The staircase with level words also fits the lecturing tone of "cztery ściany i sufit" (Dulska, act I): look for it in the play first.

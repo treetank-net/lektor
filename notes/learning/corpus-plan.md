@@ -50,3 +50,24 @@ Move = pitch of the last third of the word minus the first third, st, median [95
 Learnt on acts I and II (1277 sentences), tried on act III (624) and Rozmowy (506). r of syllable heights inside sentences, higher = better: place in the sentence + stress + end mark 0.47 [0.44, 0.50] and 0.34 [0.30, 0.38];
 with punctuation inside, word length, rarity, repetition, function words, neighbours 0.48 and 0.35. **Surface features of the text add nothing**, criterion (a) is not met. What is missing is meaning: which word is new, contrasted, answered.
 Next: the same test with a Polish language model reading the speeches before it; target = how much each word stands out from the plain melody.
+
+## The norm: how sentences are put together (`bench/play_sheet.py norm`, Dulska, one actress for everybody)
+
+| | narration | characters (range over the seven with most lines) |
+|---|---|---|
+| height, spread between sentences (st) | 1.9 | 2.6 to 4.2 |
+| range inside a sentence (st) | 8.1 | 7.2 to 10.4 |
+| start to end of a sentence (st) | -4.4 | -2.3 to -4.9 |
+| pause before a sentence (s) | 1.37 | 0.46 to 0.88 |
+
+In this recording acting shows in jumps of register BETWEEN sentences and in shorter pauses, much less in how far the voice moves inside one. Rozmowy: spread 3.6 and 3.4.
+**Our scene, same measure** (lines of 3+ words): he 3.8 in the film, 2.4 in our Polish version (34/33 lines); she 2.8 and 2.4 (14 lines each); range inside is close (10.2 / 8.8 and 12.6 / 13.3).
+So his lines in our version sit too close to one height. Few lines, no intervals computed, not listened to: a lead, not a result.
+
+## Scene by scene
+
+Owner's request (22:53, 22:55): cooperate; go through everything in order; compare what the context leads one to expect with what is heard; calm where emotion is due is also a sign; the norm matters as much as the exceptions.
+
+**Act I, Dulska and the tenant (1560 to 2075 s).** Eight guesses on `listen/dulska` (`bench/play_page.py`), NOT yet confirmed by the owner:
+1. calm instead of despair: nearly level and louder; 2. resignation: a run of sentences sinking to -9 st, not one word; 3. indignation gone quiet and low; 4. voiceless start and end around a high middle;
+5. the same word repeated 10 to 12 st higher (lecturing); 6. a maxim as steps down from a high start; 7. confidence: the whole reply 5 to 7 st up; 8. irony: level, falls only at the end.

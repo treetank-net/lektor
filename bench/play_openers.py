@@ -8,14 +8,14 @@ C = Path(sys.argv[2]).expanduser() / "corpora/play"; F = {"dulska": ["moralnosc-
 VOW = "aeiouyąęó"
 
 
-def words(play):
+def words(play, kind="cue"):
     """Every spoken word with the mark written after it, its times, and the next word of the same speech."""
     PZ = [np.load(C / f"{f}.pitch.npz") for f in F[play]]; PZ = [(z["hz"], z["db"]) for z in PZ]; R = [json.loads(l) for l in open(C / f"{play}.jsonl")]; out = []
-    for r in R:
-        if r["kind"] != "cue": continue
+    for p, r in enumerate(R):
+        if r["kind"] != kind: continue
         marks = [m.group(2) for m in re.finditer(r"([^\W\d_’]+)([^\w]*)", r["text"])]
         if len(marks) != len(r["words"]): continue
-        for q, (w, m) in enumerate(zip(r["words"], marks)): out.append(dict(play=play, who=r["who"], cue=r["cue"], w=w[0], t0=w[1], t1=w[2], sc=w[3], let=w[4], mark=m.strip(), first=q == 0 or bool(re.search(r"[.!?…—]", marks[q - 1])), act=r["act"], n=q, last=q == len(marks) - 1))
+        for q, (w, m) in enumerate(zip(r["words"], marks)): out.append(dict(play=play, who=r["who"], cue=r["cue"] if kind == "cue" else -p, w=w[0], t0=w[1], t1=w[2], sc=w[3], let=w[4], mark=m.strip(), first=q == 0 or bool(re.search(r"[.!?…—]", marks[q - 1])), act=r["act"], n=q, last=q == len(marks) - 1))
     for a, b in zip(out, out[1:]): a["next"] = b if b["cue"] == a["cue"] else None
     out[-1]["next"] = None; return out, PZ
 

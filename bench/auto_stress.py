@@ -8,12 +8,16 @@ import scene_notes
 from abs_loop import words_of
 from pl_syl import pl_syllables
 from scene_directed import align
-from scene_full import T
-from scene_hand import D, nucleus
+from scene_full import B, T
+from scene_hand import D, level, nucleus
 from scene_notes import VOW, play, source
 from waves import MED
 # line: (main stress, other stressed words). 37 was "sam" in round 1: "I would never stress that" (owner); now the question word.
 PLAN = {28: ("siebie", ["narzekasz", "posłuchać"]), 31: ("kupę", ["roku", "wydajemy", "forsy"]), 37: ("razy", ["kupiliśmy", "sam"]), 41: ("sensu", ["chodził", "kościoła"])}
+# 2026-12-28: ten more lines, words again chosen from the text alone, before listening or measuring
+PLAN |= {4: ("trzy", ["drogi"]), 23: ("porządku", ["stacja"]), 26: ("późno", ["wcześniej"]), 30: ("zeszłego", ["roku"]), 33: ("usychają", ["dozorca", "wyrzuca"]), 35: ("nowy", []),
+         39: ("modlić", ["chodź"]), 40: ("dawno", ["kościele"]), 50: ("nadal", ["boisz"]), 53: ("okropny", [])}
+TAKE = {53: "learn/full/vc-out/0053-mix-0.wav"}  # the scene's take is half whisper ("jhesteś okhropny", owner): a cleaner one, 13.3 against 8.4 dB of voice over noise
 GROUP = {37: "ile"}  # said in one breath with the main word, both high: "ile razy" (owner, round 3)
 CLOSED = set("pktfsśćcxh")  # voiceless: nothing to lower or lengthen
 F, HOP = 1024, .005
@@ -67,7 +71,8 @@ def between(S, W, q):
     (j, _, _, a, *_), (m, _, _, b, *_) = S.syl[q], S.syl[q + 1]; return set(W[j][a + 1:b] if j == m else W[j][a + 1:] + W[m][:b])
 
 
-def recipe(i, S, W, comma):
+def recipe(i, S, W, comma, fresh=False):
+    """comma = a pause follows the main word; fresh = one comes right before it, so the syllable before belongs to another breath and is left alone."""
     main, minor = PLAN[i]; n = len(S.syl); base = np.linspace(.5, -2, n)
     if comma: q = max(k for k, r in enumerate(S.syl) if r[0] == W.index(main)) + 1; base = np.r_[np.linspace(1, 0, q), np.linspace(1, -2, n - q)]  # every clause starts high again (round 3: "the rest has no melody")
     note = [[round(float(b), 1)] for b in base]; dur, said = [], []; add = lambda r, v: r and dur.append((*r, v))
@@ -84,15 +89,18 @@ def recipe(i, S, W, comma):
         elif end(W.index(w)): note[k] = [-1, -5]
         elif l > k: note[l] = [round(base[l] - 1, 1)]
     k, l = at[main]
-    if k: note[k - 1] = [-2, -4.5]; add(S.steady(*S.vow[k - 1]), 2.)  # the syllable before: low and long
+    if k and not fresh: note[k - 1] = [-2, -4.5]; add(S.steady(*S.vow[k - 1], voiced=True), 2.)  # the syllable before: low and long, but never a whispered vowel: a longer whisper is an "h"
     if end(W.index(main)) and k == l:  # the last word: the peak at the very start of the vowel, then a deep fall
         for q, r in ((k - 2, -1), (k - 3, 0)):
             if q >= 0 and len(note[q]) == 1: note[q] = [r]
         note[k] = [10, 11, 12, 5, -5]; add(S.steady(*S.vow[k]), 1.5)
+    elif end(W.index(main)):  # a longer last word, as "w piekle": up on the stressed syllable, the last one falls
+        soft = k and between(S, W, k - 1) - CLOSED - {"i"}; note[k], note[l] = [1, 6] if soft else [4, 6], [-1, -6]; add(S.steady(*S.vow[k], voiced=True), 1.8)
+        if soft and not between(S, W, k - 1) & set("bdgr"): add(S.steady(*S.cons[k - 1], voiced=True, most=.5), 2.)
     elif comma:  # before a pause ("sensu,"), round 2: no slides, both syllables clear, the stressed one longer and higher, the last one just falls; it is not lengthened ("sensuuuu")
-        if k: note[k - 1] = [-2]
+        if k and not fresh: note[k - 1] = [-2]
         note[k], note[l] = [5, 5], [0, -2, -5]; a, b = S.vow[k]; c = b - int(.35 * (b - a))
-        if between(S, W, k) & set("mnłlr") and (b - a) * HOP > .12: add(S.steady(a, c, True, .5), 1.7); add(S.steady(c + 1, b, True, .5), 2.2)  # the vowel and the "n" which closes its syllable
+        if S.syl[k][2][-1] in "mnłlr" and (b - a) * HOP > .12: add(S.steady(a, c, True, .5), 1.7); add(S.steady(c + 1, b, True, .5), 2.2)  # the vowel and the "n" which closes its syllable
         else: add(S.steady(a, b, True), 1.8)
     else:  # inside the sentence: from below, up at the end of the vowel; the last syllable long with a deep fall
         soft = k and between(S, W, k - 1) - CLOSED - {"i"}; note[k] = [-3, 1, 6] if soft else [4, 6]  # the climb needs a voiced consonant to happen in ("win"); in a short vowel alone it blurs ("siuebie")
@@ -104,18 +112,20 @@ def recipe(i, S, W, comma):
     if i in GROUP:
         o = [q for q, r in enumerate(S.syl) if r[0] == W.index(GROUP[i])]; dur[:] = [d for d in dur if not any(S.t[S.vow[q][0]] <= d[0] <= S.t[S.vow[q][1]] for q in o)]; note[k] = [5, 6.5]
         note[o[0]] = [3.5, 4.5]; [note.__setitem__(q, [3.]) for q in o[1:]]; note[o[0] - 1] = [-1, -3]
-    first = (o[0] if i in GROUP else k) - (0 if comma else 1)  # round 4: everything before the stress (and the low syllable in front of it) keeps the model's own melody
+    first = (o[0] if i in GROUP else k) - (0 if comma or fresh else 1)  # round 4: everything before the stress (and the low syllable in front of it) keeps the model's own melody
     for q in range(max(first, 0)): note[q] = [float("nan")]
     if comma and k: dur[:] = [d for d in dur if d[0] >= S.t[S.vow[k][0]]]
     dur.sort(); return note, dur, said
 
 
 def one(i):
-    t = next(t for t in T if int(t[0]) == i); W = words_of(t[5]); M = source(i, t[5]); S = Sound(M, t[1], W); note, dur, said = recipe(i, S, W, PLAN[i][0] + "," in t[5].lower()); k = next(q for q, r in enumerate(S.syl) if r[0] == W.index(PLAN[i][0]))
+    t = next(t for t in T if int(t[0]) == i); W = words_of(t[5]); M = parselmouth.Sound(str(B / TAKE[i])).convert_to_mono() if i in TAKE else source(i, t[5]); sr = int(M.sampling_frequency)
+    if i in TAKE: o = source(i, t[5]); M.values[:] = M.values * level(o.values[0], int(o.sampling_frequency)) / level(M.values[0], sr)  # as loud as the scene's take
+    S = Sound(M, t[1], W); note, dur, said = recipe(i, S, W, any(PLAN[i][0] + c in t[5].lower().rstrip(".") for c in ",."), any(c + " " + PLAN[i][0] in t[5].lower() for c in ",.")); k = next(q for q, r in enumerate(S.syl) if r[0] == W.index(PLAN[i][0]))
     for r, (a, b), p in zip(S.syl, S.vow, note): print("  %-6s vowel %.3f-%.3f (aligner %.3f) %s" % (r[2], S.t[a], S.t[b], r[4], p))
     print("  stretched", [(round(a, 3), round(b, 3), v) for a, b, v in dur], "voiced consonants", said)
     fix = {(r[0], r[3]): float(S.t[a]) + .02 for r, (a, b) in zip(S.syl, S.vow)}; ends = {q: float(S.t[b]) for q, (a, b) in enumerate(S.vow)}; assert all(a < b for (_, a, _), (b, _, _) in zip(dur, dur[1:]))
-    R = parselmouth.Sound(str(D / "acc" / f"{i:04d}.wav")).convert_to_mono(); print("  same timing as the scene's clip: %.3f %.3f s" % (R.xmax, M.xmax)); assert abs(R.xmax - M.xmax) < .02  # the melody the owner knows as "before"
+    R = M if i in TAKE else parselmouth.Sound(str(D / "acc" / f"{i:04d}.wav")).convert_to_mono(); print("  same timing as the scene's clip: %.3f %.3f s" % (R.xmax, M.xmax)); assert abs(R.xmax - M.xmax) < .02  # the melody the owner knows as "before"
     scene_notes.CAP = 13.; go = lambda c: play(M, t[1], t[5], " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), D / "auto" / f"{i:04d}.wav", fix=fix, dur=dur, ends=ends, ceil=c, ref=R)
     if (a := go(None)) and go(1.75) > a: go(None)  # octave slips: try a lower ceiling, keep it only if it helps (it does for him, not for her)
     if W[-1] == PLAN[i][0] and W[-1][-1] in CLOSED: print("  a voiceless end: should die away (not written yet)")

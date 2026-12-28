@@ -827,3 +827,18 @@ of earlier work; the automat takes the melody from it. 28 now begins 362-433 Hz 
 Verdicts: open.
 
 Verdict on round 4 (2026-12-26 00:31): "beautiful, a very good round" (said of the round as a whole, not line by line). Clips kept in `learn/hand/auto-round4/`.
+
+## 2026-12-28, automat on ten more lines (chosen from the text alone)
+
+Lines 4, 23, 26, 30, 33, 35, 39, 40, 50, 53. Owner's remarks so far cover three of them:
+- "Modlić się trzeba w kościele": would stress differently, or not stress "kościele" at all; does not sound good. -> the automat now stresses "modlić".
+- "Dawno cię nie widziałam": would not have stressed it either, but it sounds fine.
+- "Jesteś okropny": "jhesteś okhropny"; the stress itself is right. The scene's clip already had it, the stress made it worse. Cause: a take that is half whisper (voice over noise 8.4 dB, median of voiced frames, higher is cleaner); the automat stretched the whispered "o" 2x and shifted "kro" by 13 st, its limit. -> another take (13.3 dB), shift now 7 to 8.5 st.
+
+New rules: never stretch a vowel without voice; a pause right before the main word means the syllable before it is not touched; a replaced take must be made as loud as the old one (it was 11 dB louder and clipped the mix).
+Lesson: the weak point is now the choice of the word, not how it is stressed. Two of ten choices were not what the owner would do.
+
+## ProMoNet, first test
+
+Public checkpoint (English, VCTK voices), one line (44), melody unchanged, two voices, `bench/promonet_try.py`. Whisper small hears our clip correctly; ProMoNet's as "za ziemię, a Johnny krzywdźciek" and "za dźwięk i dźwięk się wściekł": the start survives, "zza drzewa, a dziadek" does not. One line only.
+Laptop CPU: 92-96 s of synthesis for 3.1 s of sound at low priority. Without adaptation it is no replacement for PSOLA. Not tested: adaptation on Polish clips of our two voices (needs a GPU; whether it repairs the consonants is unknown).

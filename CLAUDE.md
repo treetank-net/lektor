@@ -4,7 +4,7 @@ Research-week project (started 2026-12-21 in a MagneticPlayer session, moved her
 in the spirit of ffmpeg, that turns video + subtitles into a voice-over track (Polish "lektor", optionally several
 voices / dubbing), calling external TTS/LLM "codecs". Answer the owner in Polish; repo content in English.
 
-**Before any work on melody or stress read `notes/learning/corpus-plan.md` and `notes/learning/verdicts.jsonl`** (the owner's verdicts with reasons; add new ones in `bench/verdicts.py`).
+**Before any work on melody or stress read `notes/learning/corpus-plan.md`, `notes/learning/verdicts.jsonl` and `notes/learning/heard-dulska.jsonl`** (the owner's verdicts with reasons; add new ones in `bench/verdicts.py`).
 
 **Start every session and every wake-up with `STATUS.md`**: rules, plan A–K, log. Findings go to `notes/`, design to
 `docs/design.md`, benchmarks to `bench/` (scripts) and `~/.cache/lektor-bench/` (venvs, models, outputs, clips).

@@ -9,8 +9,8 @@ VOW = "aeiouyąęó"
 
 
 def words(play, kind="cue"):
-    """Every spoken word with the mark written after it, its times, and the next word of the same speech."""
-    PZ = [np.load(C / f"{f}.pitch.npz") for f in F[play]]; PZ = [(z["hz"], z["db"]) for z in PZ]; R = [json.loads(l) for l in open(C / f"{play}.jsonl")]; out = []
+    """Pitch comes from play_creak.py when it was run (weak low voice not read as an octave down). Every spoken word with the mark written after it, its times, and the next word of the same speech."""
+    PZ = [np.load(C / f"{f}.pitch.npz") for f in F[play]]; G = [C / f"{f}.melody.npz" for f in F[play]]; PZ = [(np.load(g)["hz"] if g.exists() else z["hz"], z["db"]) for z, g in zip(PZ, G)]; R = [json.loads(l) for l in open(C / f"{play}.jsonl")]; out = []
     for p, r in enumerate(R):
         if r["kind"] != kind: continue
         marks = [m.group(2) for m in re.finditer(r"([^\W\d_’]+)([^\w]*)", r["text"])]

@@ -51,23 +51,36 @@ Learnt on acts I and II (1277 sentences), tried on act III (624) and Rozmowy (50
 with punctuation inside, word length, rarity, repetition, function words, neighbours 0.48 and 0.35. **Surface features of the text add nothing**, criterion (a) is not met. What is missing is meaning: which word is new, contrasted, answered.
 Next: the same test with a Polish language model reading the speeches before it; target = how much each word stands out from the plain melody.
 
-## The norm: how sentences are put together (`bench/play_sheet.py norm`, Dulska, one actress for everybody)
+## The pitch reading was wrong at weak ends of phrases (2026-12-29)
+
+The owner heard "gazetach" lower than "publika" (the page drew words without a reading at zero) and no drop at "automobile" (the reading jumped from 187 to 95 Hz, exactly an octave).
+Cause: in a weak, relaxed voice every second cycle is weaker and the tracker reads half the pitch; nobody hears a fall. Natural voice, NOT a fault of the recording (his remark; these recordings are clean).
+Repair: `bench/play_voice.py` (harmonics) and `bench/play_creak.py` (best path over f and 2f, usual height of the character as reference); 5 to 9 % of voiced frames doubled. `bench/play_check.py` = his judgements as a test, 4 of 4 pass
+(the thresholds were set on these same places, so this guards against going back, it does not prove the rest). Still unsure: the tenant 1985 to 2009 s, narration in Rozmowy.
+Withdrawn: "resignation = a run of sentences sinking to -9 st".
+
+**Recording conditions count (owner).** Background to speech: the plays have digital silence between phrases (gap 79 dB and more), sound up to 16 kHz; the 1968 film has a gap of 19 dB and sound up to about 6 kHz.
+Breath measures (hiss, harmonics to noise) see noise and a cut-off top as breath. So: compare only with the same character in the same recording; never carry an absolute breath number from the plays to the film.
+
+## The norm: how sentences are put together (`bench/play_sheet.py norm`, Dulska, one actress for everybody, repaired pitch)
 
 | | narration | characters (range over the seven with most lines) |
 |---|---|---|
-| height, spread between sentences (st) | 1.9 | 2.6 to 4.2 |
-| range inside a sentence (st) | 8.1 | 7.2 to 10.4 |
-| start to end of a sentence (st) | -4.4 | -2.3 to -4.9 |
+| height, spread between sentences (st) | 1.9 | 2.5 to 4.1 |
+| range inside a sentence (st) | 8.0 | 7.2 to 10.5 |
+| start to end of a sentence (st) | -3.8 | -2.3 to -4.2 |
 | pause before a sentence (s) | 1.37 | 0.46 to 0.88 |
 
-In this recording acting shows in jumps of register BETWEEN sentences and in shorter pauses, much less in how far the voice moves inside one. Rozmowy: spread 3.6 and 3.4.
-**Our scene, same measure** (lines of 3+ words): he 3.8 in the film, 2.4 in our Polish version (34/33 lines); she 2.8 and 2.4 (14 lines each); range inside is close (10.2 / 8.8 and 12.6 / 13.3).
-So his lines in our version sit too close to one height. Few lines, no intervals computed, not listened to: a lead, not a result.
+Acting shows in jumps of register BETWEEN sentences and in shorter pauses, much less in how far the voice moves inside one. Rozmowy: spread 3.4 and 3.7.
+**Our scene, same measure, same repair** (lines of 3+ words): he 3.6 in the film, 2.5 in our Polish version (33 lines, difference 95 % interval 0.3 to 2.1); she 2.9 and 2.7 (14 lines, no difference shown).
+Which of his lines are high hardly agrees with the film (r 0.20). So his lines sit too close to one height. A lead, not checked by ear.
 
 ## Scene by scene
 
-Owner's request (22:53, 22:55): cooperate; go through everything in order; compare what the context leads one to expect with what is heard; calm where emotion is due is also a sign; the norm matters as much as the exceptions.
+Owner's request: cooperate; go through everything in order; compare what the context leads one to expect with what is heard; calm where emotion is due is also a sign; the norm matters as much as the exceptions.
 
-**Act I, Dulska and the tenant (1560 to 2075 s).** Eight guesses on `listen/dulska` (`bench/play_page.py`), NOT yet confirmed by the owner:
-1. calm instead of despair: nearly level and louder; 2. resignation: a run of sentences sinking to -9 st, not one word; 3. indignation gone quiet and low; 4. voiceless start and end around a high middle;
-5. the same word repeated 10 to 12 st higher (lecturing); 6. a maxim as steps down from a high start; 7. confidence: the whole reply 5 to 7 st up; 8. irony: level, falls only at the end.
+**Act I, Dulska and the tenant (1560 to 2075 s).** What the owner heard: `heard-dulska.jsonl`; page `listen/dulska`. My guesses: right on lecturing (roughly) and emphasis by repetition, wrong on irony (she plays tiredness), confidence (it is disbelief), sinking resignation.
+- **Sound decides, not the text or the stage direction**: "ironically" is written, tiredness is heard. Labels taken from the text alone would teach a model wrong things.
+- Keep labels simple; several moods come from the context and are not in the sound.
+- `bench/play_feel.py`, distance from the character's usual (z), few sentences and nine measures each, so chance hits are likely: tired (n=15) lower -0.8, more hiss +0.5; disbelief (n=6) higher +1.1, bigger steps between words +0.6, cleaner voice +0.9;
+  anger (n=5) lower -0.9 and LESS hiss -0.8, no difference in tempo or jumps. The anger he named sits on single words ("Trzy razy", "Nie!"), so an average over a sentence misses it: measure word by word next.

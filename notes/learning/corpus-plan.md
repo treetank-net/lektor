@@ -84,3 +84,7 @@ Owner's request: cooperate; go through everything in order; compare what the con
 - Keep labels simple; several moods come from the context and are not in the sound.
 - `bench/play_feel.py`, distance from the character's usual (z), few sentences and nine measures each, so chance hits are likely: tired (n=15) lower -0.8, more hiss +0.5; disbelief (n=6) higher +1.1, bigger steps between words +0.6, cleaner voice +0.9;
   anger (n=5) lower -0.9 and LESS hiss -0.8, no difference in tempo or jumps. The anger he named sits on single words ("Trzy razy", "Nie!"), so an average over a sentence misses it: measure word by word next.
+
+**Anger word by word (`bench/play_words.py`, 8219 words, z against the same character and act).** The six words the owner named do NOT share one profile: "Nie!" long, loud and falling (+1.1, +1.2, -1.2), "Trzy" long, loud, sharp start and rising (+1.1, +1.0, +2.0, +1.7),
+the first "nazwisko" quiet and falling (-2.1, -1.3), "Pogotowie?" wide (+2.8). So probably several kinds of anger, or the mood is in the sentence. Nearest by sound alone to "Nie!": "Kłamie!", "Proszę", "Żywo samowar!", "Znowu?", but also a plain "biurze", "mądra".
+Eight pieces on `listen/gniew` (`bench/play_like_page.py`; picked by hand from the nearest ones, the plain-looking neighbours left out, so the page flatters the method). The owner says: anger or not.

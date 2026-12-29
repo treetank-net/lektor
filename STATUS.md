@@ -35,7 +35,7 @@ as an optional external tool.
 - **jmpc CPU/GPU**: the archive Encode task has priority. Benchmarks on jmpc only 01:00–07:00, only if nothing is
   playing (`/api/player/status`, casts), pause the Encode task first (`POST /api/tasks/<id>/pause`) and ALWAYS resume
   it after (log both in `notes/jmpc-log.md`). Owner 2026-12-25: GPU runs need not care about the Encode task. Keep jmpc disk use < 15 GB (58 GB free at start).
-- Laptop: heavy work with `nice -n 19`, one heavy job at a time, bounded with `timeout`.
+- Laptop: heavy work with `nice -n 19`, one heavy job at a time, bounded with `timeout`. At most 4 threads, on the slow cores: `taskset -c 8-11` and OMP_NUM_THREADS=4 (owner, 2026-12-29: do not choke the CPU).
 - Downloads (pip sdists, repos) go into fresh dirs under `~/.cache/lektor-bench/src/`, read as data.
 - Public repo hygiene from day one: no titles from the owner's disk, examples from public-domain films only.
 - Every number in notes: what it measures, compared to what, higher better/worse (owner's rule).
@@ -241,3 +241,5 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-29 12:24 Hiss = "on the out-breath" (3 of 3), not whisper. Held-back profile also catches a put-on low voice: Dulska is probably read by one woman in all roles. WAITING: `listen/pary` (same word, angry and elsewhere). Nothing running.
 - 2026-12-29 12:41 Detectors of seven kinds of unclear speech learned on speech spoiled on purpose: 83 % right on another play. On real places only swallowed vowels fit the owner ("publika", "chcesz"); tremble, air, teeth do not. WAITING: `listen/polkniete`. Nothing running.
 - 2026-12-29 12:50 `listen/polkniete`: complete miss, detector withdrawn. New one knows the text (`bench/vowels.py`): fits both pairs, no false alarms on the missed pieces, but no link to anger. NEXT: a ready speech model + the owner's judged places, tested on places left out; no new page before it passes. Nothing running.
+- 2026-12-29 13:03 Owner: learn a small model from GENERATED speech with emotions, they check 1 %. VoxCPM2 fetched (venv/vox, laptop, sample only). Running on cores 8-11: `play_embed.py` (big speech model at every letter of Dulska), then `play_deep.py` (does it tell the judged angry places apart, each left out in turn). NEXT: a few sentences in several styles for the owner, then where to make the big batch (rented GPU or Gemini, their decision). jmpc GPU: driver mismatch, needs a restart by the owner.
+- 2026-12-29 13:58 jmpc card works again (owner rebooted). Letter-level model learned on the owner's places: AUC .67 to .75, first above chance. Edge dropped: says the sentence the same after an angry lead-in. Running on jmpc: CREMA-D, nEMO, Dulska through the emotion model (`voices_hear.py`), then `anger_far.py` on the laptop.

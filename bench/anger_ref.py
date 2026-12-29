@@ -23,8 +23,8 @@ def piece(i):
 def rd(p):
     import parselmouth
     s = parselmouth.Sound(str(p)); return (s.convert_to_mono() if s.n_channels > 1 else s).resample(SR).values[0]
-def level(x, db=-20):
-    """Same loudness by the louder half of 50 ms pieces, peaks held under 1."""
+def level(x, db=-24):
+    """Same loudness by the louder half of 50 ms pieces. -24, not -20 as in the first rounds, so that peaks are not cut."""
     import numpy as np
     h = SR // 20; e = np.sort([np.mean(x[i:i + h] ** 2) for i in range(0, len(x) - h, h)]); return np.clip(x * 10 ** (db / 20) / np.sqrt(np.mean(e[len(e) // 2:])), -.98, .98)
 

@@ -84,6 +84,6 @@ for it in json.load(open(src / "manifest.json"))["items"]:
         model, voc, ids, nfe_step_value=it.get("steps", 32), cfg_strength_value=it.get("cfg", 3.0), layered=True, cfg_strength2_value=it.get("cfg2", 4.0),
         fix_duration_value=n + it["dur"] if it.get("dur") else None, post_processing=it.get("post", True), device_name=dev)
     w = w[0] if isinstance(w, list) else w
-    sf.write(str(f), w, sr)
+    sf.write(str(f), w, sr, subtype="FLOAT")  # not 16 bit: the model goes over 1.0 and the peaks were cut off (clicks), found 2026-12-29
     print(it["out"], "audio", round(len(w) / sr, 2), "s, took", round(time.time() - t, 2), "s", flush=True)
 print("max VRAM MB", torch.cuda.max_memory_allocated() // 2**20 if dev == "cuda" else 0)

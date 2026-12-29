@@ -69,3 +69,18 @@
 {"act": 2, "text": "Oddam ci książeczkę", "at": 2160.1, "heard": "not angry", "why": "listen/dulska_gniew, confirmed as a whole in one word"}
 {"act": 1, "text": "Ty i twój ojciec to jedna dusza", "at": 1190.4, "heard": "not angry", "why": "listen/dulska_gniew, confirmed as a whole in one word"}
 {"act": 1, "text": "Widzę że pani zdrowa", "at": 1615.9, "heard": "not angry", "why": "listen/dulska_gniew, confirmed as a whole in one word"}
+{"act": 2, "text": "bo o ten cent czy dwa", "at": 1714.8, "heard": "no anger", "why": "listen/gniew_trzy; offered as most angry of Juliasiewiczowa"}
+{"act": 2, "text": "Najprzód skąd to wiesz", "at": 1476.0, "heard": "no anger", "why": "listen/gniew_trzy; offered as most angry of Juliasiewiczowa"}
+{"act": 2, "text": "Zobacz się z panem Zbyszkiem", "at": 2210.9, "heard": "no anger", "why": "listen/gniew_trzy; offered as most angry of Juliasiewiczowa"}
+{"act": 3, "text": "Moglibyście na to przysiąc", "at": 823.2, "heard": "no anger", "why": "listen/gniew_trzy; offered as most angry of Juliasiewiczowa"}
+{"act": 3, "text": "Może się pani Tadrachowa wódki napije", "at": 866.0, "heard": "no anger", "why": "listen/gniew_trzy; offered as least angry of Juliasiewiczowa"}
+{"act": 1, "text": "A spróbuj co powiedzieć przed mamą", "at": 1483.1, "heard": "anger", "why": "listen/gniew_trzy; offered as most angry of Hesia"}
+{"act": 1, "text": "bo ty co z tobą gadać", "at": 576.6, "heard": "anger", "why": "listen/gniew_trzy; offered as most angry of Hesia"}
+{"act": 3, "text": "Proszę mamci może prochy pościerać", "at": 420.5, "heard": "not anger: a question offering something", "why": "listen/gniew_trzy; offered as most angry of Hesia"}
+{"act": 1, "text": "A teraz daj grzebień to cię uczeszę", "at": 431.2, "heard": "surprisingly close to anger, though from the context rather not", "why": "listen/gniew_trzy; offered as most angry of Hesia"}
+{"act": 2, "text": "Jak dobrze jak miło", "at": 500.9, "heard": "joyful, really the least angry", "why": "listen/gniew_trzy; offered as least angry of Hesia"}
+{"act": 3, "text": "Cicho mamcia chora", "at": 277.4, "heard": "a bit angry", "why": "listen/gniew_trzy; offered as most angry of Mela"}
+{"act": 2, "text": "i będę ją uczyć tego co umiem", "at": 1024.7, "heard": "not angry, rather unsure", "why": "listen/gniew_trzy; offered as most angry of Mela"}
+{"act": 2, "text": "Hesiu nie gwiżdż", "at": 361.1, "heard": "a bit angry", "why": "listen/gniew_trzy; offered as most angry of Mela"}
+{"act": 2, "text": "Przecież Zygmunt August i Barbara", "at": 1009.1, "heard": "disbelief", "why": "listen/gniew_trzy; offered as most angry of Mela"}
+{"act": 1, "text": "No nie pchaj się ja także", "at": 427.0, "heard": "hard to name", "why": "listen/gniew_trzy; offered as least angry of Mela"}

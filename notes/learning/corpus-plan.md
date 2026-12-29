@@ -140,3 +140,12 @@ Method: spoil clean speech on purpose in these seven ways at three strengths, le
 - Swallowed is not only fast speech (correlation with syllables a second +.21). Tempo taken away, places the owner called angry have more of it: AUC .72 [.51 .89], 8 against 19 places. Five kinds tried (airy .76 [.54 .90], but that detector failed above), so a candidate, not a finding.
 - On `listen/polkniete`: four pieces with the most and two with the least, chosen by the numbers alone.
 - Next: tremble and air learned from REAL places named by the owner or from real tremble, not from a sine.
+
+**`listen/polkniete` was a complete miss (the owner, 2026-12-29 12:42).** 0 of 4 "most swallowed" had anything swallowed, and one of the two "clearest" is tearful and slightly unclear. So the swallowed detector of `unclear.py` is withdrawn, together with its candidate link to anger (.72). It did not know the text: a plain "y" next to "rz", "w", "sz" and a fast question looked like a vowel cut short. Two fitting pairs were too few to trust.
+
+**Vowel by vowel, knowing the text (`bench/vowels.py`).** Each vowel against the same vowel between the same kinds of neighbours in the same character: length, how far it stands out, distance from its usual spectrum. Share of the character's words with less swallowing, %:
+- "publika" 95 / 72, "chcesz" 95 / 1, "zanadto" 69 and 5 (neither unclear to the owner). In the five missed pieces without any unclearness 1 word of 22 is at 95 or more, as many as chance gives. So the false alarms are gone on these.
+- But in "publika" it points at the last "a", while the owner hears the change around "bl", so it may be right for a wrong reason.
+- **Not a sign of anger**: angry places against others AUC .44 [.23 .63]; words at 90 or more 11 % in both. Swallowing may be one way to be angry, not THE way.
+
+**Where this leaves the search.** Single hand-made measures (loudness, height, clarity, jitter, tremble, muffling, swallowing) have each failed to tell anger apart in this play. What is left untried: a ready speech model whose inner description of sound was learned on much speech, with the owner's judged places as examples, tested on places left out.

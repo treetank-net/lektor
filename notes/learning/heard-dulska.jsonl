@@ -45,3 +45,9 @@
 {"act": 2, "text": "chcesz", "pair": "2:2066 / 2:2137", "heard": "the first almost 'chcsz'; the second sounds angry too, but the word itself not very, perhaps an 's' instead of 'c'", "why": "subtle lack of clarity"}
 {"act": 1, "text": "spokój", "pair": "1:2477 / 1:1442", "heard": "hard to hear, it was rather in the melody of the sentence; the second probably irritated too, with a kind of tiredness", "why": "sentence melody, not the word"}
 {"act": 2, "text": "zanadto", "pair": "2:2337 / 1:2474", "heard": "something like anger in both, no unclear pronunciation", "why": ""}
+{"act": 2, "text": "Ojciec idzie na Wysoki Zamek", "at": 79.8, "heard": "nothing swallowed, but a fast question", "why": "miss of unclear.py"}
+{"act": 3, "text": "Nikt jej ukrzywdzić nie chce", "at": 1739.8, "heard": "rather clear", "why": "the vowel 'y', into which 'rz' and 'w' flow smoothly, may mislead: Polish consonants tend to end with a hint of 'y'"}
+{"act": 3, "text": "Przede wszystkim weź tę", "at": 643.9, "heard": "fast, not swallowed", "why": "'y' as above"}
+{"act": 3, "text": "Skoro młody pan tak chce", "at": 1021.6, "heard": "perhaps a hint of irritation, not swallowed", "why": ""}
+{"act": 2, "text": "Nic się nie ułoży", "at": 1345.1, "heard": "tearful tone, slightly unclear, but nothing swallowed", "why": "had been offered as one of the two CLEAREST"}
+{"act": 1, "text": "Ale się jej nie kłaniam", "at": 1055.1, "heard": "no", "why": "offered as one of the two clearest"}

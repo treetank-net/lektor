@@ -238,4 +238,5 @@ Measured on the cues of Dulska, one actress, forced alignment. Silence from the 
 | ? | 129 | .42 / .60 / .78 | 1.27 |
 
 Half of the commas have no silence at all: the break is heard because the word before is drawn out. In "To, że" there is no silence in the sound either: "to" and "ż" are long, 380 ms from one word's start to the next.
-`bench/pauses.py` puts both into a clip (silence by the mark, last vowel drawn out, a generator pause that is far too long is shortened). Not yet judged by ear.
+The owner rejected the first use of this table (22:24): it drew out the LAST vowel before the pause. The table does not say which syllable is long; the rule from the film does: the stressed one, and the last only falls.
+Now (`bench/pauses.py`): the generator says the pause itself (full stop or "..." in its text), the tool only sets the silence; a clip is bent at most once, melody and lengths in the same pass, silence last. Of 20 takes written so, "tok..." had its pause in 4 of 4, "Hanka." and "Hanka..." in all 8, "To..." and "To!" after the right word in 2 of 8.

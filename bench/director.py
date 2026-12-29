@@ -14,7 +14,7 @@ from waves import MED
 from robot_actress import LINES
 CAP = 8.; Z = B / "out/v1"
 # main word, smaller accents, ending: "dół" = a statement falls, "góra" = a question goes up
-WANT = {0: ("panicza", ["hanka"], "dół"), 1: ("tok", ["przerobić"], "dół"), 2: ("uczciwą", ["nie"], "dół"), 4: ("hrabską", ["widziała"], "góra")}
+WANT = {0: ("panicza", ["hanka"], "dół"), 1: ("tok", ["przerobić"], "dół"), 2: ("uczciwą", ["nie"], "dół"), 4: ("hrabską", ["widziała"], "góra"), 5: ("pogotowie", ["hrabską"], "dół")}
 real = scene_notes.call
 
 
@@ -30,6 +30,10 @@ def even_cuts(o, what, *a):
 KEEP = {}
 
 
+def cut(f):  # the clip stops while the voice still sounds: its last 40 ms are less than 45 dB below its loudest 20 ms (the generator given too little time)
+    x, sr = sf.read(f); n = sr // 50; m = len(x) // n; e = 10 * np.log10((x[-m * n:].reshape(m, n) ** 2).mean(1) + 1e-12); return bool(e[-2:].max() > e.max() - 45)
+
+
 def score(d, n):
     main, _, end = WANT[n]; o = sorted(d["out"])[::-1]; place = o.index(d["out"][d["words"].index(main)]) + 1; clear = float(np.mean([s["clear"] for s in d["syl"]])); return {1: 2., 2: 1.}.get(place, 0) + (d["end"] < -2 if end == "dół" else d["end"] > 2) + 2 * clear, place, clear
 
@@ -38,7 +42,11 @@ if __name__ == "__main__":
     torch.set_num_threads(1); Z.mkdir(parents=True, exist_ok=True); s = LINES[N][2]; mono = lambda f: parselmouth.Sound(str(f)).convert_to_mono()
     if CMD == "pick":
         r = []
-        for f in sorted((B / "out/repair_takes/out").glob(f"{N}-*.wav")): d = describe(mono(f), s); r.append((*score(d, N), f.stem, show(d)))
+        for f in sorted((B / "out/repair_takes/out").glob(f"{N}-*.wav")):
+            if cut(f): print("CUT", f.stem); continue
+            d = describe(mono(f), s); E = [v["db"] for v in d["syl"]]; quiet = [d["words"][v["word"]] for v in d["syl"] if v["db"] < np.median(E) - 35]
+            if quiet: print("NOT SAID", f.stem, quiet); continue
+            r.append((*score(d, N), f.stem, show(d)))
         r.sort(reverse=True); json.dump(r, open(Z / f"pick-{N}.json", "w"), ensure_ascii=False); print("HER ", show(describe(mono(O / f"her/{N}.wav"), s))); print("PICK", r[0]); print("LAST", r[-1][:4], "| all:", [(v[3], round(v[0], 1), v[1]) for v in r])
     elif CMD == "breaks":  # the four best: minus how badly the voice breaks (repair_breaks.py, 25 = one point)
         from repair_breaks import vowels
@@ -58,7 +66,7 @@ if __name__ == "__main__":
         if k + 1 < len(h) - 1: soft[k + 1] = [round(h[k + 1] - 1.5, 1)]
         v = S.steady(*S.vow[k], voiced=True); versions = {"none": (x, before), "full": make(note, dur, "full"), "gentle": make(soft, [(*v, 1.3)] if v else [], "gentle")}
         def worth(d): o = sorted(d["out"])[::-1]; m = d["out"][d["words"].index(main)]; return (m == o[0]) * 2 + min(m - (o[1] if m == o[0] else o[0]), 3) / 3 + (2 if (d["end"] < -2 if end == "dół" else d["end"] > 2) else 0)
-        q = {k: round(worth(d), 2) for k, (_, d) in versions.items()}; best = max(q, key=q.get); print("TAKE", f, "worth", q, "->", best); [print(k, show(d)) for k, (_, d) in versions.items()]; json.dump(dict(take=f, worth=q, chosen=best), open(Z / f"fix-{N}.json", "w")); b, sb = sf.read(B / f"out/repair_takes/out/{N}-11.wav")
+        q = {k: round(worth(d), 2) for k, (_, d) in versions.items()}; best = max(q, key=q.get); print("TAKE", f, "worth", q, "->", best); [print(k, show(d)) for k, (_, d) in versions.items()]; json.dump(dict(take=f, worth=q, chosen=best), open(Z / f"fix-{N}.json", "w")); b, sb = sf.read(next(f for f in sorted((B / "out/repair_takes/out").glob(f"{N}-*.wav")) if not cut(f)))
         for v, y in (("v0", level(resample_poly(b, R, sb))), ("v1a", x), ("v1b", versions[best][0])): (O / v).mkdir(exist_ok=True); sf.write(O / f"{v}/{N}.wav", y, R, subtype="FLOAT")
     elif CMD == "page":
         L = B / "listen/wersja1"; L.mkdir(parents=True, exist_ok=True); h = ""; kind = {"none": "bez poprawek, wykrywacz uznał ujęcie za dobre", "full": "z pełną poprawką akcentu i końca", "gentle": "z łagodną poprawką: akcent i koniec mocniejsze"}

@@ -220,3 +220,22 @@ Method: spoil clean speech on purpose in these seven ways at three strengths, le
 - Not neutralised either: `repair_film.py` adds her movement on top of the generator's own; hoarse readings are taken as true.
 - **Version 1 of the acting synthesizer (the owner's task, 21:29: detect the stress and the kind of melody, make both better).** `detect.py`: vowels by spectrum (not the aligner), how much each word stands out, ending up / level / down. Check on 14 film lines with a known main word: after the film automat it is the strongest word in 10 of 14 and second in the other 4 (guessing about 3); before the automat 3 of 14. The automat and the detector share their cues, so this shows that it reads what was put in, not that it hears as people do.
 - `director.py`: main word and ending from the meaning of the line, eight takes, the take which already does it (minus voice breaks), then a correction kept only if the detector finds it better. The main words chosen from meaning are also the actress's strongest in 2 of 4 lines ("tok", "uczciwą") and nearly in a third ("hrabską"). The film's full recipe made three of the four lines worse by the detector: those takes were already right. Kept: a gentle correction in lines 2 and 3, none in 1 and 4. → `listen/wersja1`.
+
+## Question 6: pauses (`bench/play_pauses.py`, 2026-12-29 22:00)
+
+Measured on the cues of Dulska, one actress, forced alignment. Silence from the last letter of a word to the first letter of the next, s; the alignment is coarse, so compare with "no mark".
+"Drawn out" = length of the word before the mark against words with as many letters inside a phrase (1 = the same).
+
+| mark | n | quarter / middle / three quarters | drawn out |
+|---|---|---|---|
+| none | 7182 | .06 / .06 / .10 | 1 |
+| , before że, co, bo, który... | 264 | .06 / .10 / .16 | 1.15 |
+| , elsewhere | 404 | .06 / .12 / .28 | 1.23 |
+| dash | 267 | .10 / .30 / .56 | 1.25 |
+| ! | 187 | .16 / .46 / .66 | 1.37 |
+| ... | 381 | .34 / .54 / .72 | 1.35 |
+| . | 558 | .44 / .58 / .72 | 1.25 |
+| ? | 129 | .42 / .60 / .78 | 1.27 |
+
+Half of the commas have no silence at all: the break is heard because the word before is drawn out. In "To, że" there is no silence in the sound either: "to" and "ż" are long, 380 ms from one word's start to the next.
+`bench/pauses.py` puts both into a clip (silence by the mark, last vowel drawn out, a generator pause that is far too long is shortened). Not yet judged by ear.

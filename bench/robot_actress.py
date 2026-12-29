@@ -7,7 +7,7 @@ from anger_ref import SR, level
 from play_openers import C, F
 B = Path(sys.argv[2]); W = B / "out/robot_actress"; L = B / "listen/robot_aktorka"
 SAMPLE = [(0, 1190.4, "Ty i twój ojciec to jedna dusza."), (0, 1615.9, "Widzę, że pani zdrowa."), (1, 2160.1, "Oddam ci książeczkę."), (0, 2970.9, "Słowem, że rozumiesz.")]
-LINES = [(0, 2913.4, "Hanka, idź posprzątaj u panicza."), (0, 3018.9, "Pokażę ci tok, co sobie kazałam przerobić."), (0, 2393.5, "To, że nie jest uczciwą kobietą."), (0, 2420.3, "Mógłbyś też zostawić choćby lokatorki w spokoju."), (0, 1748.4, "Czy pani widziała kiedy przed hrabską kamienicą?")]
+LINES = [(0, 2913.4, "Hanka, idź posprzątaj u panicza."), (0, 3018.9, "Pokażę ci tok, co sobie kazałam przerobić."), (0, 2393.5, "To, że nie jest uczciwą kobietą."), (0, 2420.3, "Mógłbyś też zostawić choćby lokatorki w spokoju."), (0, 1748.4, "Czy pani widziała kiedy przed hrabską kamienicą?"), (0, 1748.4, "Czy pani widziała kiedy przed hrabską kamienicą pogotowie? Nie!")]  # 5 = 4 in full; the cut of 4 lost its last word
 
 
 def cut(a, t):

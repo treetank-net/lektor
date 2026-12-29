@@ -64,3 +64,12 @@ Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's 
 - Voiceless consonants after it die away; then a long pause (here about 1 s).
 - Do not lengthen "cz": it starts to sound like "sz". Lengthen the vowel before it, or stress by melody alone.
 - A lengthened voiced consonant can be lower and quieter instead of louder ("w" in "powinna", new golden).
+
+## Several takes, one chosen, then a clean voice (2026-12-29, steps of version 1: `director.py`, `pauses.py`, `repair_sidon.py`)
+
+1. Give the generator more time than the line needs (here +.35 to +.5 s). With exactly the actor's length 13 of 16 takes of two lines were cut off, because .2 to .45 s goes on silence at the start.
+2. Make about eight takes and throw away those which stop while the voice still sounds or leave a word out (the generator dropped a short last sentence, "Nie!", in 2 of 8). Then choose by the wanted main word and ending, and by the fewest voice breaks.
+3. Correct stress and ending only where the detector finds the result better. The owner: "close to natural".
+4. Pauses by punctuation, with the word before drawn out. Measure them for the language in acted speech.
+5. Sidon last: it makes the voice clean at 48 kHz. It removes music and noise too, so mix those back from a separated track (Demucs).
+6. Never cut the line out of its sentence: a question without its last word made no sense to the listener.

@@ -262,3 +262,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-29 20:04 WAITING: `listen/ujecia` (chosen take / rejected take, both through Sidon). Still finishing on jmpc: the last takes of `out/repair_takes`. NEXT: an extra word after the line, cut off, against breaks on the last vowel.
 - 2026-12-29 20:20 WAITING: `listen/melodia_sidon` (her melody put on before Sidon; with and without her timing). An extra phrase after the line does not help (`repair_tail.py`). Nothing running.
 - 2026-12-29 20:32 WAITING: `listen/kolejnosc` (Sidon before or after her melody, whole or gentle). Nothing running.
+- 2026-12-29 20:48 WAITING: `listen/ciecia` (melody by the old tool / cut at the same point of every vibration / said anew from a sketch, two doses). Nothing running.

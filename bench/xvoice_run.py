@@ -1,6 +1,6 @@
 """X-Voice (Polish text spoken directly in the actor's cloned voice, no voice conversion) from a manifest, on jmpc.
 (venv/xv) xvoice_run.py IN_DIR OUT_DIR
-IN_DIR/manifest.json: {"items": [{ref, ref_text, ref_lang, text, dur (s, speech length or null), seed, out, cfg?, cfg2?}]}  cfg = pull towards the sample, cfg2 = towards the text, steps (32), post (true) = its limiter on loud high tones
+IN_DIR/manifest.json: {"items": [{ref, ref_text, ref_lang, text, dur (s, speech length or null), seed, out, cfg?, cfg2?}]}  cfg = pull towards the sample, cfg2 = towards the text, steps (32), post (true) = its limiter on loud high tones, sketch + keep = say it anew from a rough clip (24 kHz, starts where the speech starts): the work starts at time keep (0-1) from noise mixed with the sketch, so melody and timing come from it and the fine detail from the model
 Libraries used only for training or for Asian languages are replaced with stubs. espeak-ng is a private build of the
 commit X-Voice pins (ext/espeak); its own prepare_ipa.sh is not used: it needs root and deletes the system copy."""
 import json, os, sys, time, types
@@ -70,6 +70,29 @@ model = U.load_model(DiT, OmegaConf.to_container(cfg.model.arch, resolve=True), 
 ids = getattr(model.transformer, "lang_to_id", {})
 tok = U.get_ipa_tokenizer_cache("ipa_v6", True)
 print("dtype", next(model.parameters()).dtype, "pl id", ids.get("pl"))
+cfm, now = sys.modules[type(model).__module__], {}
+plain_ode, plain_sample = cfm.odeint, model.sample
+
+
+def ode(fn, y0, t, **k):
+    if now.get("mel") is not None:
+        a, m = now["keep"], now["mel"].to(y0)[:, :y0.shape[1]]
+        m = torch.nn.functional.pad(m, (0, 0, 0, y0.shape[1] - m.shape[1]), value=float(m.min()))
+        y0, t = (1 - a) * y0 + a * m, torch.cat([t.new_tensor([a]), t[t > a + 1e-3]])
+    return plain_ode(fn, y0, t, **k)
+
+
+def sample(cond, *a, **k):
+    now["mel"] = None
+    if now.get("sketch") is not None:
+        ref, s = now["ref"], now["sketch"]  # the program may have made the sample louder: the sketch gets the same gain
+        s = s.to(cond) * cond.pow(2).mean().sqrt() / ref.to(cond).pow(2).mean().sqrt()
+        c, z = (model.mel_spec(v.reshape(1, -1)).permute(0, 2, 1) for v in (cond, s))
+        now["mel"] = torch.cat([c, z], 1)
+    return plain_sample(cond, *a, **k)
+
+
+cfm.odeint, model.sample = ode, sample
 for it in json.load(open(src / "manifest.json"))["items"]:
     f = out / it["out"]
     if f.exists():
@@ -77,6 +100,8 @@ for it in json.load(open(src / "manifest.json"))["items"]:
     cool()
     rl = it.get("ref_lang", "en")
     n = sf.info(str(src / it["ref"])).duration
+    now.update(sketch=torch.tensor(sf.read(str(src / it["sketch"]), dtype="float32")[0]) if it.get("sketch") else None,
+               ref=torch.tensor(sf.read(str(src / it["ref"]), dtype="float32")[0]), keep=it.get("keep"))
     t = time.time()
     torch.manual_seed(it["seed"])
     w, sr, _ = U.infer_xvoice_process(

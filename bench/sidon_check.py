@@ -1,7 +1,7 @@
 """Where did the cleaner (Sidon) invent something? It does not touch the wave: it writes the whole voice anew from features taken every 20 ms, so a small flaw of the raw take can come back as a robotic place (the owner, 2026-12-30 00:04).
 compare(raw, clean) lays the two over each other (damage.path) and returns, per 10 ms of the clean clip: t, and where both speak:
 blur = how much less one vibration repeats the one before than in the raw take, 1-3 kHz, 0 = the same, 1 = harmonics gone | tone = pitch against the raw take, st | colour = distance of the spectrum's shape, pitch left out
-Exam, one line of text, worst syllable: the one place the owner called robotic .42 (whichever raw file is the reference); the same take given to Sidon 10 ms later .19, 5 ms .33, 15 ms .30, each time in another word: chance of the 20 ms grid. AP-BWE .07. The shouted clips where he named no robotic place .17 and .21, the calm one he liked .32. Limit .35, set on these same clips: one confirmed place is little. Sixteen takes: 4 over the limit, not heard yet.
+Exam, one line of text, worst syllable: the one place the owner called robotic .42 (whichever raw file is the reference); the same take given to Sidon 10 ms later .19, 5 ms .33, 15 ms .30, each time in another word: chance of the 20 ms grid. AP-BWE .07. The shouted clips where he named no robotic place .17 and .21, the calm one he liked .32. Limit .35, set on these same clips. Then a clip not heard before (0-42: .53, .41, .40): the owner confirmed the defects there (00:20); .35 on the short 'idź' he does not hear.
 Usage: (venv/od) x BENCH RAW_DIR CLEAN_DIR TEXT K N -> part K of N, for every clip the three worst places of each, with the syllable"""
 import json, sys
 from pathlib import Path

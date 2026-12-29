@@ -127,3 +127,16 @@ Prediction put on `listen/szept` (`bench/play_held.py x BENCH air`): quiet held-
 - Mela on the out-breath as a trait: in the vowels alone (`bench/play_air.py`) she has no more hiss than the rest (-30.9 dB, others -29.1 to -32.2), but the softest voice of the main roles (level under 1 kHz against 1 to 4 kHz 14.6 dB, others 10.8 to 13.8; only the Lokatorka higher, 15.5). So a lasting "out-breath" may be softness and a passing one hiss. One character, a guess.
 - "Przepraszam mamę za to...": the page drew a drop of 3 st after the first word. Inside that word the pitch slides from 137 to 66 Hz and the voice is rough, so one height per word is not a fair picture there. Heights of gliding, rough words should not be drawn as steps.
 - On `listen/pary` (`bench/play_pairs.py`): six words said twice by the same character, in an angry place and at the first other place. Question: what is different in the way of saying it.
+
+**Kinds of unclear speech, a detector for each (the owner's idea, 2026-12-29 12:30; `bench/unclear.py`, `unclear_real.py`, `unclear_page.py`).** The owner lists: muffled (clenched teeth, a pillow), behind a wall, far from the microphone, trembling (tearful or angry), airy (angry or resigned). Added: rough, and swallowed vowels ("pubwlika", "chcsz").
+Method: spoil clean speech on purpose in these seven ways at three strengths, learn to tell them apart by sound (33 measures against the same character's usual, logistic regression), try on another play with another recording.
+- **On speech spoiled on purpose: 83 % right among 8 classes (chance 12 %)**, 1040 pieces of the other play. Wall and far 100 %, muffled and rough 95, airy 75, tremble 72, swallowed 67, clean 60 (clean is most often taken for swallowed 16, tremble 12, airy 11). The weakest strength is harder: airy 47, swallowed 50, tremble 65.
+- **On 20 real places described by the owner, expectations written before the run** (share of the character's pieces with less, %):
+  - swallowed fits both pairs: "publika" 100 / 31, "chcesz" 88 / 43;
+  - muffled: second "jak palisz" 22, first 3: right order, but neither stands out; "almost through the teeth" 36: not found;
+  - tremble: "skandalu" 97 but the other "skandalu" 97 too; "za" 21, "a to" 36: not found;
+  - airy: six airy places 93, 67, 20, 36, 93, 49, three not airy 63, 73, 68: does not work. The plain hiss measure had picked three of these airy places, so hiss is the better one there.
+  - Why probably: the tremble and the air made on purpose are not like those of a living voice. Places under 1.5 s are also shorter than what the model learned on.
+- Swallowed is not only fast speech (correlation with syllables a second +.21). Tempo taken away, places the owner called angry have more of it: AUC .72 [.51 .89], 8 against 19 places. Five kinds tried (airy .76 [.54 .90], but that detector failed above), so a candidate, not a finding.
+- On `listen/polkniete`: four pieces with the most and two with the least, chosen by the numbers alone.
+- Next: tremble and air learned from REAL places named by the owner or from real tremble, not from a sine.

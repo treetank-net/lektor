@@ -21,7 +21,7 @@ def card(f, text, raw=None):
             if v >= LIMITS[k]: sure.append(SAY[k].format(v) + f", surowe ujęcie {at} s")
     if raw:
         for v, at in worst(raw, f, text):
-            if v >= .2: hint.append(f"Sidon rozmył głos ({v}) w „{at}”")
+            if v >= .35: hint.append(f"Sidon rozmył głos ({v}) w „{at}”")
     for k, limit, s in (("jump", 5, "skok tonu {0} półt."), ("climb", 8, "ton jedzie w górę o {0} półt. w jednej samogłosce"), ("long", 2.6, "samogłoska {0} raza dłuższa niż zwykle")):
         if m[k][0] >= limit: hint.append(s.format(m[k][0]) + f" w „{m[k][1].split(':')[0]}”")
     c = dict(file=str(f), text=text, sure=sure, listen=hint, top=m["top"], measures=m); Path(f).with_suffix(".card.json").write_text(json.dumps(c, ensure_ascii=False, indent=1)); return c

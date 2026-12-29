@@ -1,7 +1,7 @@
 """Where did the cleaner (Sidon) invent something? It does not touch the wave: it writes the whole voice anew from features taken every 20 ms, so a small flaw of the raw take can come back as a robotic place (the owner, 2026-12-30 00:04).
 compare(raw, clean) lays the two over each other (damage.path) and returns, per 10 ms of the clean clip: t, and where both speak:
 blur = how much less one vibration repeats the one before than in the raw take, 1-3 kHz, 0 = the same, 1 = harmonics gone | tone = pitch against the raw take, st | colour = distance of the spectrum's shape, pitch left out
-Exam, one line of text, 17 cleanings: the one place the owner called robotic has .36, the next two of the page he heard .11 or less. The same take given to Sidon 5 or 10 ms later comes out without the blur (.00-.06), 15 ms later the blur sits in another word: chance of the 20 ms grid. So: clean with a few shifts, keep the least blurred. One place confirmed by ear so far; .2 is a guess.
+Exam, one line of text, worst syllable: the one place the owner called robotic .42 (whichever raw file is the reference); the same take given to Sidon 10 ms later .19, 5 ms .33, 15 ms .30, each time in another word: chance of the 20 ms grid. AP-BWE .07. The shouted clips where he named no robotic place .17 and .21, the calm one he liked .32. Limit .35, set on these same clips: one confirmed place is little. Sixteen takes: 4 over the limit, not heard yet.
 Usage: (venv/od) x BENCH RAW_DIR CLEAN_DIR TEXT K N -> part K of N, for every clip the three worst places of each, with the syllable"""
 import json, sys
 from pathlib import Path
@@ -28,7 +28,7 @@ def compare(raw, clean):
         i = back[j]
         if eb[j] < -20 or ea[i] < -20: continue
         s = slice(max(i - 1, 0), i + 2); D["colour"][j] = np.sqrt(((A[s, :8] - C[j, :8]) ** 2).sum(1)).min()
-        if j < len(rb) and not np.isnan(rb[j]) and not np.isnan(ra[s]).all(): D["blur"][j] = np.nanmin(ra[s]) - rb[j]; d = 12 * np.log2(fb[j] / fa[s]); D["tone"][j] = np.nanmin(abs(d))
+        if j < len(rb) and not np.isnan(rb[j]) and not np.isnan(ra[s]).all(): D["blur"][j] = np.nanmax(ra[s]) - rb[j]; d = 12 * np.log2(fb[j] / fa[s]); D["tone"][j] = np.nanmin(abs(d))
     return D, back
 
 

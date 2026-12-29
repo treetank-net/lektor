@@ -249,3 +249,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-29 16:10 Owner confirmed `listen/dulska_gniew`, 8 of 8. WAITING: `listen/gniew_trzy` (Juliasiewiczowa, Hesia, Mela). Nothing running.
 - 2026-12-29 16:15 `listen/gniew_trzy`: Juliasiewiczowa 0 of 4, Hesia 2 of 4 plus one close, Mela 2 of 4 slight. WAITING: `listen/klotnia` (her quarrel with Dulska, cut by text). Nothing running.
 - 2026-12-29 16:15 `listen/klotnia`: hidden anger in 6 of 7. No pattern of its own shown once length and scene are controlled (`hidden.py`). WAITING: `listen/ukryty`. Dulska corrected, still .85. Nothing running.
+- 2026-12-29 16:20 Hidden anger not found in plain measures either (`hidden_how.py`). jmpc CPU cap back at 3 GHz (owner). WAITING: `listen/drabinka` (Dulska, most to least), `listen/ukryty` optional; asked the owner how they recognise that anger is hidden. Nothing running.

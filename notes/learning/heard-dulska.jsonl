@@ -27,3 +27,9 @@
 {"act": 1, "text": "Dobrze, że samobójców chowają osobno.", "sentence": 595, "heard": "maybe anger or a form of fear, hard to say; a slightly conspiratorial tone", "why": "little melody"}
 {"act": 1, "text": "Inaczej, taki pan może cię zrujnować.", "sentence": 721, "heard": "lecturing", "why": "a lot of melody"}
 {"act": 2, "text": "To będzie dla nich nauką na przyszłość—", "sentence": 1647, "heard": "lecturing after all", "why": "little melody, but loud and clear"}
+{"act": 2, "text": "Tego już zanadto", "at": 2336, "heard": "borderline anger, on the out-breath; what follows is probably angrier", "why": "anger is heard more in HOW the words are pronounced than in loudness and height, so the owner doubts these measures"}
+{"act": 1, "text": "już wicher przeleciał", "at": 748, "heard": "pretended whisper", "why": "voice"}
+{"act": 1, "from": 260.0, "to": 265.5, "text": "Ja za ciebie zapłaciłam w kantorze. [...] A to mi się podoba!", "heard": "indignation and anger in the whole", "why": "a tremble typical of anger in 'za' of 'ja za' and in 'a to'"}
+{"act": 1, "from": 185.0, "to": 188.5, "text": "Jak palisz? jak palisz? skaranie Boże z tym tłomokiem!", "heard": "all of it angry", "why": "the second 'jak palisz' slightly strained through the teeth, less clear; a speech recogniser might be less sure of it"}
+{"act": 1, "text": "Zbyszko lata za Hanką.", "at": 571, "heard": "pretended whisper (a normal whisper is something else)", "why": "voice"}
+{"act": 1, "text": "Mógłbyś też zostawić choćby lokatorki w spokoju", "at": 2420, "heard": "anger, irritation", "why": ""}

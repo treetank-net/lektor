@@ -109,3 +109,14 @@ Words without a vowel (w, z) no longer get a height, the owner's remark; the lec
 - What parts the flat ones (share of Dulska's 355 sentences with less of it, %): the two held-back ones are low (20, 10), narrow (8, 1), level (2, 28), below the middle in loudness (32, 8) and rough (hnr 14, 15); the lecturing one is of usual height (46), loud (90), clear (61).
 - **Candidate sign "held back" = low + narrow + level + quiet + rough together** (`bench/play_held.py`). No jaw or s measure needed. Made from two sentences, so unproven.
 - Asked for the most held-back among 1260 sentences of all characters, sound only: "Tego już zanadto", "już wicher przeleciał", "A to mi się podoba!", "skaranie Boże z tym tłomokiem", "Zbyszko lata za Hanką", "Mógłbyś też zostawić choćby lokatorki w spokoju". By the text: four held-back anger, two of Hesia's secrets told quietly. On `listen/zduszone`, not picked by hand.
+
+**The owner on the six held-back sentences (2026-12-29 11:59).** Four are anger (one of them borderline, on the out-breath), two are pretended whisper. The owner doubts loudness and height as signs of anger: it is in how the words are pronounced. Two leads from them: less clear words (a recogniser would be less sure), a tremble in "ja za" and "a to".
+
+**Both leads tested, neither shown so far** (`bench/play_say.py`, `bench/play_stt.py`; places judged as anger against places judged as something else, 11 and 21; AUC .5 = chance, 1 = always higher in anger).
+- Clarity by the aligner (how far the right letter beats the second best): AUC .45 [.30 .62]. Whisper small on words cut out one by one, 62 angry words against 158 others: log probability -0.01 +- 0.16 against +0.03 +- 0.10, no difference.
+- "Jak palisz" 1 and 2 cannot settle it: "palisz" got .05 and .18 cut word by word, but .39 and .13 (its first piece) when cut together with "jak". The number depends on the cut. In a whole sentence the recogniser guesses the word from the context (.99).
+- Tremble as cycle-to-cycle change of period and strength: "ja za" is above Dulska's usual in strength (+1.3, +1.0 of a spread). Over all places AUC .74 and .70, but that is CIRCULAR: 5 of the 11 angry places were picked by a profile that includes a rough voice. In the other 6: .57 [.29 .91] and .52 [.23 .80]. Faster loudness swings (20 to 70 a second): .38 [.19 .57].
+- So these measures do not catch what the owner hears; with so few places a moderate effect could still be missed.
+
+**Pretended whisper against held-back anger: hiss, a candidate.** Share of the character's own sentences with less hiss, %: the two whispers 89, 96; the borderline one "on the out-breath" 65; anger 45, 3, 1. Six sentences and ten measures looked at, so it can be chance.
+Prediction put on `listen/szept` (`bench/play_held.py x BENCH air`): quiet held-back sentences not heard yet, three with the most hiss (whisper?) and three with the least (anger?), not picked by hand. The page says openly which are which.

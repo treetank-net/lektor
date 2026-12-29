@@ -91,3 +91,11 @@
 {"act": 2, "from": 2083, "to": 2089, "text": "jak ciocia się przekona że nie skłamałam to mnie ciocia przeprosi", "heard": "hidden anger too", "why": "Juliasiewiczowa's quarrel, listen/klotnia, cut by the text"}
 {"act": 2, "from": 2334, "to": 2345, "text": "tym byle kto to mam być ja", "heard": "rather not anger, but coloured with emotion, similar to hidden anger; the emotion could be any", "why": "Juliasiewiczowa's quarrel, listen/klotnia, cut by the text"}
 {"act": 2, "from": 2351, "to": 2361, "text": "Jaka ja jestem to jestem Ale nigdy nie dopuściłabym się", "heard": "anger, hidden as in the others, but somehow clearer", "why": "Juliasiewiczowa's quarrel, listen/klotnia, cut by the text"}
+{"act": 2, "text": "Ty śmiesz mówić o takcie", "at": 2309.7, "heard": "no comment on this one", "why": "listen/drabinka no. 1 of 8, ordered by the model; top of the ladder"}
+{"act": 3, "text": "jak to sobie prędko taka pani pozwala", "at": 1143.0, "heard": "coloured with emotion, belongs lower", "why": "listen/drabinka no. 2 of 8, ordered by the model; below no. 8"}
+{"act": 1, "text": "Pokażę ci tok co sobie kazałam przerobić", "at": 3018.9, "heard": "tricky: really an angry tone, but no. 6 is more emotional", "why": "listen/drabinka no. 3 of 8, ordered by the model"}
+{"act": 1, "text": "dziesięć drugie piętro", "at": 3116.2, "heard": "neutral, said as if with a sneer", "why": "listen/drabinka no. 4 of 8, ordered by the model; like spitting in someone's face, so could be taken for emotion"}
+{"act": 2, "text": "Kto nie szanuje grosza ten nie wart", "at": 1717.2, "heard": "lectures, and angrily", "why": "listen/drabinka no. 5 of 8, ordered by the model"}
+{"act": 2, "text": "No z tobą to też", "at": 604.7, "heard": "more emotional than no. 3", "why": "listen/drabinka no. 6 of 8, ordered by the model"}
+{"act": 1, "text": "Słowem że rozumiesz", "at": 2970.9, "heard": "without emotion, like no. 4", "why": "listen/drabinka no. 7 of 8, ordered by the model"}
+{"act": 1, "text": "To że nie jest uczciwą kobietą", "at": 2393.5, "heard": "belongs above 2, 4 and 5", "why": "listen/drabinka no. 8 of 8, ordered by the model; the model had it LEAST angry"}

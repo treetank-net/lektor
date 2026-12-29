@@ -248,3 +248,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-29 16:05 `listen/zbyszko`: 4 of 4 firm. The pattern does not carry over to other characters (.41), but Dulska's own works (.85, 1.4 % of shuffles as good; 8 / 11 places). WAITING: `listen/dulska_gniew`. NEXT: a few judged examples for each character. Nothing running.
 - 2026-12-29 16:10 Owner confirmed `listen/dulska_gniew`, 8 of 8. WAITING: `listen/gniew_trzy` (Juliasiewiczowa, Hesia, Mela). Nothing running.
 - 2026-12-29 16:15 `listen/gniew_trzy`: Juliasiewiczowa 0 of 4, Hesia 2 of 4 plus one close, Mela 2 of 4 slight. WAITING: `listen/klotnia` (her quarrel with Dulska, cut by text). Nothing running.
+- 2026-12-29 16:15 `listen/klotnia`: hidden anger in 6 of 7. No pattern of its own shown once length and scene are controlled (`hidden.py`). WAITING: `listen/ukryty`. Dulska corrected, still .85. Nothing running.

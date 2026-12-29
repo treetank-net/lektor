@@ -19,7 +19,7 @@ if __name__ == "__main__":
     P = []
     for a, p, q, y in PL:
         G = [j for j, u in enumerate(U) if u["act"] == a and min(u["t1"], q) - max(u["t0"], p) > .5]
-        if G: k = max(set(who[G]), key=list(who[G]).count); P.append((a, p, q, y, k, [j for j in G if who[j] == k]))
+        if G: k = max(set(who[G]), key=lambda c: sum(min(U[j]['t1'], q) - max(U[j]['t0'], p) for j in G if who[j] == c)); P.append((a, p, q, y, k, [j for j in G if who[j] == k]))
     y = np.array([p[3] for p in P]); k = np.array([p[4] for p in P]); r = np.array([s[p[5]].mean() for p in P]); d = np.array([dur[p[5]].mean() for p in P])
     def show(name, v, z):
         I, K = np.flatnonzero(z == 1), np.flatnonzero(z == 0); b = [auc(v[i], z[i]) for i in (np.r_[g.choice(I, len(I)), g.choice(K, len(K))] for _ in range(1000))]; print(f"{name}: AUC {auc(v, z):.2f} [{np.percentile(b, 2.5):.2f} {np.percentile(b, 97.5):.2f}] ({len(I)} angry / {len(K)})")

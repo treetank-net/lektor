@@ -11,7 +11,8 @@ if __name__ == "__main__":
     H, who, U, PL = space(); P = []
     for a, p, q, y in PL:
         G = [j for j, u in enumerate(U) if u["act"] == a and min(u["t1"], q) - max(u["t0"], p) > .5]
-        if G and max(set(who[G]), key=list(who[G]).count) == "DULSKA": P.append((a, p, y, H[[j for j in G if who[j] == "DULSKA"]].mean(0)))
+        lap = lambda k: sum(min(U[j]["t1"], q) - max(U[j]["t0"], p) for j in G if who[j] == k)  # the character who speaks longest in the place
+        if G and max(set(who[G]), key=lap) == "DULSKA": P.append((a, p, y, H[[j for j in G if who[j] == "DULSKA"]].mean(0)))
     V = np.array([p[3] for p in P]); y = np.array([p[2] for p in P]); far = np.array([[p[0] != q[0] or abs(p[1] - q[1]) > 60 for q in P] for p in P]); g = np.random.default_rng(0)
     def exam(z): return auc(np.array([V[i] @ (V[far[i] & (z == 1)].mean(0) - V[far[i] & (z == 0)].mean(0)) for i in range(len(z))]), z)
     e = exam(y); sh = np.array([exam(g.permutation(y)) for _ in range(500)]); print(f"left out {e:.2f}; shuffled labels: middle {np.median(sh):.2f}, 5 % above {np.percentile(sh, 95):.2f}, as good or better {100 * np.mean(sh >= e):.1f} %")

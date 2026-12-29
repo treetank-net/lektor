@@ -122,3 +122,7 @@
 {"act": 0, "text": "listen/pauzy2, line 3, take 2-53 (untouched)", "heard": "perfect", "why": "22:54; the pause said by the generator, 'To' goes slightly UP before it: no closing fall needed when a clause announces the next"}
 {"act": 0, "text": "listen/pauzy2, line 3, bent once (gentle stress + falling 'to')", "heard": "wrong, no longer the favourite", "why": "22:54; bending loses to an untouched take again"}
 {"act": 0, "text": "listen/pauzy2, line 4, take 5-21", "heard": "very good", "why": "22:54; only the silence shortened"}
+{"act": 0, "text": "listen/krzyk, line 1, clip 2, calm take 0-52", "heard": "good, with defects", "why": "23:42; micro break of the voice in 'hankA', micro click near 'rz' in posprzątaj; no roughness heard in 'panicza'"}
+{"act": 0, "text": "listen/krzyk, line 1, clip 3, take 0-52 with hills x1.4", "heard": "likes the hills, but they are not shouting", "why": "23:42; same micro break in 'hankA', no click"}
+{"act": 0, "text": "listen/krzyk, line 1, clip 4, shouted sample, take 0-67", "heard": "partly", "why": "23:42; 'Hanka' calm, announcing; 'Idź posprzątaj u panicza' shouted, not shrill, fits the scene, stress probably right; the order could sound more announcing; micro break in 'posprzĄtaj'"}
+{"act": 0, "text": "listen/krzyk, line 1, clip 5, shouted sample, take 0-65", "heard": "closest to the actress", "why": "23:42; 'Hanka' shouted properly; around 'posprzĄtaj' the break turns into a robotic voice"}

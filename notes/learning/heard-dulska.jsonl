@@ -33,3 +33,9 @@
 {"act": 1, "from": 185.0, "to": 188.5, "text": "Jak palisz? jak palisz? skaranie Boże z tym tłomokiem!", "heard": "all of it angry", "why": "the second 'jak palisz' slightly strained through the teeth, less clear; a speech recogniser might be less sure of it"}
 {"act": 1, "text": "Zbyszko lata za Hanką.", "at": 571, "heard": "pretended whisper (a normal whisper is something else)", "why": "voice"}
 {"act": 1, "text": "Mógłbyś też zostawić choćby lokatorki w spokoju", "at": 2420, "heard": "anger, irritation", "why": ""}
+{"act": 3, "text": "Wszystko tak i to przez...", "at": 368, "heard": "on the out-breath, not a pretended whisper", "why": "guess: pretended whisper = out-breath AND no melody"}
+{"act": 3, "text": "tu stało się coś bardzo złego.", "at": 2334, "heard": "on the out-breath from the start of Mela's line; not a whisper but acting, to tell two women apart", "why": "some people talk like that; Mela has it the clearest"}
+{"act": 1, "text": "ale to się wszystko z czasem zatłucze...", "at": 2752, "heard": "on the out-breath, not a whisper", "why": "voice"}
+{"act": 1, "text": "Podatki nimi płacę.", "at": 1073, "heard": "held-back anger", "why": "guess of the measure confirmed"}
+{"act": 3, "text": "Trzeba mi z nią pogadać...", "at": 1807, "heard": "probably a put-on low voice all through, not anger", "why": "the last line has no more air than the rest"}
+{"act": 3, "text": "Przepraszam mamę za to...", "at": 1623, "heard": "contrition, from the context; also a put-on low voice", "why": "a woman playing a low (male) voice can be mistaken for held-back anger; the owner does NOT hear the steps drawn on the page"}

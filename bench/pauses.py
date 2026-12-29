@@ -62,7 +62,7 @@ elif __name__ == "__main__":  # page
     L = B / "listen/pauzy2"; L.mkdir(parents=True, exist_ok=True); h = ""
     def clip(k, n):  # from .1 s before the voice, so that the versions start alike
         x, r = sf.read(O / k / f"{n}.wav"); assert r == R; x = level(x); m = R // 100; e = np.sqrt((x[:len(x) // m * m].reshape(-1, m) ** 2).mean(1)); a = max(int(np.argmax(e > e.max() * .05)) - 10, 0) * m; return x[a:]
-    WHAT = {0: (("q1_sidon", "nowe ujęcie, akcent na „panicza”"), ("q2_sidon", "nowe ujęcie, akcent na „Hanka”")), 1: (("q1_sidon", "nowe ujęcie, akcent na „przerobić”"), ("q2_sidon", "nowe ujęcie, akcent na „tok”")),
+    WHAT = {0: (("q1_sidon", "nowe ujęcie, akcent na „panicza”"), ("q2_sidon", "nowe ujęcie, akcent na „Hanka”")), 1: (("q1_sidon", "nowe ujęcie, akcent na „przerobić”"), ("q2_sidon", "nowe ujęcie, akcent na „tok”"), ("q3_sidon", "akcent na „tok”, krótka przerwa jak u aktorki")),
             2: (("q1_sidon", "nowe ujęcie, pauzę zrobił sam generator"), ("q2_sidon", "Twoja ulubiona wersja, „to” opada przed pauzą")), 5: (("q1_sidon", "nowe ujęcie, cisza przed „Nie!” skrócona do długości aktorki"),)}
     for i, n in enumerate((0, 1, 2, 5), 1):
         h += f"<h2>{i}. {LINES[n][2]}</h2>"

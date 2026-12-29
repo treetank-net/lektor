@@ -140,3 +140,6 @@
 {"act": 0, "text": "listen/krzyk4, line 1, clip 7, 0-42, mean of spectrograms", "heard": "good, surprisingly", "why": "00:27; "}
 {"act": 0, "text": "listen/krzyk4, line 1, clip 8, 0-42, pieces joined inside sounds", "heard": "strange wobble", "why": "00:27; in 'posprząTAJ', where the pieces were joined; suggests a mixed technique"}
 {"act": 0, "text": "listen/krzyk5, line 1, take 0-42, patched 'idź'", "heard": "the patch was not needed; wobble in 'ątaj', a delicate defect", "why": "00:35; there never was a problem in 'idź' (second false alarm on it: patch limit raised .2 -> .35); the wobble is in the raw take: 132 -> 84-95 -> 160 Hz in 'j u'"}
+{"act": 0, "text": "listen/krzyk3 clip 3 = krzyk4 clip 1, line 1, shouted take 0-65 cleaned with a 10 ms shift", "heard": "stress is off", "why": "00:40; said without being asked; earlier praise (closest to the actress) was about the shouting, not the stress"}
+{"act": 0, "text": "listen/krzyk4, line 1, take 0-65, clips 2-4 (mixes)", "heard": "spectrogram mean so-so, a problem in 'idź'", "why": "00:40 repeats 00:27; the reason why the owner suggested mixed approaches"}
+{"act": 0, "text": "listen/krzyk3 clip 3, line 1, shouted take 0-65, cleaned", "heard": "tone not firm, not commanding enough", "why": "00:42; what stress is off means here"}

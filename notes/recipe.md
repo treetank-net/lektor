@@ -44,6 +44,9 @@ Next test: lines he has not worked on, hills at 0.7, 1.0 and 1.3 of the actor's 
 - **Stress is not mainly height** (owner, 2026-12-25): slow the word down, pause between clauses and sentences (a pause stresses the word BEFORE it, so never after a small word and never inside a group such as "powinna być"), let the line fall right AFTER the stressed syllable.
   Write the whole line syllable by syllable as one flowing course, small peaks, never separate hills that jump. Limit the pitch range to the character, or noise in "ś", "ci", "p" turns into shrieks.
 
+- **Calm and angry sentences move in different places** (the owner's ear, 2026-12-29; measured on English-speaking actors and on one Polish play): calm = the beginning nearly level, the melody at the end; angry = the melody moves from the first word. In English pairs of the same actor and sentence: first half +1.4 st in anger, second +0.8. A tendency, not a mark of every sentence.
+- **A sample of the character angry makes the cloned voice angry** (X-Voice, 4 sentences, one listener). The sound quality of that clone is still to be improved.
+
 ### Stressing a word without a pause after it (2026-12-25, one listener, one sentence, still being tuned)
 - Lengthen the voiced consonants before and after the stressed vowel (here "w" x2.5, "nn" x4) and raise a quiet one (+7 dB); keep the vowel's own tempo.
 - Start the stressed syllable low and let it rise; let the syllable before it sit lower.

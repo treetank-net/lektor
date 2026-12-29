@@ -131,3 +131,11 @@
 {"act": 0, "text": "listen/krzyk3, line 1, clip 3, shouted take 0-65 given to Sidon 10 ms later", "heard": "clean, surely cleaner", "why": "00:20; defects barely perceptible and only because of listening for them; sounds a bit like the original clip, which was muffled by its missing high tones"}
 {"act": 0, "text": "listen/krzyk3, line 1, clip 4, calm take 0-42", "heard": "defects where the card says", "why": "00:20; confirms sidon_check: posprzątaj (.53, .40), panicza 'pa' (.41)"}
 {"act": 0, "text": "listen/krzyk3, line 1, clip 2, take 0-65 through Sidon", "heard": "no defect heard in 'idź'", "why": "00:20; the card said .35 there: a short syllable, maybe natural modulation; hard to tell"}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 1, 0-65, the cleanest version", "heard": "no remark", "why": "00:27; "}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 2, 0-65, mean of four waves", "heard": "disgusting, a cyborg", "why": "00:27; the waves do not lie on each other well"}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 3, 0-65, mean of spectrograms", "heard": "better, still wrong", "why": "00:27; defect in 'idź'"}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 4, 0-65, pieces joined inside sounds", "heard": "probably a defect", "why": "00:27; end of 'Hanka'"}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 5, 0-42, one version", "heard": "a few problems in the usual places", "why": "00:27; "}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 6, 0-42, mean of four waves", "heard": "horrible", "why": "00:27; "}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 7, 0-42, mean of spectrograms", "heard": "good, surprisingly", "why": "00:27; "}
+{"act": 0, "text": "listen/krzyk4, line 1, clip 8, 0-42, pieces joined inside sounds", "heard": "strange wobble", "why": "00:27; in 'posprząTAJ', where the pieces were joined; suggests a mixed technique"}

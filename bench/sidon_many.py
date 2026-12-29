@@ -1,6 +1,6 @@
 """One take, several cleanings by Sidon (the input shifted by 0, 5, 10, 15 ms), made into one clip. The owner, 2026-12-30 00:20: the cleanest one may be bad in another place, so consider the mean of two waves too.
 patch = the cleanest version; pieces from silence to silence replaced where it is flawed | spec = loudness of every spectrogram cell averaged (geometric), phase from the cleanest: only where no version is clean
-Heard 2026-12-30 00:27 (takes 0-65 / 0-42): mean of the four waves "disgusting, a cyborg" / "horrible", though the waves agree .87-.93 in loud places: dropped. spec: defect in "idź" / good. Pieces changed inside sounds, with crossfades: defect at the end of "Hanka" / wobble in "taj", exactly at the joins: dropped. None of this was seen by blur, nor by blur in other bands or quick changes of loudness: the measure knows Sidon's own flaw, not flaws made by mixing. So: do not mix inside a sound.
+Heard 2026-12-30 00:27 (takes 0-65 / 0-42): mean of the four waves "disgusting, a cyborg" / "horrible", though the waves agree .87-.93 in loud places: dropped. spec: defect in "idź" / good. Pieces changed inside sounds, with crossfades: defect at the end of "Hanka" / wobble in "taj": dropped. (The wobble is probably not the join's fault: in the "j" the RAW take 0-42 already falls from 132 to 84-95 Hz and comes back to about 160 in "u"; every cleaning keeps it. card.py names it: jump of 10 st in "u". Such a take should be rejected, not cleaned.) None of this was seen by blur, nor by blur in other bands or quick changes of loudness: the measure knows Sidon's own flaw, not flaws made by mixing. So: do not mix inside a sound.
 Usage: (venv/od) x BENCH RAW.wav OUT_DIR TEXT CLEAN0.wav:0 CLEAN1.wav:5 ... (file:shift in ms) -> OUT_DIR/{one*,spec,patch}.wav, prints how well the waves agree and the blur of each"""
 import sys
 from pathlib import Path
@@ -33,7 +33,7 @@ def patch(X, D, spec, d_spec):  # the cleanest version; a piece from silence to 
     edge = sorted({0, *cut, n}); P = [(a, b) for a, b in zip(edge, edge[1:]) if E[a:b].max() > -20]; bad = np.array([[d[a:b].max() for a, b in P] for d in D]); base = int(np.lexsort((bad.sum(1), bad.max(1)))[0]); out = X[base].copy(); say = []
     for k, (a, b) in enumerate(P):
         v = int(bad[:, k].argmin()); y, how = X[v], str(v); w = bad[v, k]
-        if bad[base, k] < .2 or bad[base, k] - w < .08: v = base; how = str(base); w = bad[base, k]
+        if bad[base, k] < .35 or bad[base, k] - w < .08: v = base; how = str(base); w = bad[base, k]
         if w >= .3 and d_spec[a:b].max() < w - .08: y, how, w = spec, "spec", d_spec[a:b].max()  # no single version is clean here
         if how != str(base): m = np.interp(np.arange(len(out)), [a * H, a * H + 480, b * H, b * H + 480], [0, 1, 1, 0]); out = out * (1 - m) + y[:len(out)] * m
         say.append(f"{a / 100:.2f}-{b / 100:.2f}s: {how} ({w:.2f}, base {bad[base, k]:.2f})")

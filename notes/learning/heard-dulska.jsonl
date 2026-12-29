@@ -139,3 +139,4 @@
 {"act": 0, "text": "listen/krzyk4, line 1, clip 6, 0-42, mean of four waves", "heard": "horrible", "why": "00:27; "}
 {"act": 0, "text": "listen/krzyk4, line 1, clip 7, 0-42, mean of spectrograms", "heard": "good, surprisingly", "why": "00:27; "}
 {"act": 0, "text": "listen/krzyk4, line 1, clip 8, 0-42, pieces joined inside sounds", "heard": "strange wobble", "why": "00:27; in 'posprząTAJ', where the pieces were joined; suggests a mixed technique"}
+{"act": 0, "text": "listen/krzyk5, line 1, take 0-42, patched 'idź'", "heard": "the patch was not needed; wobble in 'ątaj', a delicate defect", "why": "00:35; there never was a problem in 'idź' (second false alarm on it: patch limit raised .2 -> .35); the wobble is in the raw take: 132 -> 84-95 -> 160 Hz in 'j u'"}

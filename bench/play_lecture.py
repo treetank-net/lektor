@@ -10,6 +10,14 @@ LECT = [342, 359, 363, 483, 524, 590, 595, 596, 600, 603, 609, 610, 611, 612, 62
 K = table("dulska"); M = ["melody", "range", "fall", "start", "tempo", "loud"]
 
 
+def near(W):
+    """Heights for drawing: a word without its own (w, z, whispered) stands with the next one."""
+    q = [w[1] for w in W]
+    for i in range(len(q) - 1, -1, -1):
+        if q[i] != q[i]: q[i] = next((x for x in q[i + 1:] if x == x), next((x for x in q[:i][::-1] if x == x), 0))
+    return q
+
+
 def rows():
     R = []
     for i, s in enumerate(K):
@@ -37,6 +45,6 @@ if __name__ == "__main__":
     for n, r in enumerate(pick, 1):
         s = K[r["i"]]; a, b = s["t0"] - .2, s["t1"] + .3; nx = K[r["i"] + 1] if r["i"] + 1 < len(K) else None; b = min(b, nx["t0"] - .02) if nx and nx["act"] == s["act"] else b
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.2f}", "-to", f"{b:.2f}", "-i", str(C.parent / f"dulska/{F['dulska'][s['act']]}.mp3"), "-af", f"afade=in:d=0.05,afade=out:st={b - a - .1:.2f}:d=0.1", "-ac", "1", "-b:a", "128k", str(O / f"{n}.mp3")], check=True)
-        u = U[s["who"]][0]; h += f"<section><h2>{n}</h2><audio controls preload='none' src='{n}.mp3'></audio><div class='t'>" + " ".join('<span style="transform:translateY(%dpx)">%s</span>' % (-3.2 * np.clip(v[1] - u, -12, 12) if v[1] == v[1] else 0, html.escape(v[0])) for v in s["words"]) + "</div></section>"; print(n, r["i"], "melody %.1f range %.1f" % (r["melody"], r["range"]), " ".join(v[0] for v in s["words"]))
+        u = U[s["who"]][0]; h += f"<section><h2>{n}</h2><audio controls preload='none' src='{n}.mp3'></audio><div class='t'>" + " ".join('<span style="transform:translateY(%dpx)">%s</span>' % (-3.2 * np.clip(q - u, -12, 12), html.escape(v[0])) for v, q in zip(s["words"], near(s["words"]))) + "</div></section>"; print(n, r["i"], "melody %.1f range %.1f" % (r["melody"], r["range"]), " ".join(v[0] for v in s["words"]))
     (O / "index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pouczenia</title><style>:root{{color-scheme:light dark}}body{{font:18px/1.5 system-ui;margin:24px auto;max-width:800px;padding:0 16px}}h2{{margin:0 0 6px}}section{{margin:32px 0 44px}}audio{{width:100%}}.t{{padding:34px 0;line-height:2.6}}.t span{{display:inline-block}}</style>
 <h1>Pouczenia</h1><p>Z tekstu każde z tych zdań to pouczenie. Czy tak samo brzmi? Numery nieparzyste mają dużo melodii, parzyste mało.</p>{h}""")

@@ -1,6 +1,6 @@
 """The plays read one line after another, with what is heard written next to the words. Usage: x BENCH norm | x BENCH sheet PLAY ACT FROM TO
 norm = how sentences are put together: narration against characters, same actress. sheet = per sentence: [pause before, s] height (st from the character's usual), range, tempo (syllables/s without pauses),
-loudness (dB from the character's usual), then words with the height of the stressed syllable; * = that syllable much longer than usual; (0.4) = pause inside; end = move over the last .3 s."""
+loudness (dB from the character's usual), then words with the height of the stressed syllable (none for words without a vowel: w, z); * = that syllable much longer than usual; (0.4) = pause inside; end = move over the last .3 s."""
 import json, sys
 import numpy as np
 from play_openers import C, F, VOW, end, track, words
@@ -19,7 +19,7 @@ def table(play, kind="cue"):
         W, n = [], 0
         for w, x in zip(s, [*s[1:], None]):
             y = [q for q in pl_syllables(w["w"].lower()) if any(c in VOW for c in q)]; n += len(y); L = [k for k, c in enumerate(w["w"].lower()) if c in VOW and not (c == "i" and k + 1 < len(w["w"]) and w["w"][k + 1].lower() in VOW)]; k = min(L[-2] if len(L) > 1 else L[0] if L else 0, len(w["let"]) - 1); e = end(z, w); u = w["let"][k]; v = w["let"][k + 1] if k + 1 < len(w["let"]) else min(e, u + .3); tt, hh = track(z, u - .01, max(v, u + .07)); tt, hh = (tt, hh) if hh is not None else track(z, w["t0"], e)
-            W.append((w["w"] + w["mark"], float(np.median(hh)) if hh is not None else np.nan, v - u, max(0., x["t0"] - e) if x else 0.))
+            W.append((w["w"] + w["mark"], float(np.median(hh)) if hh is not None and L else np.nan, v - u, max(0., x["t0"] - e) if x else 0.))
         pau = sum(q[3] for q in W if q[3] > .12); q = (t - t[0]) / (t[-1] - t[0] + 1e-6); d = z[1][int(a * 100):int(b * 100)]; last = h[t > t[-1] - .3]
         out.append(dict(play=play, who=s[0]["who"], act=s[0]["act"], cue=s[0]["cue"], t0=a, t1=b, before=a - pe if pa == s[0]["act"] else 9., n=n, words=W, h=float(np.median(h)), top=float(np.percentile(h, 95)), low=float(np.percentile(h, 5)), tempo=n / (b - a - pau), loud=float(np.percentile(d, 85)), start=float(np.median(h[q < .2])), stop=float(np.median(h[q > .8])), last=float(np.median(last[-10:]) - np.median(last[:10])), mark=s[-1]["mark"], pau=sum(x[3] > .15 for x in W[:-1]))); pe, pa = b, s[0]["act"]
     return out

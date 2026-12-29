@@ -21,3 +21,9 @@
 {"act": 1, "from": 1901.0, "to": 1907.0, "text": "Na to mamy cztery ściany i sufit...", "heard": "lecturing tone: falling, with many swings", "why": "falling AND swinging"}
 {"act": 2, "from": 2005.0, "to": 2008.0, "text": "Mów, co mi masz powiedzieć.", "heard": "very strong accents, perhaps a little impatience, surely not anger", "why": "accents"}
 {"act": 3, "from": 139.0, "to": 143.0, "text": "Siedź tu spokojnie i czekaj, co będzie.", "heard": "just such a melody, maybe slight lecturing", "why": "lecturing?"}
+{"act": 1, "text": "my ludzie pracy, a próżniacy to...", "sentence": 896, "heard": "lecturing", "why": "a lot of melody"}
+{"act": 1, "text": "Ciągle myślisz, że jesteś w towarzystwie kokocic.", "sentence": 363, "heard": "anger, almost through the teeth", "why": "FIRST example close to 'through the teeth'; 'w' was drawn too high: a consonant, nearly voiceless, should not be given a height"}
+{"act": 2, "text": "O tobie mówią to, co sama chcesz, aby mówili.", "sentence": 1640, "heard": "lecturing", "why": "a lot of melody"}
+{"act": 1, "text": "Dobrze, że samobójców chowają osobno.", "sentence": 595, "heard": "maybe anger or a form of fear, hard to say; a slightly conspiratorial tone", "why": "little melody"}
+{"act": 1, "text": "Inaczej, taki pan może cię zrujnować.", "sentence": 721, "heard": "lecturing", "why": "a lot of melody"}
+{"act": 2, "text": "To będzie dla nich nauką na przyszłość—", "sentence": 1647, "heard": "lecturing after all", "why": "little melody, but loud and clear"}

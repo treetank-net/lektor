@@ -103,3 +103,9 @@ The owner's rule to test: who lectures, adds a lot of melody (falling, with many
 - steps between neighbouring words +0.28 of a spread (p 0.036; larger for all three characters: 3.8 / 3.5, 3.2 / 2.7, 2.5 / 2.0 st), range +0.26 (p 0.043). Agrees with the owner's rule, but it is weak: six measures tried, none would pass a correction for that, and the marking is mine.
 - fall, height of the start, tempo, loudness: no difference shown. So the swings are the candidate, not the staircase.
 - A tendency, not a sign: many lecturing sentences are flat and many others lively. Six on `listen/pouczenia`, three with the most and three with the least melody: does the flat one still lecture?
+
+**The owner on six sentences which lecture by their text (2026-12-29).** All three with much melody: lecturing. Of the three with little: one anger "almost through the teeth", one anger or fear with a conspiratorial tone, one lecturing after all. (They knew which were which, so this is not blind.)
+Words without a vowel (w, z) no longer get a height, the owner's remark; the lecturing test repeated without them: steps +0.26, p 0.047, range p 0.044.
+- What parts the flat ones (share of Dulska's 355 sentences with less of it, %): the two held-back ones are low (20, 10), narrow (8, 1), level (2, 28), below the middle in loudness (32, 8) and rough (hnr 14, 15); the lecturing one is of usual height (46), loud (90), clear (61).
+- **Candidate sign "held back" = low + narrow + level + quiet + rough together** (`bench/play_held.py`). No jaw or s measure needed. Made from two sentences, so unproven.
+- Asked for the most held-back among 1260 sentences of all characters, sound only: "Tego już zanadto", "już wicher przeleciał", "A to mi się podoba!", "skaranie Boże z tym tłomokiem", "Zbyszko lata za Hanką", "Mógłbyś też zostawić choćby lokatorki w spokoju". By the text: four held-back anger, two of Hesia's secrets told quietly. On `listen/zduszone`, not picked by hand.

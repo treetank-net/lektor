@@ -263,3 +263,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-29 20:20 WAITING: `listen/melodia_sidon` (her melody put on before Sidon; with and without her timing). An extra phrase after the line does not help (`repair_tail.py`). Nothing running.
 - 2026-12-29 20:32 WAITING: `listen/kolejnosc` (Sidon before or after her melody, whole or gentle). Nothing running.
 - 2026-12-29 20:48 WAITING: `listen/ciecia` (melody by the old tool / cut at the same point of every vibration / said anew from a sketch, two doses). Nothing running.
+- 2026-12-29 20:55 WAITING: `listen/nuty` (own melody / exact copy / the film's way: one height per syllable). Nothing running.

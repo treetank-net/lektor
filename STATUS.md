@@ -265,3 +265,4 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-29 20:48 WAITING: `listen/ciecia` (melody by the old tool / cut at the same point of every vibration / said anew from a sketch, two doses). Nothing running.
 - 2026-12-29 20:55 WAITING: `listen/nuty` (own melody / exact copy / the film's way: one height per syllable). Nothing running.
 - 2026-12-29 21:16 WAITING: `listen/film` (her melody inside the vowels + lengths, and the same 1.4 times stronger). Nothing running.
+- 2026-12-29 21:30 Copying the actress's melody stopped: wrong word borders in `robot_look.letters()` spoiled all melody pages of the evening, and the aim is a natural melody, not a copy. PROPOSED: generator's own melody, take chosen by naturalness and by a few traits of the actor (stressed word, end up or down, tempo), small corrections only. WAITING for the owner. Nothing running.

@@ -78,7 +78,7 @@ class Project:
         if did: s.direct()
     def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
     def voice(s):  # the actor's own timbre on the finished clips; a clip whose words or melody would suffer stays as it was
-        s.py("revoice.py", "targets", s.d); s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["env", "SEEDVC=$PWD/src-seedvc", "venv/seed/bin/python", "code/bench/seed_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 170)
+        s.py("revoice.py", "targets", s.d); s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["venv/cbx/bin/python", "code/bench/vc_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 60)
         s.wait(*[s.start("revoice.py", "judge", s.d, i, 2) for i in (0, 1)]); s.py("revoice.py", "choose", s.d); print("   ", next((l.strip() for l in reversed(open(s.log).readlines()) if l.startswith("exchanged")), ""))
     def fit(s):
         s.py("scene_script.py", "place", s.d); s.py("clip_report.py", "page", s.d, "learn/run/pick-llm"); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")

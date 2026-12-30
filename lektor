@@ -17,7 +17,7 @@ Without --subs the program writes the transcript itself. Stages: separate read l
 Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name, "gpu_dir": .., "cores": "8-11"}"""
 import argparse, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
-HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean fit mix".split(); f = Path.home() / ".config/lektor/config.json"
+HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
 CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="jmpc", gpu_dir=".cache/lektor-bench", cores="8-11") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
 
 
@@ -77,6 +77,9 @@ class Project:
         if new: s.speak()
         if did: s.direct()
     def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
+    def voice(s):  # the actor's own timbre on the finished clips; a clip whose words or melody would suffer stays as it was
+        s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["venv/cbx/bin/python", "code/bench/vc_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 60)
+        s.wait(*[s.start("revoice.py", "judge", s.d, i, 2) for i in (0, 1)]); s.py("revoice.py", "choose", s.d); print("   ", next((l.strip() for l in reversed(open(s.log).readlines()) if l.startswith("exchanged")), ""))
     def fit(s):
         s.py("scene_script.py", "place", s.d); s.py("clip_report.py", "page", s.d, "learn/run/pick-llm"); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-i", str(s.d / "learn/fit/mix.wav"), "-map", "0:v", "-map", "1:a", "-map", "0:a", "-c:v", "copy", "-c:a:0", "aac", "-b:a:0", "192k", "-c:a:1", "copy", "-metadata:s:a:0", "language=pol", "-metadata:s:a:0", "title=Dubbing (lektor)", "-metadata:s:a:1", "language=eng", "-disposition:a:0", "default", "-disposition:a:1", "0", out], check=True); print("ready:", out)
@@ -153,7 +156,7 @@ def main():
     elif a.do == "set": change(p, a.line, a.pairs)
     elif a.do == "voice":
         f = p.d / "voice.json"; V = json.load(open(f)) if f.exists() else {}; V.setdefault(a.line, {}).update({k: json.loads(v) for k, v in (e.split("=", 1) for e in a.pairs)}); f.write_text(json.dumps(V)); p.stale("fit"); p.state["mix"] = 0; p.save(); print("changed; `lektor run` will only mix again")
-    elif a.do == "pick": f = p.d / "picks.json"; V = json.load(open(f)) if f.exists() else {}; V[str(p.group(a.line))] = a.take; f.write_text(json.dumps(V)); p.state = {k: v for k, v in p.state.items() if k not in ("direct", "second", "clean", "fit", "mix")}; p.state |= dict(second=0, mix=0); p.save(); print("changed; `lektor run` will use it")
+    elif a.do == "pick": f = p.d / "picks.json"; V = json.load(open(f)) if f.exists() else {}; V[str(p.group(a.line))] = a.take; f.write_text(json.dumps(V)); p.state = {k: v for k, v in p.state.items() if k not in ("direct", "second", "clean", "voice", "fit", "mix")}; p.state |= dict(second=0, mix=0); p.save(); print("changed; `lektor run` will use it")
     elif a.do == "status":
         print("done:", {x: f"{p.state[x]} s" for x in STAGES if x in p.state}, "| next:", next((x for x in STAGES if x not in p.state), "nothing, finished")); f = p.d / "learn/run/choice.json"
         if f.exists():

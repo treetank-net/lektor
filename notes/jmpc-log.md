@@ -109,3 +109,5 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 2026-12-28 22:41 play_emit.py done (935 s of GPU work), Encode task was not paused.
 - 2026-12-29 16:10 The 3 GHz CPU cap is lost on every reboot; only the owner can set it back (root): `ssh -t jmpc "echo 3000000 | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_max_freq"`. `cpupower` is not usable there (no tools for that kernel). After a reboot, check and remind.
 - 2026-12-30 15:47 timer lektor-accent (user systemd, 01:01): waits for lektor-night, then 45 short takes with stress marks, guard until 07:00; out/accent_night_out
+- 2026-12-30 17:55 job sample (48 takes, night_guard, waits for p_cellar_speak on the card's lock, until 22:00; out/sample_in -> out/sample_out)
+- 2026-12-30 18:25 job vc4 (140 voice conversions, Chatterbox VC and Seed-VC, night_guard, waits for p_cellar_speak), then sample (48 takes); new on the disk: venv/seed, src-seedvc (about 2 GB)

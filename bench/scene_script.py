@@ -44,8 +44,7 @@ def choose():
 
 def page():
     C = {int(k): v for k, v in json.load(open(D / "choice.json")).items()}; S = json.load(open(os.environ["SCRIPT"]))["lines"]; L.mkdir(parents=True, exist_ok=True); when = X.place("llm", C); M = D / "mix-llm"; M.mkdir(exist_ok=True); (M / "obraz.mp4").exists() or __import__("shutil").copy(GOLD / "obraz.mp4", M / "obraz.mp4")
-    for k in when: when[k]["loud"] += float(np.mean([q["loud"] for q in S[k]["sentences"]]))
-    json.dump(when, open(D / "pick-llm/times.json", "w")); scene_full.OUT, scene_full.ONE = f"{D.relative_to(B)}/mix-llm", f"{D.relative_to(B)}/pick-llm"; scene_full.mix()
+    scene_full.OUT, scene_full.ONE = f"{D.relative_to(B)}/mix-llm", f"{D.relative_to(B)}/pick-llm"; scene_full.mix()
     F = dict(nowa=M / "dubbing.mp4", poprzednia=B / "listen/aktor/llm.mp4", oryginal=B / "listen/aktor/oryginal.mp4"); Q = {k: loudness(f) for k, f in F.items()}; goal = min(min(i for i, _ in Q.values()), min(i - p - 1.5 for i, p in Q.values()))
     for k, f in F.items(): subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-c:v", "copy", "-af", f"volume={goal - Q[k][0]:.2f}dB", "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(L / f"{k}.mp4")], check=True)
     from melodies import PACK

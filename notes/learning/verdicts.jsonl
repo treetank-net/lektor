@@ -28,3 +28,8 @@
 {"clip": "0004-auto.wav", "line": 4, "text": "A przed nami trzy godziny drogi.", "verdict": 1, "heard": "fine", "why": "stress on the number"}
 {"clip": "0040-auto.wav", "line": 40, "text": "Dawno cię nie widziałam w kościele.", "verdict": 0, "heard": "would not stress 'dawno', but it sounds good", "why": "more than one word can carry the line"}
 {"clip": "0033-acc.wav", "line": 33, "text": "No, kwiaty usychają, a dozorca albo ktoś inny je wyrzuca.", "verdict": -1, "heard": "'no' confirms", "why": "a 'no' which opens an announcement must not fall by itself"}
+{"clip": "listen/aktor/llm.mp4", "line": 24, "text": "W którym to rzędzie?", "verdict": 1, "heard": "named as a good improvement", "why": "goals taken from the original actor, correction by direct.py"}
+{"clip": "listen/aktor/llm.mp4", "line": 33, "text": "No, kwiaty usychają", "verdict": 1, "heard": "named as a good improvement", "why": "goals taken from the original actor, correction by direct.py"}
+{"clip": "listen/aktor/llm.mp4", "line": 47, "text": "Pamiętasz? Właśnie tam.", "verdict": 1, "heard": "named as a good improvement", "why": "goals taken from the original actor, correction by direct.py"}
+{"clip": "listen/aktor/llm.mp4", "line": 52, "text": "Idą po ciebie, Barbaro.", "verdict": -1, "heard": "wants a better clip and the melody of the original followed more closely", "why": "a played line: copy the actor, not a rule"}
+{"clip": "listen/aktor/llm.mp4", "line": 54, "text": "Idą po ciebie, Barbaro.", "verdict": -1, "heard": "wants a better clip and the melody of the original followed more closely", "why": "a played line: copy the actor, not a rule"}

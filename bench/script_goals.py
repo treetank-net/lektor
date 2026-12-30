@@ -43,6 +43,12 @@ if __name__ == "__main__":
         for k, ks in direction.GROUPS.items():
             t = direction.FULL[k]; a, b = row[ks[0]], row[ks[-1]]; n = len(words(t)); slow = sum({"slow": 1.1, "fast": .92}.get(s["tempo"], 1) for j in ks for s in D[j]["sentences"]) / sum(len(D[j]["sentences"]) for j in ks); dur = max((b[3] - a[2]) * slow, syl(t) / 6.2) + .4; dur = max(dur, 1.7 if n < 3 else 1.3); ref = old[f"ref/{a[1]}.wav"]
             for v in range(2 if k in direction.OTHER else 1): items.append(dict(ref=ref["ref"], ref_text=ref["ref_text"], ref_lang=ref["ref_lang"], text=t, dur=round(dur * (1, 1.08, .95, 1.12)[(r + v) % 4] if n > 2 else dur + .15 * r, 2), seed=2000 + 10 * r + v, out=f"{k:04d}-{2 * r + v}.wav"))
-    if sys.argv[1] == "manifest": (I / "ref").mkdir(parents=True, exist_ok=True); [shutil.copy(B / "out/night_in" / x, I / x) for x in old]; (I / "manifest.json").write_text(json.dumps(dict(items=items), ensure_ascii=False)); print(len(items), "takes,", round(sum(i["dur"] for i in items)), "s of speech")
+    own = {int(i["out"][:4]): i for i in json.load(open(B / "learn/full/vc-in/manifest.json"))["items"] if i["seed"] == 0}; full = {}  # played lines (scare, tease): extra takes whose sample ends with the ACTOR'S OWN line, so the model copies his acting (rule 2 and 5 of notes/recipe.md; the price: the voice may drift, therefore only here)
+    for r in range(rounds):
+        full[r] = [i for i in items if (int(i["out"][5:-4])) // 2 == r]
+        for k, ks in direction.GROUPS.items():
+            if any(d.get("melody") in ("scare", "tease") for d in direction.LLM[k]) and k in own: b = next(i for i in full[r] if i["out"].startswith(f"{k:04d}-")); full[r].append(dict(b, ref=f"ref/own-{k}.wav", ref_text=own[k]["ref_text"], seed=3000 + r, out=f"{k:04d}-{20 + r}.wav")); old[f"ref/own-{k}.wav"] = own[k]
+    items = [i for r in range(rounds) for i in full[r]]
+    if sys.argv[1] == "manifest": (I / "ref").mkdir(parents=True, exist_ok=True); [shutil.copy(B / ("learn/full/vc-in" if "own-" in x else "out/night_in") / v["ref"], I / x) for x, v in old.items()]; (I / "manifest.json").write_text(json.dumps(dict(items=items), ensure_ascii=False)); print(len(items), "takes,", round(sum(i["dur"] for i in items)), "s of speech")
     for i in items[:sum(2 if k in direction.OTHER else 1 for k in direction.GROUPS)]:
         if i["out"][5] == "0": k = int(i["out"][:4]); a, b = row[direction.GROUPS[k][0]], row[direction.GROUPS[k][-1]]; print(i["out"][:4], a[1], "actor %.1f" % (b[3] - a[2]), "->", i["dur"], direction.split(i["text"]), [(d.get("melody", d["kind"]), d["main"]) for d in direction.LLM[k]])

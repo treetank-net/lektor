@@ -179,3 +179,22 @@ re-synthesis can put a director's end tone on it (end tones right before voice s
 inaudible after the swap). Fix: ask Edge for the line with a trailing " i" and cut the audio at that word's
 boundary; the last word is then voiced to its end. End tones right after the voice swap: 6 of 14 -> 14 of 14 by
 sign (`ends.py`: last 0.12 s minus the 0.35 s before; 54 only -0.5 st).
+
+## The product: one command which makes sense without a conductor (owner, 2026-12-30 13:00)
+
+The owner on `listen/aktor`: "quite good for dubbing untouched by a human", but the parts must become a finished product, not pieces which make sense only while an LLM conducts all of them.
+
+`lektor dub FILM --subs FILE -o OUT.mkv [--llm CMD] [--script SCRIPT.json]`
+
+Every stage reads and writes one project folder, has a default which needs no LLM and no hand, and can be run again alone. An LLM or a person may only OVERRIDE a file, never be needed to join two stages.
+
+| Stage | Writes | Default without an LLM | Today |
+|---|---|---|---|
+| read | lines.json (who, when, English), voices / background | separation, word times, diarization | separation and word times automatic; who, times, radio typed by hand in `scene_full.T` |
+| act | actor.json (stress, pauses, mood) | `actor_read.py` | automatic |
+| write | script.json | Polish subtitles given: `direction.plain` | LLM + editor's pass; no path without it yet |
+| speak | takes | `script_goals.py`, `xvoice_run.py` | automatic; base voice samples (POOLT) chosen by hand |
+| direct | corrected takes, choice.json | `direct.py`, `scene_script.py` | automatic |
+| fit | out.mkv | `fit_scene.py` + mix | automatic, but the list of leftover English scraps in `scene_full.mix` is typed by hand |
+
+Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed file with one command and no edit in between, and the owner finds it as good as this one. Until then no new melody research, except the played lines (own sample of the actor, `script_goals.py`).

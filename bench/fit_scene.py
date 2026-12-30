@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 F, TAU, HERE = 44100, 15., Path(__file__).resolve().parent
 BANDS = 1000 * 2. ** (np.arange(-13, 14) / 3)  # third octaves, 50 Hz to 20 kHz
-ROOMS = [(0, 99)] + [(t, d) for t in (.15, .3, .5, .8) for d in (12, 9, 6, 3)]  # decay time s, direct against room dB
+ROOMS = [(0, 99)] + [(t, d) for t in (.15, .3, .5) for d in (15, 12, 9)]  # decay time s, direct against room dB. The owner, 2026-12-30 20:18, on the cellar: echo in the voices. 41 of 43 lines had come out at the then strongest 3 dB: noise in the old sound dies away slowly too and passes for a room
+NEAREST, LONGEST = 6, .6  # an order may go further than the measure, but not into an echo (the LLM had asked for 1 s at 0 dB)
 db = lambda p: 10 * np.log10(np.maximum(p, 1e-12))
 
 
@@ -135,7 +136,7 @@ def fit_line(c, m, src, s, o):  # c clean clip; m goals of this line (smoothed);
     g = np.convolve(np.r_[g[0], g, g[-1]], [.2, .6, .2], "valid"); x = y0 = eq(c, g); did = dict(eq=g.round(1).tolist())
     lim = min(m["hnr"], hnr(band(x))) - 1; grid = [d for d in (0, .25, .5, .75, 1, 1.5, 2) if d <= dirt and (not d or dirt > 1 or hnr(band(squeeze(x, d))) >= lim)]  # the owner, 2026-12-30 14:10: distortion sometimes too strong. Squeezing up to 2 took the voice far below the film's own purity (line 51: 12.8 -> 5.7 dB, film 6.6)
     did["drive"] = d = search(lambda d: crest(band(squeeze(x, d))), crest(band(x)) + s * min(m["crest"] - crest(band(x)), 0), grid); x = squeeze(x, d)
-    t, d = o.get("room") or m["room"]; d = d - 20 * np.log10(max(s, .01)) if t else 99; did["room"] = (t, round(float(d), 1)) if s else (0, 99); x = room(x, *did["room"])
+    t, d = o.get("room") or m["room"]; t, d = min(t, LONGEST), max(d, NEAREST); d = d - 20 * np.log10(max(s, .01)) if t else 99; did["room"] = (t, round(float(d), 1)) if s else (0, 99); x = room(x, *did["room"])
     a = hnr(band(x)); goal = a + s * min(m["hnr"] - a, 0); need = 0 if a - goal < .7 else search(lambda r: hnr(band(rough(x, r))), goal, (0, .03, .06, .1, .15, .2, .25)); did["rough"] = r = float(o["rough"]) if "rough" in o else min(need, .1 * dirt) if dirt > 1 else 0; did["rough_wanted"] = need; x = rough(x, r)  # the owner, 2026-12-30 14:33: static going along with the voice in 16, 21 and 33, exactly the lines with roughness; right only for a radio. So never without an order
     g2 = np.clip(spec(y0) - spec(x), -15, 3); x = eq(x, g2)  # limiting and roughness make new highs: back to the wanted spectrum
     if "noise" in o:
@@ -145,7 +146,7 @@ def fit_line(c, m, src, s, o):  # c clean clip; m goals of this line (smoothed);
 
 def fit_room(orig, clean, T, j):  # which room makes the clean voice die away as the original does near this line
     want = smooth(orig, T, j, "decay", .3)
-    cost = [np.abs(np.log(smooth(clean[r], T, j, "decay", .3) / want)).mean() + .01 * (0 if not r[0] else 1 + (12 - r[1]) / 3) for r in ROOMS]; return ROOMS[int(np.argmin(cost))]
+    cost = [np.abs(np.log(smooth(clean[r], T, j, "decay", .3) / want)).mean() + .01 * (0 if not r[0] else 1 + (12 - r[1]) / 3) for r in ROOMS]; r = ROOMS[int(np.argmin(cost))]; return (.3, 12) if r == ROOMS[-1] else r  # the end of the scale means the measure was fooled by noise, not that the room is that big: a light one
 
 
 # ---------- background

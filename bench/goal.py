@@ -11,4 +11,4 @@ def rows(R):
 if __name__ == "__main__":
     for f in sys.argv[1:]:
         print(f)
-        for k, (a, n) in rows(json.load(open(f))).items(): print(f"  {k:28}{a:3} of {n}  {100 * a / max(n, 1):3.0f} %{'  reached' if a >= .8 * n else ''}")
+        for k, (a, n) in rows(json.load(open(f))).items(): print(f"  {k:28}{a:3} of {n}  {100 * a / max(n, 1):3.0f} %{'  reached' if a >= .8 * n and n else ''}")

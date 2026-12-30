@@ -33,3 +33,47 @@ Together, weight [95 %]: opening consonant .66 [.29 1.07], movement inside the w
 ## Generators seen on the way (nothing run)
 - [OGG TTS](https://huggingface.co/FashionFlora/ogg-tts): 0.8B, Polish among 8 languages, 24 tags in the text (emotion, [slowly], [pause]) and the neighbouring lines as context; preview, its card calls the tags "still weak"; weights "for research". The only new one with Polish AND orders in the text. Needs OmniVoice's code; memory not stated.
 - [WordVoice](https://huggingface.co/XXH333/WordVoice-base-0.5B): height, length, loudness and pause per word, which is what we want, but Chinese and English only. [WhiStress](https://pages.cs.huji.ac.il/adiyoss-lab/whistress): finds the stressed word, English only.
+
+## The same cues read by our own tools (`bench/ear.py`), 14:50-15:10
+209 sentences of the plays, stressed-word candidates inside a phrase, chance .33, higher = better: movement .45, vowel .40, slow word .40, opening consonant .36 (its lead above does not repeat
+with borders taken from the spectrum), height .35, hand weights of `detect.py` .38, weights learned on the other play .43 [.36 .50].
+On the 16 clips where the OWNER named the stressed word: `ear.py` alone 10, `detect.py` 12, both added 13 (any weight from .5 to 2). So `clip_report.py` now adds both.
+16 clips are few: 13 against 12 is no proof, only no harm.
+
+## How big is a natural stress, and is ours too weak? (`bench/natural_size.py`)
+Middle over sentences; Dulska and Rozmowy are the yardstick, not "more is better".
+
+| | raw takes | after our correction | Dulska | Rozmowy |
+|---|---|---|---|---|
+| highest to lowest vowel, st | 6.0 | 7.2 | 9.0 | 10.1 |
+| widest movement inside one word, st | 6.2 | 6.2 | 8.0 | 8.9 |
+| highest stressed vowel over the sentence's fall, st | 2.0 | 2.8 | 2.5 | 3.2 |
+| longest opening consonant, times the usual | 2.0 | 2.0 | 2.2 | 2.1 |
+| movement inside a vowel, st | 1.1 | 1.4 | 1.6 | 1.6 |
+
+**The stress is strong enough; the melody as a whole and inside words is too narrow.**
+Widening it by our own tool (SWELL 1.3 with ONSET 1.35 in `direct.py`, 25 lines) gives little: 7.4 -> 7.9 st, movement in a vowel 1.0 -> 1.1, no more damage. Not heard by the owner.
+
+## Where a lively melody comes from: the sample and the choice (`bench/liveliness.py`)
+Number: 5th to 95th percentile of the pitch, semitones, no text needed. Plays, 152 sentences: a tenth is under 5.5, middle 10-11.6.
+
+| sample given to the generator (3 lines, 3-4 takes each) | middle |
+|---|---|
+| the speaker's constant sample | 6.0 |
+| this very line from a first pass, already in Polish ("two passes") | 7.8 |
+| bank of Polish lines from a first pass | 8.4 |
+| **ends with the actor's own line** | **12.3** |
+
+- Three lines are few, but nearly every own-line take is above the middle of the constant sample.
+- The voice does not suffer: likeness to the actor's constant sample (3D-Speaker cosine, higher = closer; another actor of the film .22) is .34 for own-line takes, .30 for the constant sample, 9-12 takes each.
+- 123 raw takes of the first scene: a third under 5.5 (natural: a tenth). The liveliest take of each line has a middle of 10.5, i.e. natural.
+- **The choice made it worse**: chosen 6.1, all candidates 7.6; the marks "fit" and "clean" prefer calm takes (correlation with fit -.26).
+- The owner's old blind choices: the chosen clip was livelier by .4-1.7 st on average, but "take the liveliest" names their choice hardly above chance (6 of 14, 6 of 14, 4 of 8, 6 of 13).
+  So liveliness only takes flat clips away, it does not find the best one.
+
+Built in: weight .4 in the choice (`scene_script.choose`; simulated on 47 lines: under 5.5 17 -> 10, total mark .554 -> .534); the best four versions of a line are measured as they sound (`clip_report.listen`: a wrong tempo,
+a lost stress or a hole lowers the mark) BEFORE one is taken; every line gets one take with the actor's own line in the sample, slow and acted lines get it in every round.
+
+## Read about, not used
+[SpeechJudge](https://arxiv.org/abs/2511.07931): a judge of naturalness trained on people's choices, on a 7B model; too big for the card at home, no Polish claimed in what was read.
+[No Verifiable Reward for Prosody](https://arxiv.org/abs/2509.18531): choosing by intelligibility alone makes the melody monotonous; the same thing as our choice did; a few hundred human pairs per round repaired it.

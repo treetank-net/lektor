@@ -18,9 +18,16 @@ def actor(ks):  # the same facts about the original, from actor_read.py and voic
     sp = max(b - a - sum(p for _, p in P), .1); return dict(text=t, seconds=round(b - a, 2), spoken=round(sp, 2), tempo=round(en_syl(t) / sp, 1), stress=[w["w"].strip(".,!?") for w in sorted(W, key=lambda w: -w["weight"])[:2]], longest=[f"{w['w']} x{w['long']}" for w in sorted(W, key=lambda w: -w["long"])[:2] if w["long"] > 1.4], range=max(g) if g else None, pauses=P, end=e, way=[p["says"] for k in ks for p in STY.get(k, {}).get("parts", []) if p["says"]])
 
 
+def ears(M, text, n):  # the learned half of the stress mark (ear.py): with detect.py's hand weights it named the owner's word in 13 of 16 clips, alone 10, detect.py alone 12
+    try:
+        from ear import look
+        W, X = look(M, text); u = np.nan_to_num(X @ np.array(load(Path(__file__).parent / "ear-weights.json")["w"])); return u if len(u) == n else np.zeros(n)
+    except Exception as e: print("ear.py could not read it:", repr(e)[:80]); return np.zeros(n)
+
+
 def clip(f, text):
     from detect import describe
-    x, r = sf.read(f); x = x.mean(1) if x.ndim > 1 else x; h = r // 100; e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); on = e > e.max() - 30; v = np.flatnonzero(on); sec = (v[-1] - v[0] + 1) / 100; gaps = [round(float(b - a) / 100, 2) for a, b in zip(v, v[1:]) if b - a > 18]; d = describe(parselmouth.Sound(np.asarray(x, float), float(r)), text); o = np.array(d["out"]); rank = np.argsort(-o)
+    x, r = sf.read(f); x = x.mean(1) if x.ndim > 1 else x; h = r // 100; e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); on = e > e.max() - 30; v = np.flatnonzero(on); sec = (v[-1] - v[0] + 1) / 100; gaps = [round(float(b - a) / 100, 2) for a, b in zip(v, v[1:]) if b - a > 18]; d = describe(parselmouth.Sound(np.asarray(x, float), float(r)), text); o = np.array(d["out"]); o = o + ears(parselmouth.Sound(np.asarray(x, float), float(r)), text, len(o)); rank = np.argsort(-o)
     word = lambda j: "/".join("%+.0f" % h_ for h_, s in zip(d["h"], d["syl"]) if s["word"] == j)
     return dict(seconds=round(float(sec), 2), spoken=round(float(sec - sum(gaps)), 2), tempo=round(syl(text) / max(sec - sum(gaps), .1), 1), stress=[d["words"][j] for j in rank[:2] if o[j] > -9], strength={d["words"][j]: round(float(o[j]), 1) for j in rank if o[j] > -9}, melody=" ".join(f"{w}({word(j)})" for j, w in enumerate(d["words"])), range=round(d["span"], 1), end=round(d["end"], 1), pauses=gaps)
 
@@ -52,6 +59,16 @@ def one(f, ks):
     try: c = clip(f, text)
     except Exception as e: return dict(file=str(f), lines=ks, text=text, wrong=[f"could not be read: {e!r}"[:120]], weight=9)
     w, n = compare(c, a, want, syl(text)); return dict(file=str(f), lines=ks, text=text, wanted_stress=want, clip=c, actor=a, wrong=w, weight=n)
+
+
+def listen(V, lines, n=4):  # the n best versions of every line are measured as they sound (clip_report: tempo, word that stands out, holes, ending against the actor) before one is taken; the report used to be written only after the choice
+    from multiprocessing import get_context
+    F = [(v, k) for k, c in V.items() for v in sorted(c, key=lambda q: -q["score"])[:n]]
+    with get_context("fork").Pool(3) as p: R = p.starmap(one, [(Path(v["file"]), lines[k]) for v, k in F], 2)
+    for (v, _), r in zip(F, R): w = r["wrong"]; v.update(heard_wrong=w, score=round(v["score"] * (.75 if any(q.startswith("STRESS") for q in w) else 1) * (.8 if any(q.startswith(("TEMPO", "HOLE", "could")) for q in w) else 1), 3))
+    seen = {id(v) for v, _ in F}
+    for c in V.values():
+        for v in c: id(v) in seen or v.update(score=round(v["score"] * .75, 3))  # not listened to: no better than one with a fault
 
 
 def say(r):  # one clip in a few lines, for a prompt or a terminal

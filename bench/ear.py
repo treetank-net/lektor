@@ -53,7 +53,7 @@ def learn(B, n, k):
             R = json.load(open(m.O / f"{c}-sonnet.json"))
             for q, s in enumerate([s for s in S if id(s) in g]):
                 if (q % k) != n: continue
-                f = next(f for f in (B / "corpora").rglob(m.F[play][s[0]["act"]] + "*") if f.suffix in (".mp3", ".wav", ".ogg", ".flac")); a, b = max(s[0]["t0"] - .08, 0), s[-1]["t1"] + .3
+                f = src.setdefault((play, s[0]["act"]), None) or src.update({(play, s[0]["act"]): next(f for d in ("dulska", "wl", "play") for f in (B / "corpora" / d).rglob(m.F[play][s[0]["act"]] + "*") if f.suffix in (".mp3", ".wav", ".ogg", ".flac"))}) or src[play, s[0]["act"]]; a, b = max(s[0]["t0"] - .08, 0), s[-1]["t1"] + .3
                 x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(f), "-ac", "1", "-ar", "24000", "-f", "f32le", "-"], capture_output=True).stdout, np.float32).astype(float)
                 try: W, X = look(parselmouth.Sound(x, 24000.), " ".join(w["w"] for w in s))
                 except Exception as e: print("skipped", q, repr(e)[:80]); continue

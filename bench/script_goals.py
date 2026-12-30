@@ -61,8 +61,8 @@ if __name__ == "__main__":
         full[r] = [i for i in items if (int(i["out"][5:-4])) // 2 == r]
         for k, ks in direction.GROUPS.items():
             why = drawl(k, ks, row, D)
-            if why and k not in own and all(row[j][4] for j in ks): own[k] = own_line(B, I, ks, row, old[f"ref/{row[ks[0]][1]}.wav"]); made.add(f"ref/own-{k}.wav")
-            if why and k in own: r == 0 and print(k, "also with the actor's own line:", why); b = next(i for i in full[r] if i["out"].startswith(f"{k:04d}-")); full[r].append(dict(b, ref=f"ref/own-{k}.wav", ref_text=own[k]["ref_text"], seed=3000 + r, out=f"{k:04d}-{20 + r}.wav")); old[f"ref/own-{k}.wav"] = own[k]
+            if (why or r == 0) and k not in own and all(row[j][4] for j in ks): own[k] = own_line(B, I, ks, row, old[f"ref/{row[ks[0]][1]}.wav"]); made.add(f"ref/own-{k}.wav")
+            if (why or r == 0) and k in own: r == 0 and print(k, "also with the actor's own line:", why or "one take, for a livelier melody"); b = next(i for i in full[r] if i["out"].startswith(f"{k:04d}-")); full[r].append(dict(b, ref=f"ref/own-{k}.wav", ref_text=own[k]["ref_text"], seed=3000 + r, out=f"{k:04d}-{20 + r}.wav")); old[f"ref/own-{k}.wav"] = own[k]
     items = [i for r in range(rounds) for i in full[r]]
     if sys.argv[1] == "manifest": (I / "ref").mkdir(parents=True, exist_ok=True); [shutil.copy(B / ("learn/full/vc-in" if "own-" in x else "out/night_in") / v["ref"], I / x) for x, v in old.items() if x not in made]; (I / "manifest.json").write_text(json.dumps(dict(items=items), ensure_ascii=False)); print(len(items), "takes,", round(sum(i["dur"] for i in items)), "s of speech")
     for i in items[:sum(2 if k in direction.OTHER else 1 for k in direction.GROUPS)]:

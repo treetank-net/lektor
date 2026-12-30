@@ -7,6 +7,7 @@ import numpy as np, soundfile as sf
 import direction, scene_full, scene_direct as X
 from scene_full import B, T
 from scene_night import GOLD, loudness
+from liveliness import live
 from script_goals import norm
 N = os.environ["NIGHT"]; D = X.D; O = B / f"out/{N}_scene"; W = B / f"out/{N}_out"; L = B / "listen/scenariusz"; soft = X.soft
 
@@ -57,6 +58,7 @@ def alike(k, take, A, Y):  # does the take speak the way the actor does: whisper
 
 
 def choose():
+    from clip_report import listen
     A, Y = [json.load(open(f)) if f.exists() else {} for f in (B / "learn/actor/style.json", D / "style.json")]
     said = {q["f"][:-4]: q for p in O.glob("words-*.jsonl") for q in map(json.loads, open(p))}; V = {}
     for f in sorted((D / "takes").glob("*.json")):
@@ -68,7 +70,9 @@ def choose():
     C = {}; I = D / "in"; I.mkdir(exist_ok=True); picks = json.load(open(B / "picks.json")) if (B / "picks.json").exists() else {}
     for k, c in V.items():
         best = max(said.get(v["take"], {}).get("said", 0) for v in c)
-        for v in c: s = said.get(v["take"], dict(said=0, heard="?")); v.update(said=s["said"], heard=s["heard"], score=round(v["total"] * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) * (.4 + .6 * v["tempo"][0]) * (.85 + .15 * (st if (st := alike(k, v["take"], A, Y)) is not None else .6)) - .05 * (v["who"] == "other"), 3), style=st)  # style weighs little: the measures are not proven by ear
+        for v in c: s = said.get(v["take"], dict(said=0, heard="?")); lv = live(v["file"]); v.update(said=s["said"], heard=s["heard"], live=lv, score=round(v["total"] * (.6 + .4 * (soft(lv, 4, 9) if lv is not None else .6)) * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) * (.4 + .6 * v["tempo"][0]) * (.85 + .15 * (st if (st := alike(k, v["take"], A, Y)) is not None else .6)) - .05 * (v["who"] == "other"), 3), style=st)  # style weighs little: the measures are not proven by ear; liveliness: without it the choice preferred the flat takes (middle 6.1 st against 7.6 of all, natural Polish 10.5)
+    listen(V, {k: [str(j) for j in direction.GROUPS[k]] for k in V})
+    for k, c in V.items():
         v = max([q for q in c if (p := (str(picks.get(str(k), "")) + "::").split(":"))[0] == q["take"] and p[1] in ("", q["who"]) and p[2] in ("", str(q["g"]))] or c, key=lambda q: q["score"]); own = max((q for q in c if q["g"] == 0), key=lambda q: q["score"]); v |= dict(clip=f"{v['take']}-{'raw' if v['g'] == 0 else v['who'] + '-' + str(v['g'])}", takes=len({q["take"] for q in c}), best_raw=own["score"]); C[k] = v
         f = I / f"{v['clip']}.wav"; f.exists() or __import__("shutil").copy(v["file"], f)
     json.dump(C, open(D / "choice.json", "w"), ensure_ascii=False, indent=1); miss = [k for k in direction.GROUPS if k not in C]; a = [x for v in C.values() for m, x in v["marks"].items() if "akcent" in m]

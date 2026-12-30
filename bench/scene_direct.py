@@ -44,6 +44,17 @@ def choose():
         x, sr = sf.read(next(q["file"] for c in V.values() for q in c if q["take"] == v["take"] and q["g"] == 0)); n = sr // 50; m = len(x) // n; e = 10 * np.log10((x[-m * n:].reshape(m, n) ** 2).mean(1) + 1e-12); ends[v["take"]] = soft(e[-2:].max() - e.max(), -10, -35)
     for c in V.values():
         for v in c: v["cleans"]["end"] = max(v["cleans"]["end"], round(ends[v["take"]], 2)); v["clean"] = min(v["cleans"].values()); v["total"] = round(v["fit"] * (.1 + .9 * v["clean"]) - .15 * v["change"] / 7, 3)
+    if os.environ.get("LISTEN"):  # as scene_script.choose since 2026-12-30: livelier takes first, and the best four of a line measured as they sound
+        from clip_report import listen; from liveliness import live; at, rows = {}, [(t[0], len(direction.split(t[5]))) for t in T]; row = {int(t[0]): j for j, t in enumerate(T)}
+        for k in text:
+            n, j, at[k] = len(direction.split(text[k])), row[k], []
+            while n > 0: at[k].append(rows[j][0]); n -= rows[j][1]; j += 1
+        W = {k: c for (w, k), c in V.items() if w == "llm"}
+        for c in W.values():
+            for v in c: v["live"] = lv = live(v["file"]); v["score"] = v["total"] * (.6 + .4 * (soft(lv, 4, 9) if lv is not None else .6))
+        listen(W, at)
+        for c in W.values():
+            for v in c: v["total"] = v["score"]
     C = {w: {k: max(v, key=lambda q: q["total"]) for (w_, k), v in V.items() if w_ == w} for w in ("llm", "plain")}; I = D / "in"; I.mkdir(exist_ok=True); names = {}
     for w, c in C.items():
         for k, v in c.items(): own = next(q for q in V[w, k] if q["take"] == v["take"] and q["g"] == 0); v["rise"] = [None if a is None or b is None else round(a - b) for a, b in zip(v["top"], own["top"])]; n = f"{v['take']}-raw" if v["g"] == 0 else f"{v['take']}-{w}-{v['g']}"; v["clip"] = n; names[n] = v["file"]

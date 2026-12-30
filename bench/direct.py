@@ -15,7 +15,8 @@ from command import plan as order_plan, reach, track
 from detect import describe
 from parselmouth.praat import call
 from repair_film import R, level, perform, swings
-D = B / os.environ.get("DIRECT", "learn/direct"); G = (0., .6, 1., 2., 3.); ONSET = float(os.environ.get("ONSET", 1.35)); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+D = B / os.environ.get("DIRECT", "learn/direct"); G = (0., .6, 1., 2., 3.); ONSET = float(os.environ.get("ONSET", 1.35)); SWELL = float(os.environ.get("SWELL", 1.3));  # SWELL: the generator's own melody moves less than an actress does (natural_size.py: 6 st against 9 to 10 in a sentence), so what no goal touches is widened
+soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
 
 
 def pulses(x):  # moments of the voice's vibrations. repair_own.pulses starts at 100 Hz (made for the actress): under it Johnny's voice (85-100 Hz) had no marks or marks of noise at 500 Hz, and the correction did nothing or halved the tone
@@ -102,7 +103,7 @@ def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead o
             X, Y, moved, gain, seg = [], [], [], [], []
             for p, d, mid in zip(P, goals, mids):
                 if hard: d = dict(d, lift=max(d["lift"], 4. + hard), long=max(d["long"], 1.3), loud=max(d["loud"], 1. + hard))
-                T = target(p, d); k, _ = p.of(d["main"]); hard_ = hard if d["kind"] == "say" and len(p.syl) > 1 else 0; low = lambda j: d["lift"] - (1. if j < k else 2.) - hard_  # how high another word may go
+                T = target(p, d); k, _ = p.of(d["main"]); sv = [st[(t >= E[q][0]) & (t <= E[q][1]) & (h > 0)] for q in p.q]; sv = [float(np.median(v)) for v in sv if len(v) > 3]; swell = float(np.clip(9. / max(np.ptp(sv), 1.), 1., d.get("swell", SWELL))) if len(sv) > 3 else 1.; hard_ = hard if d["kind"] == "say" and len(p.syl) > 1 else 0; low = lambda j: d["lift"] - (1. if j < k else 2.) - hard_  # how high another word may go
                 for j, (q, T_) in enumerate(zip(p.q, T)):
                     a, b = E[q]; v = (t >= a) & (t <= b) & (h > 0)
                     if hard_ and T_ is None and p.syl[j][0] != p.syl[k][0] and v.sum() >= 3:
@@ -111,7 +112,7 @@ def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead o
                     if isinstance(T_, tuple): X += list(t[v]); go = np.clip(mid + d["shift"] + T_[1] - np.median(st[v]), -7, 7) * g if v.any() else 0.; Y += list(st[v] + go); moved.append(abs(float(go))); continue
                     if d.get("melody") and j == len(T) - 1 and j != k and (el := melodies.PACK[d["melody"]].get("end_long", 1.)) > 1: seg.append((a, b, 1 + (el - 1) * g))
                     if T_ is None or v.sum() < 8:  # too short a voice to bend: it came out deeper, not higher ("czy", 6 frames)
-                        X += list(t[v]); Y += list(st[v] + g * d["shift"]); continue
+                        X += list(t[v]); Y += list(st[v] + g * (d["shift"] + np.clip((swell - 1) * (st[v] - mid), -3, 3))); continue
                     s = np.linspace(a, b, 7); own = np.interp(s, t[v], np.convolve(np.pad(st[v], 2, "edge"), np.ones(5) / 5, "valid")); want = mid + d["shift"] + np.interp(np.linspace(0, 1, 7), np.linspace(0, 1, len(T_)) if len(T_) > 1 else [.5], T_); go = np.clip(want - own, -7, 7) * g; X += list(s); Y += list(own + go); moved.append(float(abs(go).mean()))
                     if j == k and d["long"] > 1 and b - a > .04: seg.append((a, b, 1 + (min(max(d["long"], min(.12 + .02 * hard_, 2. * (b - a)) / (b - a)) if hard_ else d["long"], max(1., .3 / (b - a))) - 1) * g))  # no vowel over .3 s by our hand
                     if j == k and (on := d.get("onset", ONSET)) > 1 and (c := opening(S, E, q)): seg.append((*c, min(1 + (on - 1) * g + .1 * hard, max(1., .24 / (c[1] - c[0])))))

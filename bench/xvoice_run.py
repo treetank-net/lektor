@@ -45,6 +45,8 @@ from omegaconf import OmegaConf  # noqa: E402
 from x_voice.infer import utils_infer as U  # noqa: E402
 from x_voice.model import DiT  # noqa: E402
 U.detect_segment_lang = lambda text, fallback: fallback  # languages are given, no guessing
+U.chunk_text_by_chars = lambda text, max_chars=0: [text]  # one line = one piece: with a sample near 22 s it cut the line into scraps and gave each the whole ordered length (found 2026-12-31)
+U.chunk_text_by_units = lambda text, lang, max_units=0: [text]
 
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)

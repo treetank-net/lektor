@@ -1,5 +1,5 @@
 """The scene made from the screenwriter's script (script_goals.py), nobody in between: choose the takes, put them into the film, page listen/scenariusz.
-Usage (venv/od, from bench/, with SCRIPT, NIGHT, DIRECT set; from_script.sh sets them and runs all steps): scene_script.py words BENCH N K | judge BENCH N K | choose BENCH | page BENCH
+Usage (venv/od, from bench/, with SCRIPT, NIGHT, DIRECT set; from_script.sh sets them and runs all steps): scene_script.py trim BENCH | words BENCH N K | judge BENCH N K | choose BENCH | page BENCH
 choose: every take in every version (untouched / corrected, first way / second way of the script). total of scene_direct.again, times how well whisper understood the take (against the line's best take), minus .05 for the second way. A version whose complaint is a sure one loses by its marks, not by a rule. learn/script/run/choice.json keeps the reasons."""
 import html, json, os, subprocess, sys
 from pathlib import Path
@@ -14,6 +14,17 @@ N = os.environ["NIGHT"]; D = X.D; O = B / f"out/{N}_scene"; W = B / f"out/{N}_ou
 def files(): return [f for f in sorted(W.glob("*.wav")) if abs(sf.read(f)[0]).max() > .02]
 
 
+def trim():  # out/NAME_raw -> out/NAME_out: silence off both ends. With spare time the generator ends with a hiss 45 dB down or a lone click after a pause, which looked like a cut end ("Nie.", found 2026-12-30)
+    W.mkdir(parents=True, exist_ok=True)
+    for f in sorted((B / f"out/{N}_raw").glob("*.wav")):
+        if (W / f.name).exists(): continue
+        x, r = sf.read(f); h = r // 100; e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); v = np.flatnonzero(e > e.max() - 35)
+        if abs(x).max() < .02 or not len(v): continue
+        g = np.flatnonzero(np.diff(v) > 30)  # the last pause over .3 s
+        if len(g) and v[-1] - v[g[-1] + 1] < 20 and v[-1] >= len(e) - 6: v = v[:g[-1] + 1]
+        sf.write(W / f.name, x[max(v[0] - 5, 0) * h:(v[-1] + 16) * h], r, subtype="FLOAT")
+
+
 def words():
     n, k = map(int, sys.argv[3:5]); O.mkdir(parents=True, exist_ok=True); o = O / f"words-{n}.jsonl"; have = {json.loads(q)["f"] for p in O.glob("words-*.jsonl") for q in open(p)}; F = [str(f) for f in files() if f.name not in have][n::k]
     if F: r = subprocess.run([sys.executable, "night_scene.py", "x", str(B), "words", *F], capture_output=True, text=True); print(r.stderr[-300:]); open(o, "a").write(r.stdout)
@@ -21,7 +32,10 @@ def words():
 
 def judge():
     n, k = map(int, sys.argv[3:5]); [(O / d).mkdir(parents=True, exist_ok=True) for d in ("tmp", "judged")]
-    for f in [f for f in files() if not (O / f"judged/{f.stem}.json").exists()][n::k]: r = subprocess.run([sys.executable, "night_scene.py", "x", str(B), "judge", str(f)], capture_output=True, text=True); r.returncode and print("judge failed", f.name, r.stderr[-200:])
+    import night_scene, traceback
+    for f in [f for f in files() if len(direction.LLM[int(f.name[:4])]) > 1 and not (O / f"judged/{f.stem}.json").exists()][n::k]:  # one process for all: loading the libraries took longer than the work
+        try: night_scene.judge(f)
+        except Exception as e: print("judge failed", f.name, repr(e)[:200], traceback.format_exc().splitlines()[-3][:160], flush=True)
 
 
 def choose():
@@ -30,16 +44,20 @@ def choose():
         t = json.load(open(f)); k = t["key"]; x, r = sf.read(next(q["file"] for q in t["versions"] if q["g"] == 0)); n = r // 50; m = len(x) // n; e = 10 * np.log10((x[-m * n:].reshape(m, n) ** 2).mean(1) + 1e-12); end = soft(e[-2:].max() - e.max(), -10, -35)
         if len(direction.LLM[k]) > 1 and not (O / f"judged/{t['take']}.json").exists(): print("no cuts, take left out:", t["take"]); continue
         for v in t["versions"]: v["cleans"]["end"] = max(v["cleans"]["end"], round(end, 2)); v["clean"] = min(v["cleans"].values()); V.setdefault(k, []).append(X.again(v, (direction.LLM if v["who"] == "llm" else direction.OTHER)[k], direction.FULL[k]) | dict(take=t["take"]))
-    C = {}; I = D / "in"; I.mkdir(exist_ok=True)
+    C = {}; I = D / "in"; I.mkdir(exist_ok=True); picks = json.load(open(B / "picks.json")) if (B / "picks.json").exists() else {}
     for k, c in V.items():
         best = max(said.get(v["take"], {}).get("said", 0) for v in c)
         for v in c: s = said.get(v["take"], dict(said=0, heard="?")); v.update(said=s["said"], heard=s["heard"], score=round(v["total"] * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) - .05 * (v["who"] == "other"), 3))
-        v = max(c, key=lambda q: q["score"]); own = max((q for q in c if q["g"] == 0), key=lambda q: q["score"]); v |= dict(clip=f"{v['take']}-{'raw' if v['g'] == 0 else v['who'] + '-' + str(v['g'])}", takes=len({q["take"] for q in c}), best_raw=own["score"]); C[k] = v
+        v = max([q for q in c if q["take"] == picks.get(str(k))] or c, key=lambda q: q["score"]); own = max((q for q in c if q["g"] == 0), key=lambda q: q["score"]); v |= dict(clip=f"{v['take']}-{'raw' if v['g'] == 0 else v['who'] + '-' + str(v['g'])}", takes=len({q["take"] for q in c}), best_raw=own["score"]); C[k] = v
         f = I / f"{v['clip']}.wav"; f.exists() or __import__("shutil").copy(v["file"], f)
     json.dump(C, open(D / "choice.json", "w"), ensure_ascii=False, indent=1); miss = [k for k in direction.GROUPS if k not in C]; a = [x for v in C.values() for m, x in v["marks"].items() if "akcent" in m]
     print("groups", len(C), "missing", miss, "| second way taken:", [k for k, v in C.items() if v["who"] == "other"], "| untouched:", [k for k, v in C.items() if v["g"] == 0], "| stress complaints", sum(x < .5 for x in a), "of", len(a), "| score: best raw %.2f -> chosen %.2f" % (np.mean([v["best_raw"] for v in C.values()]), np.mean([v["score"] for v in C.values()])))
     for k, v in C.items():
         if v["score"] < .5: print(k, v["clip"], v["score"], {m: x for m, x in v["marks"].items() if x < .5}, {m: x for m, x in v["cleans"].items() if x < .5}, v["said"], v["heard"])
+
+
+def place():  # the cleaned clips at their moments, for fit_scene.py
+    X.place("llm", {int(k): v for k, v in json.load(open(D / "choice.json")).items()})
 
 
 def page():

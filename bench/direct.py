@@ -131,7 +131,11 @@ def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead o
 
 
 def takes():
-    if os.environ.get("SCRIPT"): return [(f, int(f.name[:4]), direction.FULL[int(f.name[:4])]) for f in sorted((B / f"out/{os.environ['NIGHT']}_out").glob("*.wav")) if abs(sf.read(f)[0]).max() > .02]
+    if os.environ.get("SCRIPT"):  # only takes in which whisper understood the words as well as in the line's best take, at most eight a line
+        N = os.environ["NIGHT"]; said = {q["f"]: q["said"] for p in (B / f"out/{N}_scene").glob("words-*.jsonl") for q in map(json.loads, open(p))}; by = {}
+        for f in sorted((B / f"out/{N}_out").glob("*.wav")):
+            if f.name in said: by.setdefault(int(f.name[:4]), []).append(f)
+        return [(f, k, direction.FULL[k]) for k, v in by.items() for f in sorted([f for f in v if said[f.name] >= max(said[q.name] for q in v) - .1], key=lambda f: -said[f.name])[:8]]
     T = {int(i["out"][:4]): i["text"] for i in json.load(open(B / "out/night_in/manifest.json"))["items"]}; o = [(f, int(f.name[:4]), T[int(f.name[:4])]) for f in sorted((B / "out/night_out").glob("*.wav")) if abs(sf.read(f)[0]).max() > .02]
     return o + [(f, 6, "Cóż, gdyby cię to naprawdę wkurzało, to byś tego nie robił.") for f in sorted((B / "learn/one/vc-out").glob("0006-*.wav"))] + [(f, 13, "Nie.") for f in sorted((B / "learn/one/vc-out").glob("0013-*.wav")) if abs(sf.read(f)[0]).max() > .02]
 

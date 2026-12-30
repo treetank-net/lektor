@@ -5,17 +5,19 @@ weight of a word = height over the line's middle / 3 + loudness / 6 + (length ra
 import json, re, subprocess, sys
 from pathlib import Path
 import numpy as np
+import project
 B = Path(sys.argv[2]).expanduser(); O = B / "learn/actor"; V = B / "out/laptop-demucs/htdemucs/dialogue-2m-8m/vocals.wav"
 
 
 def lines():
+    if project.lines(B): return project.lines(B)
     s = (Path(__file__).parent / "scene_full.py").read_text(); i = s.index("T = ["); return eval(s[i + 4:s.index("\n]", i) + 2])
 
 
 def words():
     from faster_whisper import WhisperModel
     x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(V), "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32); M = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4); L = lines(); o = {l[0]: [] for l in L}
-    seg, _ = M.transcribe(x[:int((L[-1][3] + 1) * 16000)], language="en", word_timestamps=True, beam_size=2, condition_on_previous_text=False, initial_prompt="Johnny, Barbra, a cemetery.")  # one pass: a pass per line costs a 30 s window each
+    seg, _ = M.transcribe(x[:int((L[-1][3] + 1) * 16000)], language="en", word_timestamps=True, beam_size=2, condition_on_previous_text=False, initial_prompt=project.conf(B)["names"] or None)  # one pass: a pass per line costs a 30 s window each
     for z in seg:
         for w in z.words:
             c = (w.start + w.end) / 2; l = min(L, key=lambda l: max(l[2] - c, c - l[3], 0)); max(l[2] - c, c - l[3], 0) < .3 and o[l[0]].append((w.word.strip(), round(w.start, 2), round(w.end, 2), round(w.probability, 2)))

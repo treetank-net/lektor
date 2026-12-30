@@ -3,9 +3,9 @@
 # takes = measure and correct only. CPU here: two slow cores. Cleaning runs on the GPU of jmpc under night_guard.py, not while a film is playing.
 set -e; B=$HOME/.cache/lektor-bench; PY=$B/venv/od/bin/python; cd "$(dirname "$0")"
 export SCRIPT=${SCRIPT:-$B/learn/script/script.json} NIGHT=$1 DIRECT=learn/$1-run OMP_NUM_THREADS=1; R="nice -n 19 taskset -c 10-11 timeout 7000"; D=$B/$DIRECT; mkdir -p $D/takes $D/clean
-rsync -a jmpc:.cache/lektor-bench/out/$1_out/ $B/out/$1_out/
-for i in 0 1; do $R $PY scene_script.py judge $B $i 2 & done; wait
-$R $PY scene_script.py words $B 0 1
+rsync -a jmpc:.cache/lektor-bench/out/$1_out/ $B/out/$1_raw/
+$R $PY scene_script.py trim $B
+for i in 0 1; do ($R $PY scene_script.py words $B $i 2; $R $PY scene_script.py judge $B $i 2) & done; wait
 for i in 0 1; do $R $PY direct.py x $B all $i 2 & done; wait
 $R $PY scene_script.py choose $B
 [ "$2" = all ] || exit 0

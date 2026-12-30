@@ -75,6 +75,8 @@ T = [
  ("59", "S1", 263.4, 265.6, "Here he comes now. I'm getting out of here.", "Idzie. Spadam stąd."),
  ("60", "S0", 265.8, 266.3, "Johnny!", "Dżoni!"),
 ]
+import project  # noqa: E402
+T = project.lines(B) or T  # a project folder brings its own lines
 if os.environ.get("SCRIPT"):  # the screenwriter's script instead of the texts above
     import direction, script_goals
     script_goals.use(T, direction)

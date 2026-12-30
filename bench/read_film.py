@@ -1,0 +1,69 @@
+"""Stage "read" of a project: who says what and when, and a voice sample for everybody. No hand, no LLM. Usage: (venv/od, from bench/) x PROJECT hear | lines
+hear: whisper over the separated voices -> learn/read/words.json
+lines: subtitles laid over the heard words (a cue starts and ends where its words were heard, else the subtitle's own time), a voice print per cue, cues grouped by voice, cues of one sentence and one voice joined -> lines.json, out/night_in/ref/WHO.wav + manifest (samples: up to 10 s of the clearest lines of each voice), people in project.json (man / woman guessed from the pitch only)
+Voices nearer than SAME are one person. A cue under .8 s is too short for a print: it goes to the nearest group if that is clear, else to the speaker before it when it follows at once."""
+import json, re, subprocess, sys
+from difflib import SequenceMatcher
+from pathlib import Path
+import numpy as np
+B = Path(sys.argv[2]).expanduser(); O = B / "learn/read"; S = B / "out/laptop-demucs/htdemucs/dialogue-2m-8m"; SAME = .42; SR = 24000
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "proto")); from project import conf  # noqa: E402
+norm = lambda t: [w for w in re.sub(r"[^\w' ]", " ", t.lower()).split() if w]
+
+
+def wav(p, r): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", str(r), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32)
+
+
+def hear():
+    from faster_whisper import WhisperModel
+    O.mkdir(parents=True, exist_ok=True); m = WhisperModel(str(B / "models/whisper-small"), device="cpu", compute_type="int8", cpu_threads=2)
+    json.dump([(w.word.strip(), round(w.start, 2), round(w.end, 2), round(w.probability, 2)) for s in m.transcribe(wav(S / "vocals.wav", 16000), language=conf(B).get("lang", "en"), word_timestamps=True, beam_size=2, condition_on_previous_text=False, initial_prompt=conf(B)["names"] or None)[0] for w in s.words], open(O / "words.json", "w"))
+
+
+def cues():
+    from lektor import parse_subs
+    C = [dict(a=c["start"], b=c["end"], text=c["text"], name=c.get("label")) for c in parse_subs(str(B / "subs.srt")) if re.search(r"\w", c["text"])]; W = json.load(open(O / "words.json")); hw = [(norm(w[0]) or [""])[0] for w in W]; cw = [(q, i) for i, c in enumerate(C) for q in norm(c["text"])]; hit = {i: [] for i in range(len(C))}
+    for x, y, n in SequenceMatcher(None, [q for q, _ in cw], hw, autojunk=False).get_matching_blocks():
+        for k in range(n):
+            i = cw[x + k][1]; w = W[y + k]
+            if C[i]["a"] - 1.5 < (w[1] + w[2]) / 2 < C[i]["b"] + 1.5: hit[i].append((*w, x + k - next(j for j, q in enumerate(cw) if q[1] == i)))
+    for i, c in enumerate(C):  # the first heard word may be the third of the cue: go back by the words missed
+        n = len(norm(c["text"])); h = hit[i]; c["seen"] = len(h) / n; c["sure"] = float(np.mean([w[3] for w in h])) if h else 0.
+        if len(h) >= max(1, n * .4): per = (h[-1][2] - h[0][1]) / max(h[-1][4] - h[0][4] + 1, 1); c["a"], c["b"] = max(h[0][1] - per * h[0][4], c["a"] - .6), min(h[-1][2] + per * (n - 1 - h[-1][4]), c["b"] + .8)
+    for p, q in zip(C, C[1:]):
+        if q["a"] < p["b"]: m = (q["a"] + p["b"]) / 2; p["b"] = q["a"] = max(m, p["a"] + .2)
+    return C
+
+
+def lines():
+    import parselmouth, soundfile as sf; from spk_sim import Spk
+    C = cues(); K = Spk(B); v, g = wav(S / "vocals.wav", SR), wav(S / "no_vocals.wav", SR); cut = lambda x, c: x[int(max(c["a"] - .03, 0) * SR):int((c["b"] + .05) * SR)]; unit = lambda e: np.asarray(e) / np.linalg.norm(e)
+    for c in C: y = cut(v, c); c["e"] = unit(K.emb(y, SR)); h = parselmouth.Sound(y.astype(float), float(SR)).to_pitch_ac(time_step=.01, pitch_floor=65., pitch_ceiling=500.).selected_array["frequency"]; h = h[h > 0]; c["f0"] = float(np.median(h)) if len(h) > 10 else None; c["clear"] = float(10 * np.log10(np.mean(y ** 2) / (np.mean(cut(g, c) ** 2) + 1e-9) + 1e-9)); c["d"] = c["b"] - c["a"]
+    long = [i for i, c in enumerate(C) if c["d"] >= .8]; G = [[i] for i in long]; M = lambda p: unit(np.sum([C[i]["e"] * C[i]["d"] for i in p], 0))
+    while len(G) > 1:  # average linkage, the closest two groups first
+        s, a, b = max((float(np.mean([C[i]["e"] @ C[j]["e"] for i in p for j in q])), x, y) for x, p in enumerate(G) for y, q in enumerate(G) if x < y)
+        if s < SAME: break
+        G[a] += G.pop(b)
+    big = [p for p in G if sum(C[i]["d"] for i in p) >= 4] or G[:1]; big.sort(key=lambda p: min(p)); cen = [M(p) for p in big]
+    for i, c in enumerate(C):
+        o = np.array([c["e"] @ z for z in cen]); k = int(o.argmax()); r = np.sort(o)[::-1]; c["who"] = k; c["gap"] = float(r[0] - r[1]) if len(r) > 1 else 1.
+        if c["d"] < .8 and c["gap"] < .1 and i and c["a"] - C[i - 1]["b"] < .3: c["who"] = C[i - 1]["who"]
+    L = []
+    for c in C:
+        p = L[-1] if L else None
+        if p and p["who"] == c["who"] and c["a"] - p["b"] < .6 and not re.search(r"[.?!]\W*$", p["text"]) and c["b"] - p["a"] < 9: p["text"] += " " + c["text"]; p["b"] = c["b"]; p["part"].append(c)
+        else: L.append(dict(who=c["who"], a=c["a"], b=c["b"], text=c["text"], part=[c]))
+    ref, people, I = B / "out/night_in/ref", {}, []; ref.mkdir(parents=True, exist_ok=True)
+    for k in range(len(big)):
+        o = sorted([c for c in C if c["who"] == k and c["d"] >= 1. and c["seen"] >= .8], key=lambda c: -(min(c["clear"], 15) / 15 + c["sure"] + min(c["gap"], .3) * 2 + min(c["d"], 3) / 6)) or sorted([c for c in C if c["who"] == k], key=lambda c: -c["d"]); use, n = [], 0.
+        for c in o:
+            if n + c["d"] > 10 and n > 4: break
+            use.append(c); n += c["d"]
+        use.sort(key=lambda c: c["a"]); x = np.concatenate([q for c in use for q in (cut(v, c) * (.08 / (np.sqrt(np.mean(cut(v, c) ** 2)) + 1e-9)), np.zeros(int(.25 * SR)))][:-1]); sf.write(ref / f"S{k}.wav", .9 * x / abs(x).max(), SR); f0 = float(np.median([c["f0"] for c in C if c["who"] == k and c["f0"]] or [0])); n_ = sorted({c["name"] for c in C if c["who"] == k and c["name"]}); people[f"S{k}"] = (n_[0] + ", " if n_ else "") + f"{'woman or child' if f0 > 175 else 'man'}, usual voice {f0:.0f} Hz"
+        I.append(dict(ref=f"ref/S{k}.wav", ref_text=" ".join(c["text"] for c in use), ref_lang="en", out=f"S{k}", seed=0)); print(f"S{k}", people[f"S{k}"], "cues", sum(c["who"] == k for c in C), "sample %.1f s:" % n, I[-1]["ref_text"])
+    json.dump(dict(items=I), open(B / "out/night_in/manifest.json", "w")); P = json.load(open(B / "project.json")); P["people"] = people | P.get("people_by_hand", {}); json.dump(P, open(B / "project.json", "w"), ensure_ascii=False, indent=1)
+    json.dump([[str(i), f"S{l['who']}", round(l["a"], 2), round(l["b"], 2), l["text"], ""] for i, l in enumerate(L)], open(B / "lines.json", "w"), ensure_ascii=False, indent=0); json.dump([{q: (round(float(c[q]), 2) if isinstance(c[q], float) else c[q]) for q in ("a", "b", "who", "gap", "seen", "sure", "clear", "f0", "text")} for c in C], open(O / "cues.json", "w"), ensure_ascii=False, indent=0)
+    print(len(C), "cues ->", len(L), "lines; small voices left out:", [[C[i]["text"][:40] for i in p] for p in G if p not in big])
+
+
+if __name__ == "__main__": globals()[sys.argv[3]]()

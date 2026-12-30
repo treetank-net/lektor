@@ -59,7 +59,7 @@ def choose():
 
 
 def place(w, c):
-    P = D / f"pick-{w}"; P.mkdir(exist_ok=True); gold = json.load(open(B / "learn/hand/acc/times.json")); when, end, row = {}, 0., {int(t[0]): j for j, t in enumerate(T)}
+    P = D / f"pick-{w}"; P.mkdir(exist_ok=True); gold = json.load(open(B / "learn/hand/acc/times.json")) if (B / "learn/hand/acc/times.json").exists() else {t[0]: dict(loud=[t[2], t[3]]) for t in T}; when, end, row = {}, 0., {int(t[0]): j for j, t in enumerate(T)}
     for k in sorted(c):
         v = c[k]; x, r = sf.read(D / f"clean/{v['clip']}.wav"); e = np.convolve(x ** 2, np.ones(r // 50), "same"); at = [0]
         if v["cuts"]:  # the pause found on the raw take (night_scene.judge), carried over to the corrected clip

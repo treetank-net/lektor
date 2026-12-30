@@ -6,13 +6,14 @@ import json, re, subprocess, sys
 from pathlib import Path
 from actor_read import lines
 from melodies import PACK
-B = Path(sys.argv[2]).expanduser(); O = B / "learn/script"; T0 = 12.; WHO = dict(S0="Barbra (woman, about 20)", S1="Johnny (man, about 25, her brother)", R="a radio announcer"); FORMS = dict(statement="", wh_question="asks with who/what/which/how", yesno_question="", rhetorical="a question which wants no answer", doubt="wonders aloud", echo="repeats what was heard, asks to confirm", order="", call="a name or a shout", exclamation="", unfinished="goes on or is broken off")
+from project import conf
+B = Path(sys.argv[2]).expanduser(); O = B / "learn/script"; C = conf(B); T0 = C["t0"]; WHO = {k: f"{k}: {v}" if v.startswith(("man,", "woman")) else v for k, v in C["people"].items()}; FORMS = dict(statement="", wh_question="asks with who/what/which/how", yesno_question="", rhetorical="a question which wants no answer", doubt="wonders aloud", echo="repeats what was heard, asks to confirm", order="", call="a name or a shout", exclamation="", unfinished="goes on or is broken off")
 WEAK = "się cię mi ci go mu jest są i a w z na do że to".split()
 EMO = "neutral amused ironic irritated angry sad tired tender scared alarmed curious bored excited solemn".split(); syl = lambda t: len(re.findall(r"[aeiouyąęó]", re.sub(r"i(?=[aeouyąęó])", "", t.lower()))); words = lambda t: re.sub(r"[^\w ]", " ", t.lower()).split()
 
 
 def brief():
-    O.mkdir(parents=True, exist_ok=True); (O / "f").mkdir(exist_ok=True); L = lines(); A = json.load(open(B / "learn/actor/lines.json")); film = B / "learn/hand/mix/acc/obraz.mp4"; out = []
+    O.mkdir(parents=True, exist_ok=True); (O / "f").mkdir(exist_ok=True); L = lines(); A = json.load(open(B / "learn/actor/lines.json")); film = B / C["film"]; out = []
     for j in range(0, len(L), 14):
         P, tile = [], []
         for r, l in enumerate(L[j:j + 14]):
@@ -26,7 +27,7 @@ def brief():
     pack = "\n".join(f"- {n}: {p['when']}" for n, p in PACK.items())
     (O / "brief.md").write_text(f"""You are the translator AND the dubbing director of a film scene. Write the Polish dubbing script, with a note for every sentence on how it is to be said. A speech program will carry the notes out.
 
-Scene: "Night of the Living Dead" (1968), the opening: a brother and a sister drive to a cemetery and look for their father's grave. First open the frames: {', '.join(f'sheet{i}.jpg' for i in range((len(L) + 13) // 14))} (three frames per line: beginning, middle, end; the number is the line's). See who is speaking, to whom, how close, what they do. If a line is said off screen, say so.
+Scene: {C["title"]}. {C["about"]} First open the frames: {', '.join(f'sheet{i}.jpg' for i in range((len(L) + 13) // 14))} (three frames per line: beginning, middle, end; the number is the line's). See who is speaking, to whom, how close, what they do. Who speaks was found by a program from the voices (S0, S1 ... = one voice each): when the frames, the names or the sense of the talk show it is wrong for a line, give the right one in "who". If a line is said off screen, say so.
 
 "actor" = measured on the original voice, for every word: (height in semitones against the middle of the line, loudness in dB against the loudest word, length against the line's tempo). Numbers can be wrong where music plays (a lone +10 or more is suspect). Use them to find WHICH word the actor stresses and how strongly, the ending, the pauses, the mood. Do not copy the English melody: Polish stresses other syllables and has its own endings. Move the stress onto the Polish word with the same meaning, unless Polish wants another one.
 
@@ -35,10 +36,10 @@ Scene: "Night of the Living Dead" (1968), the opening: a brother and a sister dr
 Melodies you can order, by name (nothing else exists):
 {pack}
 
-Rules: natural spoken Polish of today, short, as a person would say it, meaning and jokes kept, the whole scene consistent; each line answers the one before it. Names for speech: Dżoni, Barbara (vocative Barbaro). A rhetorical, doubtful or echoed question is not an ordinary question: choose its melody by what the speaker wants. You are the last person to decide: nobody corrects the script after you, a program only makes several recordings and picks the one nearest to your notes. So check each decision against the picture, the actor and the lines around it. "sure" is honest: below 0.7 give "other", the second best way, and both will be recorded. "main" is ONE word. Do not give every line a strong emotion; plain lines are plain. If something is needed that the melodies cannot give (whisper, laughter, crying, a changed voice), write it in "cannot".
+Rules: natural spoken Polish of today, short, as a person would say it, meaning and jokes kept, the whole scene consistent; each line answers the one before it. Spell foreign names so that a Polish speech program says them right (Johnny = Dżoni, Cooper = Kuper), and inflect them. A rhetorical, doubtful or echoed question is not an ordinary question: choose its melody by what the speaker wants. You are the last person to decide: nobody corrects the script after you, a program only makes several recordings and picks the one nearest to your notes. So check each decision against the picture, the actor and the lines around it. "sure" is honest: below 0.7 give "other", the second best way, and both will be recorded. "main" is ONE word. Do not give every line a strong emotion; plain lines are plain. If something is needed that the melodies cannot give (whisper, laughter, crying, a changed voice), write it in "cannot".
 
 Answer with ONLY a JSON object:
-{{"scene": "2-3 sentences: the situation and how the mood changes", "people": {{"Barbra": "..", "Johnny": ".."}}, "lines": {{"<line number>": {{"seen": "what the frames show, short", "to": "to whom", "heard": "corrected English, or empty", "emotion": "one of: {" ".join(EMO)}", "detected": "agree|corrected|no basis", "sentences": [{{"pl": "one Polish sentence with punctuation", "form": "one of: {" ".join(FORMS)}", "melody": "name", "main": "the stressed word exactly as in pl, lower case", "strength": 0.6-1.4, "tempo": "slow|normal|fast", "loud": -4..4, "pause": seconds of pause after it, "cannot": "", "sure": 0-1, "other": {{"melody": "name", "main": "word"}} or null, "take": "what to listen for when choosing among several recordings", "why": "few words"}}]}}}}}}
+{{"scene": "2-3 sentences: the situation and how the mood changes", "people": {{{", ".join(f'"{k}": "who this is"' for k in WHO)}}}, "lines": {{"<line number>": {{"seen": "what the frames show, short", "to": "to whom", "who": "only if the given speaker is wrong: the right one, {"|".join(WHO)}", "heard": "corrected English, or empty", "emotion": "one of: {" ".join(EMO)}", "detected": "agree|corrected|no basis", "sentences": [{{"pl": "one Polish sentence with punctuation", "form": "one of: {" ".join(FORMS)}", "melody": "name", "main": "the stressed word exactly as in pl, lower case", "strength": 0.6-1.4, "tempo": "slow|normal|fast", "loud": -4..4, "pause": seconds of pause after it, "cannot": "", "sure": 0-1, "other": {{"melody": "name", "main": "word"}} or null, "take": "what to listen for when choosing among several recordings", "why": "few words"}}]}}}}}}
 All {len(L)} lines, in order.
 
 ## Lines
@@ -63,6 +64,7 @@ def check():
                 if m == "nie" and n and syl(n[0]) > 1: bad.append((l[0], f"{name} is 'nie' before a verb of two or more syllables: Polish stresses the verb there", q["pl"]))
                 if m in WEAK and len(w) > 2: bad.append((l[0], f"{name} is a word Polish leaves unstressed", m, q["pl"]))
             if (q.get("other") or {}).get("melody", "plain") not in PACK: bad.append((l[0], "no such melody in other", q["other"]["melody"]))
+        if x.get("who") and x["who"] not in WHO: x.pop("who")
         if x.get("emotion") not in EMO: bad.append((l[0], "no such emotion", x.get("emotion")))
         n = sum(syl(q["pl"]) for q in x["sentences"]); d = l[3] - l[2]; n / d > 7 and (long.append((l[0], f"{n} syl in {d:.1f} s")), bad.append((l[0], f"too long: {n} syllables in {d:.1f} s, make it shorter")))
     print("faults", bad, "\ntoo fast (>7 syl/s of the actor's time)", long, "\nmelodies", dict(sorted(use.items(), key=lambda t: -t[1]))); return D, bad

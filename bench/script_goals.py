@@ -33,6 +33,7 @@ def load(T, path=None):  # -> texts per line, groups {first key: [keys]}, text p
 
 
 def use(T, D):  # T = scene_full.T, D = the module direction: both changed in place
+    said = json.load(open(os.environ["SCRIPT"]))["lines"]; T[:] = [(t[0], said[t[0]].get("who") or t[1], *t[2:]) for t in T]  # the screenwriter may correct who speaks
     text, G, full, goals, other, piece = load(T); T[:] = [(*t[:5], text[t[0]]) for t in T]; D.LLM.clear(); D.LLM.update(goals); D.OTHER = other; D.GROUPS, D.FULL = G, full; plain = D.split; D.split = lambda t: piece.get(t) or plain(t)
 
 
@@ -43,7 +44,7 @@ if __name__ == "__main__":
         for k, ks in direction.GROUPS.items():
             t = direction.FULL[k]; a, b = row[ks[0]], row[ks[-1]]; n = len(words(t)); slow = sum({"slow": 1.1, "fast": .92}.get(s["tempo"], 1) for j in ks for s in D[j]["sentences"]) / sum(len(D[j]["sentences"]) for j in ks); dur = max((b[3] - a[2]) * slow, syl(t) / 6.2) + .4; dur = max(dur, 1.7 if n < 3 else 1.3); ref = old[f"ref/{a[1]}.wav"]
             for v in range(2 if k in direction.OTHER else 1): items.append(dict(ref=ref["ref"], ref_text=ref["ref_text"], ref_lang=ref["ref_lang"], text=t, dur=round(dur * (1, 1.08, .95, 1.12)[(r + v) % 4] if n > 2 else dur + .15 * r, 2), seed=2000 + 10 * r + v, out=f"{k:04d}-{2 * r + v}.wav"))
-    own = {int(i["out"][:4]): i for i in json.load(open(B / "learn/full/vc-in/manifest.json"))["items"] if i["seed"] == 0}; full = {}  # played lines (scare, tease): extra takes whose sample ends with the ACTOR'S OWN line, so the model copies his acting (rule 2 and 5 of notes/recipe.md; the price: the voice may drift, therefore only here)
+    own = {int(i["out"][:4]): i for i in (json.load(open(B / "learn/full/vc-in/manifest.json"))["items"] if (B / "learn/full/vc-in/manifest.json").exists() else []) if i["seed"] == 0}; full = {}  # played lines (scare, tease): extra takes whose sample ends with the ACTOR'S OWN line, so the model copies his acting (rule 2 and 5 of notes/recipe.md; the price: the voice may drift, therefore only here)
     for r in range(rounds):
         full[r] = [i for i in items if (int(i["out"][5:-4])) // 2 == r]
         for k, ks in direction.GROUPS.items():

@@ -12,7 +12,7 @@ def uneven(x):
         best = 0; 
         for T in range(int(.0018 * r), int(.010 * r)):
             n = max(T, 48); a, b = y[max(c - n, 0):c], y[max(c - n, 0) + T:c + T]; m = min(len(a), len(b))
-            if m >= 40: a, b = a[:m], b[:m]; best = max(best, (a * b).sum() / np.sqrt((a ** 2).sum() * (b ** 2).sum() + 1e-9))
+            if m >= 40: a, b = a[:m], b[:m]; best = max(best, (a @ b) / ((a @ a) * (b @ b) + 1e-9) ** .5)
         out.append(100 * (1 - best)); w = y[max(c - 60, 0):c + 60]; e.append(10 * np.log10((w ** 2).mean() + 1e-9))
     return np.array(out), np.array(e)
 def vowels(x, text):

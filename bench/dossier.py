@@ -63,7 +63,8 @@ def build():
         if f and not f.get("silent"):
             if f.get("room", [0])[0]: add("the original has a room", f"room added: {f['room'][0]} s, direct sound {f['room'][1]} dB over it", "done", "voice room=[s,dB]")
             if f.get("drive"): add("the original is squeezed (film sound track)", f"limited softly, {f['drive']}", "done", "voice strength=")
-            if f.get("rough"): add("the original voice is rougher than ours", f"roughness {f['rough']}", "done", "voice strength=")
+            if f.get("rough"): add("the original voice is rougher than ours", f"roughness {f['rough']} added, on order", "done", "voice rough=0")
+            elif f.get("rough_wanted"): add("the original voice is rougher than ours (or music was read as roughness)", "not added: it is heard as static", "left", f"voice rough={min(f['rough_wanted'], .1)}, for a radio or a telephone")
             add(f"the actor's line stands at {f.get('film')} dB, {f.get('was_over_back')} dB over the background", f"ours set to {f.get('level')} dB" + (f" (+{f['help']} dB because the background covered it)" if f.get("help") else ""), "done", "voice gain=")
             late = f.get("at", a) - a
             if late > .15: add(f"the line before it is longer than the actor's", f"starts {late:.2f} s late", "left", "set a shorter pl= for the line before, or voice shift=")

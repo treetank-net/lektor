@@ -15,7 +15,7 @@ Background: outside speech the original sound itself; under speech the separated
 
 --over: JSON {"21": {"strength": 1.5, "gain": -3, "noise": -18, "room": [0.4, 9], "low": 300, "high": 3500, "why": "..."}, "*": {"back": -1}}
   strength 0..2 (0 = clean clip, level only; over 1 = more than measured) | gain dB | noise: hiss under the line, dB against its voice |
-  room [decay s, direct against room dB] | low/high Hz: band limits | dirt 0..2.5: how much squeezing and roughness is allowed (1 = gentle, the default; 2.5 = as much as the film has; 0 = none) | "*" = all lines, back = background level dB, hiss = the film's noise put under speech, dB against the pauses near by (default -3). Everything is optional."""
+  room [decay s, direct against room dB] | low/high Hz: band limits | dirt 0..2.5: how much squeezing is allowed (1 = gentle, the default; 2.5 = as much as the film has, with roughness; 0 = none) | rough 0..0.25: noise going along with the voice, for a radio or a telephone (.1); none unless ordered | "*" = all lines, back = background level dB, hiss = the film's noise put under speech, dB against the pauses near by (default -3). Everything is optional."""
 import argparse, json, subprocess, sys
 from pathlib import Path
 import numpy as np
@@ -136,7 +136,7 @@ def fit_line(c, m, src, s, o):  # c clean clip; m goals of this line (smoothed);
     lim = min(m["hnr"], hnr(band(x))) - 1; grid = [d for d in (0, .25, .5, .75, 1, 1.5, 2) if d <= dirt and (not d or dirt > 1 or hnr(band(squeeze(x, d))) >= lim)]  # the owner, 2026-12-30 14:10: distortion sometimes too strong. Squeezing up to 2 took the voice far below the film's own purity (line 51: 12.8 -> 5.7 dB, film 6.6)
     did["drive"] = d = search(lambda d: crest(band(squeeze(x, d))), crest(band(x)) + s * min(m["crest"] - crest(band(x)), 0), grid); x = squeeze(x, d)
     t, d = o.get("room") or m["room"]; d = d - 20 * np.log10(max(s, .01)) if t else 99; did["room"] = (t, round(float(d), 1)) if s else (0, 99); x = room(x, *did["room"])
-    a = hnr(band(x)); goal = a + s * min(m["hnr"] - a, 0); did["rough"] = r = 0 if a - goal < .7 else search(lambda r: hnr(band(rough(x, r))), goal, [q for q in (0, .03, .06, .1, .15, .2, .25) if q <= .1 * dirt]); x = rough(x, r)
+    a = hnr(band(x)); goal = a + s * min(m["hnr"] - a, 0); need = 0 if a - goal < .7 else search(lambda r: hnr(band(rough(x, r))), goal, (0, .03, .06, .1, .15, .2, .25)); did["rough"] = r = float(o["rough"]) if "rough" in o else min(need, .1 * dirt) if dirt > 1 else 0; did["rough_wanted"] = need; x = rough(x, r)  # the owner, 2026-12-30 14:33: static going along with the voice in 16, 21 and 33, exactly the lines with roughness; right only for a radio. So never without an order
     g2 = np.clip(spec(y0) - spec(x), -15, 3); x = eq(x, g2)  # limiting and roughness make new highs: back to the wanted spectrum
     if "noise" in o:
         n = eq(np.random.default_rng(5).normal(size=len(x)), np.clip(m["spec"], -40, 0) * .5 + np.where((BANDS > 200) & (BANDS < 5000), 0, -20)); k = int(.12 * F); n[:k] *= np.linspace(0, 1, k); n[-k:] *= np.linspace(1, 0, k); x = x + n[:len(x)] * 10 ** ((o["noise"] + loud(x) - loud(n)) / 20)

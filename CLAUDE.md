@@ -11,6 +11,7 @@ voices / dubbing), calling external TTS/LLM "codecs". Answer the owner in Polish
 
 **Before giving the owner any page or film, run `bench/clip_report.py page BENCH CLIPS_DIR` (or `set` for single clips) and READ it** (owner, 2026-12-30):
 is each line fast or slow against the actor, where does the stress fall, pauses, ending. Choose clips with it, and tell the owner what it still finds wrong.
+**The report is made as soon as the voices are generated** (owner, 2026-12-30 20:36), as the last part of the job that makes them, also in trials (`clip_report.py set`), and the choice uses it; not when a page is put together.
 
 ## Token budget (owner's request, 2026-12-21)
 

@@ -51,13 +51,13 @@ def melody(a, b):
 
 
 def judge(i, n):
-    import difflib; from faster_whisper import WhisperModel; from scipy.signal import resample_poly; from voice_like import like; from liveliness import live
+    import difflib; from faster_whisper import WhisperModel; from scipy.signal import resample_poly; from voice_like import like; from liveliness import live; import clip_report
     m = WhisperModel(os.environ.get("EAR", "small"), device="cpu", compute_type="int8", cpu_threads=2); q = lambda s: re.sub(r"[^\w ]", "", s.lower()).strip(); R = {}; V.mkdir(exist_ok=True)
     def wrong(f, t): x, r = sf.read(f, dtype="float32"); g = np.gcd(r, 16000); h = q(" ".join(s.text for s in m.transcribe(resample_poly(x if x.ndim == 1 else x.mean(1), 16000 // g, r // g).astype("float32"), language="pl", beam_size=5)[0])); return round(1 - difflib.SequenceMatcher(None, q(t), h, autojunk=False).ratio(), 3), h
     for k, v in list(sorted(chosen().items()))[i::n]:
         c = D / f"clean/{v['clip']}.wav"; a = curve(c); R[k] = {}
         for name, f in [("own", c)] + [(str(s), O / f"{v['clip']}~{s}.wav") for s in TRIES]:
-            if f.exists(): w, h = wrong(f, text(k)); s = like(B, T[k][1], f); R[k][name] = dict(like=s and s["like"], hz=s and s["hz"], melody=1. if name == "own" else melody(a, curve(f)), live=live(f), words=w, heard=h)
+            if f.exists(): w, h = wrong(f, text(k)); s = like(B, T[k][1], f); R[k][name] = dict(like=s and s["like"], hz=s and s["hz"], melody=1. if name == "own" else melody(a, curve(f)), live=live(f), words=w, heard=h); q_ = clip_report.one(f, getattr(direction, "GROUPS", {}).get(k, [str(k)])); R[k][name] |= dict(wrong=q_["wrong"], said=clip_report.say(q_))  # the report is born with the clip, not when a page is made (the owner, 2026-12-30 20:36)
         print(k, {x: (y["like"], y["melody"], y["words"]) for x, y in R[k].items()}, flush=True)
     import gop; C = chosen(); G = gop.gop([(f"{k} {n}", D / f"clean/{C[k]['clip']}.wav" if n == "own" else O / f"{C[k]['clip']}~{n}.wav", text(k)) for k in R for n in R[k]])
     for q, g in G.items(): k, n = q.split(); R[int(k)][n] |= dict(clear=round(g["gop"], 2), r=round(float(np.mean([x[1] for x in g["r"]])), 1) if g["r"] else None)
@@ -70,9 +70,10 @@ def choose():
     for k, r in sorted(R.items(), key=lambda x: int(x[0])):
         own = r["own"]; ok = {s: x for s, x in r.items() if s != "own" and x["like"] is not None and x["words"] <= own["words"] + WORDS and (x["melody"] is None or x["melody"] >= MELODY) and x["like"] >= own["like"] + GAIN and x["clear"] >= own["clear"] - CLEAR}
         if no.get(k, {}).get("revoice") is False: ok = {}
-        best = max(ok, key=lambda s: ok[s]["like"] + .15 * (ok[s]["melody"] or .7) - ok[s]["words"] + .1 * ok[s]["clear"], default=None); out[k] = dict(take=best, **{x: (own[x], ok[best][x]) if best else (own[x],) for x in ("like", "melody", "words", "live", "clear", "r")})
+        fault = lambda x: sum(c * any(w.startswith(n) for w in x["wrong"]) for n, c in (("STRESS", .1), ("TEMPO", .06), ("HOLE", .06), ("FLAT", .05))); ok = {s: x for s, x in ok.items() if fault(x) <= fault(own) + .06}  # no new wrong stress for the sake of the voice
+        best = max(ok, key=lambda s: ok[s]["like"] - fault(ok[s]) + .15 * (ok[s]["melody"] or .7) - ok[s]["words"] + .1 * ok[s]["clear"], default=None); out[k] = dict(take=best, **{x: (own[x], ok[best][x]) if best else (own[x],) for x in ("like", "melody", "words", "live", "clear", "r", "wrong")})
         if best: shutil.copy(O / f"{C[int(k)]['clip']}~{best}.wav", V / f"{C[int(k)]['clip']}.wav")
-    json.dump(out, open(V / "chosen.json", "w"), indent=1); n = len(out); lim = lambda j: sum(x["like"][min(j, len(x["like"]) - 1)] >= .38 for x in out.values()); print(f"exchanged {sum(x['take'] is not None for x in out.values())} of {n}; at .38 or more: before {lim(0)}, after {lim(1)}; left as they were: {[k for k, x in out.items() if x['take'] is None]}")
+    (V / "report.txt").write_text("\n".join(f"== {k} {s}{' <- taken' if out[k]['take'] == s else ''}\n{x['said']}" for k, r in sorted(R.items(), key=lambda x: int(x[0])) for s, x in r.items())); json.dump(out, open(V / "chosen.json", "w"), ensure_ascii=False, indent=1); n = len(out); lim = lambda j: sum(x["like"][min(j, len(x["like"]) - 1)] >= .38 for x in out.values()); print(f"exchanged {sum(x['take'] is not None for x in out.values())} of {n}; at .38 or more: before {lim(0)}, after {lim(1)}; left as they were: {[k for k, x in out.items() if x['take'] is None]}")
 
 
 if __name__ == "__main__": judge(int(_a[3]), int(_a[4])) if _a[1] == "judge" else globals()[_a[1]]()

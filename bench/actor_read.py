@@ -39,4 +39,27 @@ def read():
     for k, v in o.items(): print(k, v["who"], "poziom", v.get("level"), "rozp", v.get("range"), "koniec", v.get("end"), "|", " ".join(f"{q['w']}[{q['hi']},{q['db']:.0f},{q['long']}]" + (f" |{q['pause']}|" if (q["pause"] or 0) > .18 else "") for q in v["words"]), "| TOP", [q["w"] for q in sorted(v["words"], key=lambda q: -q["weight"])[:2]])
 
 
+def hear():  # venv/xv on the machine with the card: arousal, dominance, valence of every line by a ready model (audeering, English talk)
+    import emo_ready; r = 16000; x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(O / "vocals.wav" if (O / "vocals.wav").exists() else V), "-ac", "1", "-ar", str(r), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32); m = emo_ready.model()
+    json.dump({l[0]: [round(float(q), 3) for q in emo_ready.hear(m, x[int(max(l[2] - .1, 0) * r):int((l[3] + .15) * r)].copy())[1]] for l in lines()}, open(O / "emotion.json", "w")); print("lines heard", len(lines()), emo_ready.DEV)
+
+
+def feel():
+    """Joins the model's three numbers with our own measures (height of the voice, range, loudness, tempo), each against the same speaker's other lines (in their spreads), and guesses a mood WITH its certainty.
+    certainty is never high: on Polish acting this model told clear feelings from neutral (AUC .88) but was near chance on fine shades; on this film nothing was checked."""
+    import soundfile as sf
+    E = json.load(open(O / "emotion.json")); A = json.load(open(O / "lines.json")); L = lines(); x, r = sf.read(V); x = x.mean(1) if x.ndim > 1 else x; M = {}
+    for k, who, a, b, en, _ in L:
+        y = x[int(a * r):int(b * r)]; h = r // 50; e = (y[:len(y) // h * h].reshape(-1, h) ** 2).mean(1); M[k] = [*E[k], A[k].get("level", np.nan), A[k].get("range", np.nan), 10 * np.log10(np.sort(e)[-max(len(e) // 3, 1):].mean() + 1e-12), len(re.findall(r"[aeiouy]+", re.sub(r"e\b", "", en.lower()))) / (b - a)]
+    for who in {l[1] for l in L}:
+        I = [l[0] for l in L if l[1] == who]; Z = np.array([M[k] for k in I], float); Z = (Z - np.nanmedian(Z, 0)) / (np.nanstd(Z, 0) + 1e-6) if len(I) > 5 else Z * 0
+        for k, z in zip(I, Z):
+            z = np.nan_to_num(z); up = (z[0] + z[1]) / 2; own = (z[3] + z[5]) / 2; val = z[2]; agree = up * own > 0 and min(abs(up), abs(own)) > .5; hot = (up + own) / 2
+            mood = ("excited or amused" if val > .4 else "angry, irritated or alarmed" if val < -.4 else "excited, strong") if hot > .6 else ("calm, content" if val > .4 else "tired, resigned or low" if val < -.4 else "calm, held back") if hot < -.6 else "neutral, nothing stands out"
+            A[k]["feel"] = dict(mood=mood, sure="medium" if agree and len(I) > 5 else "low", arousal=round(float(z[0]), 1), dominance=round(float(z[1]), 1), valence=round(float(val), 1), height=round(float(z[3]), 1), range=round(float(z[4]), 1), loudness=round(float(z[5]), 1), tempo=round(float(z[6]), 1))
+    json.dump(A, open(O / "lines.json", "w"), ensure_ascii=False, indent=1)
+    from collections import Counter
+    print(Counter((v["feel"]["mood"], v["feel"]["sure"]) for v in A.values())); [print(k, A[k]["en"][:50], A[k]["feel"]) for k in ("3", "24", "45", "51", "55", "57")]
+
+
 if __name__ == "__main__": O.mkdir(parents=True, exist_ok=True); globals()[sys.argv[3]]()

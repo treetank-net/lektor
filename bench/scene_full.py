@@ -1,7 +1,7 @@
 """The whole 4-minute scene in Polish, no English left. Sample for each line = the character's base sample + the line itself, so the
 voice stays the same and the acting still comes from the line.
 (venv/od) scene_full.py prep|pick|mix BENCH_DIR ; data in learn/full, page in listen/cala"""
-import json, re, sys
+import json, os, re, sys
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
@@ -75,6 +75,9 @@ T = [
  ("59", "S1", 263.4, 265.6, "Here he comes now. I'm getting out of here.", "Idzie. Spadam stąd."),
  ("60", "S0", 265.8, 266.3, "Johnny!", "Dżoni!"),
 ]
+if os.environ.get("SCRIPT"):  # the screenwriter's script instead of the texts above
+    import direction, script_goals
+    script_goals.use(T, direction)
 TAIL, TAKES = 0.35, 2
 PLAYED = ("52", "54", "57", "59")  # drawn out by the actor: keep his length
 

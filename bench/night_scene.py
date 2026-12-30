@@ -6,10 +6,10 @@ Then the best take through Sidon four times (shifted by 0, 5, 10, 15 ms), sidon_
 import json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-A = sys.argv[3:]; B = Path(sys.argv[2]).expanduser(); I, O = B / "out/night_out", B / "out/night_scene"; HERE = Path(__file__).resolve().parent; PY = sys.executable; SHIFT = (0, 5, 10, 15)
+A = sys.argv[3:]; B = Path(sys.argv[2]).expanduser(); N = os.environ.get("NIGHT", "night"); I, O = B / f"out/{N}_out", B / f"out/{N}_scene"; HERE = Path(__file__).resolve().parent; PY = sys.executable; SHIFT = (0, 5, 10, 15)
 soft = lambda v, bad, good: min(max((v - bad) / (good - bad), 0.), 1.)
 sentences = lambda t: re.split(r"(?<=[.?!])\s+", t)
-text_of = lambda: {i["out"]: i["text"] for i in json.load(open(B / "out/night_in/manifest.json"))["items"]}
+text_of = lambda: {i["out"]: i["text"] for i in json.load(open(B / f"out/{N}_in/manifest.json"))["items"]}
 
 
 def say(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
@@ -40,6 +40,8 @@ def judge(f):
     from director import cut
     from melody_report import report
     from scene_plan import PLAN
+    global sentences
+    if os.environ.get("SCRIPT"): import direction; sentences = direction.split; PLAN = {k: [("up" if d["kind"] == "ask" else "down", d["main"], "") for d in v] for k, v in direction.LLM.items()}
     from waves import MED
     text = text_of()[f.name]; key = int(f.name[:4]); m = defects.measure(f, text); out = dict(cut=bool(cut(f)), jump=m["jump"], climb=m["climb"], long=m["long"], sentences=[]); marks = dict(jump=soft(m["jump"][0], 10, 5), climb=soft(m["climb"][0], 14, 8), long=soft(m["long"][0], 5, 2.6))
     x, sr = sf.read(f); M = parselmouth.Sound(x, float(sr)); h = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.).selected_array["frequency"]; MED["X", 1] = float(np.median(h[h > 0])); W = words_of(text); S = Sound(M, "X", W); Q = sentences(text); e = np.convolve(x ** 2, np.ones(sr // 50), "same"); at, n = [0], 0

@@ -29,7 +29,7 @@ class Part:  # one sentence of a clip, seen as if it stood alone
 
 def target(P, d):  # per syllable: heights against the middle of the sentence, None = the generator's own
     n = len(P.syl); T = [None] * n; L = d["lift"]; k, l = P.of(d["main"]); z, e = P.of(P.W[-1])
-    if d.get("melody"): return melodies.shape(d["melody"], P, k, l)
+    if d.get("melody"): c = d.get("strength", 1.); return [("move", t[1] * c) if isinstance(t, tuple) else [v * c for v in t] for t in melodies.shape(d["melody"], P, k, l)]
     if n == 1: return [[L - 3, L, 2.] if d["kind"] == "order" else [-3., -1., 5.] if d["kind"] == "ask" else [2., 1., -5.]]
     if d["kind"] == "order": return order_plan(P, P.W, d["verbs"], "keep")
     if d["kind"] == "call":
@@ -85,14 +85,14 @@ def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead o
     raw = Path(raw); x, sr = sf.read(raw); x = level(resample_poly(x, R, sr)); base = D / f"level/{raw.stem}.wav"; base.parent.mkdir(parents=True, exist_ok=True); sf.write(base, x, R, subtype="FLOAT"); M = parselmouth.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); st = 12 * np.log2(np.maximum(h, 1)); E = reach(S, t, h); m = defects.measure(raw, text); clean0 = dict(jump=soft(m["jump"][0], 10, 5), climb=soft(m["climb"][0], 14, 8), long=soft(m["long"][0], 5, 2.6), end=0. if cut(raw) else 1.)
     _, c, per, _ = swings(x, pulses(x)[0]); u, i = np.unique(c, return_index=True); out = dict(take=raw.stem, key=key, raw=dict(jump=m["jump"], climb=m["climb"], long=m["long"], cut=bool(cut(raw)), saw=round(saw(t, h), 3)), versions=[]); n = 0; bounds = []
     for q in direction.split(text): w = len(words_of(q)); bounds.append((n, n + w)); n += w
-    for who, goals in (goals_.items() if goals_ else (("llm", direction.LLM[key]), ("plain", direction.plain(text)))):
+    for who, goals in (goals_.items() if goals_ else (("llm", direction.LLM[key]), *([("other", direction.OTHER[key])] if key in direction.OTHER else [] if os.environ.get("SCRIPT") else [("plain", direction.plain(text))]))):
         P = [Part(S, W, a, b) for a, b in bounds]; mids = []
         for p in P: a, b = E[p.q[0]][0], E[p.q[-1]][1]; z = st[(t >= a) & (t <= b) & (h > 0)]; mids.append(float(np.median(z)) if len(z) else float(np.median(st[h > 0])))
         done = False
         for G_ in G:  # 2, 3 = a complaint answered: the whole way to a higher target, words which beat the stressed one pressed down, its vowel longer; 3 only when 2 was not enough
             if done: break
             g = min(G_, 1.); hard = max(G_ - 1, 0)
-            if g == 0 and who == "plain": pass
+            if g == 0 and who == "other": pass
             X, Y, moved, gain, seg = [], [], [], [], []
             for p, d, mid in zip(P, goals, mids):
                 if hard: d = dict(d, lift=max(d["lift"], 4. + hard), long=max(d["long"], 1.3), loud=max(d["loud"], 1. + hard))
@@ -131,6 +131,7 @@ def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead o
 
 
 def takes():
+    if os.environ.get("SCRIPT"): return [(f, int(f.name[:4]), direction.FULL[int(f.name[:4])]) for f in sorted((B / f"out/{os.environ['NIGHT']}_out").glob("*.wav")) if abs(sf.read(f)[0]).max() > .02]
     T = {int(i["out"][:4]): i["text"] for i in json.load(open(B / "out/night_in/manifest.json"))["items"]}; o = [(f, int(f.name[:4]), T[int(f.name[:4])]) for f in sorted((B / "out/night_out").glob("*.wav")) if abs(sf.read(f)[0]).max() > .02]
     return o + [(f, 6, "Cóż, gdyby cię to naprawdę wkurzało, to byś tego nie robił.") for f in sorted((B / "learn/one/vc-out").glob("0006-*.wav"))] + [(f, 13, "Nie.") for f in sorted((B / "learn/one/vc-out").glob("0013-*.wav")) if abs(sf.read(f)[0]).max() > .02]
 

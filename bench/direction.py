@@ -7,6 +7,9 @@ SMALL = "się cię mi ci go je ją mu nam was i a w z na do to tu już ten tam".
 split = lambda t: re.split(r"(?<=[.?!])\s+", t); words = lambda t: re.sub(r"[^\w ]", " ", t.lower()).split()
 
 
+OTHER = {}  # second ways, only with a script (script_goals.py)
+
+
 def plain(text):
     o = []
     for t in split(text):

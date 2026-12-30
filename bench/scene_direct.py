@@ -63,7 +63,7 @@ def place(w, c):
     for k in sorted(c):
         v = c[k]; x, r = sf.read(D / f"clean/{v['clip']}.wav"); e = np.convolve(x ** 2, np.ones(r // 50), "same"); at = [0]
         if v["cuts"]:  # the pause found on the raw take (night_scene.judge), carried over to the corrected clip
-            raw0 = next(q for q in json.load(open(D / f"takes/{v['take']}.json"))["versions"] if q["g"] == 0)["cuts"]; seen = json.load(open(B / f"out/night_scene/judged/{v['take']}.json"))["cuts"][1:-1]
+            raw0 = next(q for q in json.load(open(D / f"takes/{v['take']}.json"))["versions"] if q["g"] == 0)["cuts"]; seen = json.load(open(B / f"out/{os.environ.get("NIGHT", "night")}_scene/judged/{v['take']}.json"))["cuts"][1:-1]
             for m, m0, p in zip(v["cuts"], raw0, seen, strict=True): a = int(max(m + p - m0 - .04, 0) * r); z = e[a:int((m + p - m0 + .04) * r)]; at.append(a + int(z.argmin()))
         at.append(len(x)); q = 0; j = row[k]
         while q < len(at) - 1:

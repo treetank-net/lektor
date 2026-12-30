@@ -402,3 +402,7 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 
 - 2026-12-31 00:38 **The owner on `listen/ben-final`: C is possibly the best and the closest (accent, melody, everything), only the high tones are cut, so it needs Sidon; A has an accent sometimes, stress probably better placed; B can be without accent.** C = X-Voice whose sample is the accent-free CHATTERBOX clip, NOT the original line (he took it for X-Voice on the cleaned original; told him). One line judged.
   Running `lektor-chain` -> `listen/ben-lancuch`: 4 lines, C, C after Sidon, D = X-Voice from the original line, after Sidon.
+
+- 2026-12-31 00:40 `lektor-chain` done (`listen/ben-lancuch`, 4 lines, one take each; awaiting the owner's ear: C after Sidon or D?).
+  Measured: Sidon lifts the 8-11 kHz share of energy from -39.6 dB (C) to -26.9 dB (C after Sidon; D -29.0 dB; higher = more high tones). Tempo faults 0, holes 0, endings 1 of 4 in each version; main stress not where the script wants it 4 of 4 in EACH version. Likeness (not trusted): C .24, C after Sidon .18, D .18.
+  Median pitch per line (quiet 0003, loud 0013, 0019, 0027): C 167/168/169/170 Hz (does not move with the scene), D 85/184/180/95 Hz (moves; the two low values may be an octave error of the tracker, not checked by ear).

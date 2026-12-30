@@ -77,3 +77,14 @@ a lost stress or a hole lowers the mark) BEFORE one is taken; every line gets on
 ## Read about, not used
 [SpeechJudge](https://arxiv.org/abs/2511.07931): a judge of naturalness trained on people's choices, on a 7B model; too big for the card at home, no Polish claimed in what was read.
 [No Verifiable Reward for Prosody](https://arxiv.org/abs/2509.18531): choosing by intelligibility alone makes the melody monotonous; the same thing as our choice did; a few hundred human pairs per round repaired it.
+
+## Our clips stress the END of the sentence (15:35)
+Share of sentences whose last content word stands out most (detect.py + ear.py), single sentences with three or more content words:
+plays 24 % of 68 (by chance 24 %); raw takes of the first scene 36 % of 64 (chance 23 %); after our correction 39 %. The takes repeat the same lines, so this is a hint, not a proof.
+It was first taken for a fault of the measure (a last word is longer and falls); the plays show it is not.
+So the generator tends to "dawno cię nie widziałam w KOŚCIELE", and our correction does not take it away.
+
+## Stress ordered BEFORE the take is said (trial running, `bench/ipa_stress.py`)
+X-Voice reads phonetic text WITH stress marks (vocab has ˈ and ˌ, trained with them); espeak puts a full mark on nearly every word: all words equal. New item fields in `xvoice_run.py`: `stress` = words,
+`how` = low (the other words get the secondary mark) / none (no mark) / long (none + the ordered word's vowel marked long). Nothing about this was in our notes; the web search found no one describing it for the F5 family
+(the original [F5-TTS](https://arxiv.org/abs/2410.06885) reads letters, so it has no such marks). Trial: 5 lines, 3 seeds, 16 steps, on the laptop (`venv/xvcpu`), `out/accent_try`.

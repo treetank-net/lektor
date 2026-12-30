@@ -68,9 +68,17 @@ model = U.load_model(DiT, OmegaConf.to_container(cfg.model.arch, resolve=True), 
                      mel_spec_type="vocos", vocab_file=str(M / "vocab.txt"), device=dev, tokenizer="ipa_v6",
                      mel_spec_kwargs=OmegaConf.to_container(cfg.model.mel_spec, resolve=True))
 ids = getattr(model.transformer, "lang_to_id", {})
-tok = U.get_ipa_tokenizer_cache("ipa_v6", True)
+plain_tok, now = U.get_ipa_tokenizer_cache("ipa_v6", True), {}
+
+
+def tok(lang):  # item field stress = [words], how = low | none | long: the generator reads stress marks (espeak writes a full one on nearly every word), so the ordered words keep theirs and the others lose it BEFORE anything is said
+    from ipa_stress import mark
+    T = plain_tok(lang)
+    return T if lang != "pl" or not now.get("stress") else lambda text, **k: mark(T(text, **k), [T([w]) for w in now["stress"]], now.get("how") or "none")
+
+
 print("dtype", next(model.parameters()).dtype, "pl id", ids.get("pl"))
-cfm, now = sys.modules[type(model).__module__], {}
+cfm = sys.modules[type(model).__module__]
 plain_ode, plain_sample = cfm.odeint, model.sample
 
 
@@ -101,7 +109,7 @@ for it in json.load(open(src / "manifest.json"))["items"]:
     rl = it.get("ref_lang", "en")
     n = sf.info(str(src / it["ref"])).duration
     now.update(sketch=torch.tensor(sf.read(str(src / it["sketch"]), dtype="float32")[0]) if it.get("sketch") else None,
-               ref=torch.tensor(sf.read(str(src / it["ref"]), dtype="float32")[0]), keep=it.get("keep"))
+               ref=torch.tensor(sf.read(str(src / it["ref"]), dtype="float32")[0]), keep=it.get("keep"), stress=it.get("stress"), how=it.get("how"))
     t = time.time()
     for again in range(3):  # a silent take is redone at once with another seed and more time (too little time gives silence: "Nie." at 1.2 s, found 2026-12-30)
         torch.manual_seed(it["seed"] + 100 * again)

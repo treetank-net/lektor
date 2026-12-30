@@ -87,7 +87,7 @@ def place(w, c):
     say = json.load(open(os.environ["SCRIPT"]))["lines"] if os.environ.get("SCRIPT") else {}; done = {}; f = B / "voice.json"; V = json.load(open(f)) if f.exists() else {}  # per line: clean false = without Sidon, pauses false = as recorded
     P = D / f"pick-{w}"; P.mkdir(exist_ok=True); gold = json.load(open(B / "learn/hand/acc/times.json")) if (B / "learn/hand/acc/times.json").exists() else {t[0]: dict(loud=[t[2], t[3]]) for t in T}; when, end, row = {}, 0., {int(t[0]): j for j, t in enumerate(T)}
     for k in sorted(c):
-        v = c[k]; x, r = sf.read(D / f"{'in' if any(V.get(j, {}).get('clean') is False for j in direction.GROUPS.get(k, [str(k)])) else 'clean'}/{v['clip']}.wav"); e = np.convolve(x ** 2, np.ones(r // 50), "same"); at = [0]
+        v = c[k]; x, r = sf.read(D / f"{'in' if any(V.get(j, {}).get('clean') is False for j in getattr(direction, "GROUPS", {}).get(k, [str(k)])) else 'clean'}/{v['clip']}.wav"); e = np.convolve(x ** 2, np.ones(r // 50), "same"); at = [0]
         if v["cuts"]:  # the pause found on the raw take (night_scene.judge), carried over to the corrected clip
             raw0 = next(q for q in json.load(open(D / f"takes/{v['take']}.json"))["versions"] if q["g"] == 0)["cuts"]; seen = json.load(open(B / f"out/{os.environ.get("NIGHT", "night")}_scene/judged/{v['take']}.json"))["cuts"][1:-1]
             for m, m0, p in zip(v["cuts"], raw0, seen, strict=True): a = int(max(m + p - m0 - .04, 0) * r); z = e[a:int((m + p - m0 + .04) * r)]; at.append(a + int(z.argmin()))

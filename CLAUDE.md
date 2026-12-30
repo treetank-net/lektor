@@ -9,6 +9,9 @@ voices / dubbing), calling external TTS/LLM "codecs". Answer the owner in Polish
 **Start every session and every wake-up with `STATUS.md`**: rules, plan A–K, log. Findings go to `notes/`, design to
 `docs/design.md`, benchmarks to `bench/` (scripts) and `~/.cache/lektor-bench/` (venvs, models, outputs, clips).
 
+**Before giving the owner any page or film, run `bench/clip_report.py page BENCH CLIPS_DIR` (or `set` for single clips) and READ it** (owner, 2026-12-30):
+is each line fast or slow against the actor, where does the stress fall, pauses, ending. Choose clips with it, and tell the owner what it still finds wrong.
+
 ## Token budget (owner's request, 2026-12-21)
 
 - No frequent polling. Long jobs run in the background and notify on completion; a fallback wake-up at most every

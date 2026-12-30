@@ -62,7 +62,7 @@ class Project:
     def direct(s):
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
-        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.py("voice_style.py", "takes", s.d); s.py("scene_script.py", "choose", s.d); s.py("dossier.py", "request", s.d)
+        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.wait(s.start("voice_style.py", "takes", s.d), *[s.start("clip_report.py", "takes", s.d, i, 3) for i in range(3)]); s.py("scene_script.py", "choose", s.d); s.py("dossier.py", "request", s.d)
     def second(s):
         if s.conf.get("script") and not s.conf.get("llm"): return  # a script by hand and no LLM named: the program's choice stands
         G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *(["--llm", s.conf["llm"]] if s.conf.get("llm") else []), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))
@@ -78,7 +78,7 @@ class Project:
         if did: s.direct()
     def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
     def fit(s):
-        s.py("scene_script.py", "place", s.d); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
+        s.py("scene_script.py", "place", s.d); s.py("clip_report.py", "page", s.d, "learn/run/pick-llm"); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-i", str(s.d / "learn/fit/mix.wav"), "-map", "0:v", "-map", "1:a", "-map", "0:a", "-c:v", "copy", "-c:a:0", "aac", "-b:a:0", "192k", "-c:a:1", "copy", "-metadata:s:a:0", "language=pol", "-metadata:s:a:0", "title=Dubbing (lektor)", "-metadata:s:a:1", "language=eng", "-disposition:a:0", "default", "-disposition:a:1", "0", out], check=True); print("ready:", out)
     def run(s, until="mix", again=None):
         if again: [s.state.pop(x, None) for x in STAGES[STAGES.index(again):]]

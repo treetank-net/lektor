@@ -3,7 +3,7 @@ Usage: (venv/od, from bench/) x BENCH take RAW.wav KEY TEXT -> learn/direct/{llm
 A target is written for the syllables that matter (main word, what follows it, last word), the rest keeps the generator's own melody. g = how much of the way to the target we go: 0 (untouched), .6, 1. A shift is never over 7 st. One pass (repair_film.perform).
 Two marks, never mixed into one before the choice (U2): clean = pitch jump, climb, stretched vowel, cut end of the RAW take, and what our own change broke (blur of the voice against the raw take; saw = how jagged the pitch curve became, U4); fit = does the sentence do what was asked.
 choice = fit * clean - .15 * (mean shift / 7). All limits are set by hand and NOT checked against the owner's ear (U1, U5)."""
-import json, sys
+import json, os, sys
 from pathlib import Path
 A = sys.argv[3:]; B = Path(sys.argv[2]).expanduser(); sys.argv = [*sys.argv[:3], "none"]
 import numpy as np, parselmouth, soundfile as sf, torch
@@ -15,7 +15,7 @@ from command import plan as order_plan, reach, track
 from detect import describe
 from parselmouth.praat import call
 from repair_film import R, level, perform, swings
-D = B / "learn/direct"; G = (0., .6, 1., 2., 3.); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+D = B / os.environ.get("DIRECT", "learn/direct"); G = (0., .6, 1., 2., 3.); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
 
 
 def pulses(x):  # moments of the voice's vibrations. repair_own.pulses starts at 100 Hz (made for the actress): under it Johnny's voice (85-100 Hz) had no marks or marks of noise at 500 Hz, and the correction did nothing or halved the tone

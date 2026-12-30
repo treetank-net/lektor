@@ -17,6 +17,8 @@ against the owner's ear is a guess, and is called one.
 1. **A director's pass**: an LLM reads the scene and says "here it must sound like this; there not like Z but like U; stress on W"; the tools carry it out. The same tools must also run as an ordinary step of the program, on every clip, with or without an LLM.
 2. **Highest quality first, degraded afterwards**: the voice is made as good as we can, and only then given the noise, band and room of the film. The clean version always stays.
 3. **The line fits its situation**: the music and background which we turn down must go on playing under the Polish line, or be rebuilt, above all where our line does not fall into the natural pause of the original.
+5. **The source clip directs** (owner, 2026-12-30 12:05-12:32): the original voice first, then the picture, then the text. The translating LLM gets the whole context (frames, the actor's delivery, neighbours) and writes a Polish script WITH notes on the melody (`bench/screenwriter.py`). The program must be able to do the whole job alone; an LLM or a person may override single decisions.
+6. **A range, not perfect single lines**: version 1 has a set of emotions and melodies it can play (`bench/melodies.py`), and the automat or the LLM picks them. The owner is not to be asked about the emotion of single sentences; what counts is putting it all together from the source clips.
 4. **Rebuilding voice quality** (Sidon now) must not hide defects: reject before cleaning.
 
 ## First numbers (2026-12-30, 127 raw takes of the NotLD scene; our own marks, not the owner's ear)

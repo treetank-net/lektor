@@ -1,12 +1,13 @@
 """Choice after the correction, cleaning and the page with four versions of the scene. Usage (venv/od, from bench/): scene_direct.py choose BENCH | page BENCH one -> listen/przed-po (the same takes untouched and after the correction, and the hand-made version)
 choose: marks of direct.py; the stress is judged against the natural fall of a sentence (a later word may lie up to 4 st lower and still carry the stress), else "lata" at the end could never win. Writes learn/direct/choice.json, the corrected raw clips to learn/direct/in, and what was found about U1-U3."""
-import html, json, re, shutil, subprocess, sys
+import html, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 import numpy as np, soundfile as sf
 import direction, scene_full
 from scene_full import B, T
 from scene_night import GOLD, loudness
-D, L = B / "learn/direct", B / "listen/przed-po"; soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+D, L = B / os.environ.get("DIRECT", "learn/direct"), B / os.environ.get("PAGE", "listen/przed-po"); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+FRESH = (3, 24, 27, 33, 50, 52, 54, 56)  # lines whose goals changed after reading the actors
 KIND = dict(say="zdanie", wh="pytanie, koniec w dół", ask="pytanie, koniec w górę", order="rozkaz", call="wołanie")
 
 
@@ -27,6 +28,7 @@ def again(v, goals, text):  # the mark of the stress counted anew from the store
         if len(own) == len(H) and hit is not None and H[hit] is None and len(H) > 1 and d["kind"] != "ask": marks[f"{j + 1}. akcent na „{d['main']}”"] = .3
         if len(own) != len(H) or hit is None or H[hit] is None or len(H) < 2 or d["kind"] == "ask": continue
         o = [H[i] - 4 * max(hit - i, 0) / len(H) for i in range(len(H)) if H[i] is not None and own[i] != own[hit]]; marks[f"{j + 1}. akcent na „{d['main']}”"] = round(soft(H[hit] - max(o, default=-5), -4, 0), 2)
+    if any(d.get("melody") for d in goals): marks["zamówiona melodia"] = {0: .3, .6: .7}.get(v["g"], 1.)  # the shape is carried out by the correction, so an untouched take has not done what was ordered
     w = list(marks.values()) or [.5]; fit = .6 * min(w) + .4 * sum(w) / len(w); return dict(v, top=top, marks=marks, fit=round(fit, 3), total=round(fit * (.1 + .9 * v["clean"]) - .15 * v["change"] / 7, 3))
 
 
@@ -37,6 +39,11 @@ def choose():
         for v in t["versions"]:
             v = again(v, direction.LLM[k] if v["who"] == "llm" else direction.plain(text[k]), text[k]) | dict(take=t["take"], raw=t["raw"]); V.setdefault((v["who"], k), []).append(v)
             if v["who"] == "llm" and v["g"] == 0: raw.append((k, v["clean"], v["fit"]))
+    ends = {}  # how loud the voice still is in the last 40 ms, dB under its loudest moment: a cut end graded, a slight one must not block the correction (owner, 2026-12-30)
+    for v in {q["take"]: q for c in V.values() for q in c}.values():
+        x, sr = sf.read(next(q["file"] for c in V.values() for q in c if q["take"] == v["take"] and q["g"] == 0)); n = sr // 50; m = len(x) // n; e = 10 * np.log10((x[-m * n:].reshape(m, n) ** 2).mean(1) + 1e-12); ends[v["take"]] = soft(e[-2:].max() - e.max(), -10, -35)
+    for c in V.values():
+        for v in c: v["cleans"]["end"] = max(v["cleans"]["end"], round(ends[v["take"]], 2)); v["clean"] = min(v["cleans"].values()); v["total"] = round(v["fit"] * (.1 + .9 * v["clean"]) - .15 * v["change"] / 7, 3)
     C = {w: {k: max(v, key=lambda q: q["total"]) for (w_, k), v in V.items() if w_ == w} for w in ("llm", "plain")}; I = D / "in"; I.mkdir(exist_ok=True); names = {}
     for w, c in C.items():
         for k, v in c.items(): own = next(q for q in V[w, k] if q["take"] == v["take"] and q["g"] == 0); v["rise"] = [None if a is None or b is None else round(a - b) for a, b in zip(v["top"], own["top"])]; n = f"{v['take']}-raw" if v["g"] == 0 else f"{v['take']}-{w}-{v['g']}"; v["clip"] = n; names[n] = v["file"]
@@ -67,9 +74,9 @@ def place(w, c):
 
 def page():
     C = {w: {int(k): v for k, v in c.items()} for w, c in json.load(open(D / "choice.json")).items()}; L.mkdir(parents=True, exist_ok=True); F = {}
-    for w in ("llm", "raw"):
-        when = place(w, C[w]); M = D / f"mix-{w}"; M.mkdir(exist_ok=True); (M / "obraz.mp4").exists() or shutil.copy(GOLD / "obraz.mp4", M / "obraz.mp4"); scene_full.OUT, scene_full.ONE = f"learn/direct/mix-{w}", f"learn/direct/pick-{w}"; scene_full.mix(); F[w] = M / "dubbing.mp4"
-    F |= dict(reczna=GOLD / "dubbing.mp4"); Q = {k: loudness(f) for k, f in F.items()}; goal = min(min(i for i, _ in Q.values()), min(i - p - 1.5 for i, p in Q.values())); P = [subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-c:v", "copy", "-af", f"volume={goal - Q[k][0]:.2f}dB", "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(L / f"{k}.mp4")]) for k, f in F.items()]; assert all(p.wait() == 0 for p in P)
+    for w in ("llm",):
+        when = place(w, C[w]); M = D / f"mix-{w}"; M.mkdir(exist_ok=True); (M / "obraz.mp4").exists() or shutil.copy(GOLD / "obraz.mp4", M / "obraz.mp4"); scene_full.OUT, scene_full.ONE = f"{D.relative_to(B)}/mix-{w}", f"{D.relative_to(B)}/pick-{w}"; scene_full.mix(); F[w] = M / "dubbing.mp4"
+    orig = D / "oryginal.mp4"; orig.exists() or subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(GOLD / "obraz.mp4"), "-ss", "12", "-to", "268", "-i", str(B / "clips/notld-dvd/scene-2m-8m.mp4"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", str(orig)], check=True); F |= dict(tekst=B / "listen/przed-po/llm.mp4", oryginal=orig); before = json.load(open(B / "learn/direct/choice.json"))["llm"]; same = lambda k: before[str(k)]["clip"] == C["llm"][k]["clip"] and k not in FRESH; Q = {k: loudness(f) for k, f in F.items()}; goal = min(min(i for i, _ in Q.values()), min(i - p - 1.5 for i, p in Q.values())); P = [subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-c:v", "copy", "-af", f"volume={goal - Q[k][0]:.2f}dB", "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(L / f"{k}.mp4")]) for k, f in F.items()]; assert all(p.wait() == 0 for p in P)
     who, li, row = dict(S0="Barbra", S1="Johnny", R="radio"), "", {int(t[0]): j for j, t in enumerate(T)}; when = json.load(open(D / "pick-llm/times.json")); night = {int(k): v[1] for k, v in json.load(open(B / "out/night_scene/result.json")).items()}
 
     def note(w, k, j):  # what was done to the sentence, in plain words
@@ -79,10 +86,10 @@ def page():
     for k in sorted(C["llm"]):
         q, j = 0, row[k]; N = len(direction.LLM[k]); flaw = [n for n, x in dict(ucięte=C["llm"][k]["cleans"]["end"], skok=C["llm"][k]["cleans"]["jump"], rozciągnięte=C["llm"][k]["cleans"]["long"], zjazd=C["llm"][k]["cleans"]["climb"]).items() if x < .5]
         while q < N:
-            t = T[j]; s = when[t[0]]["at"] - 12; n = len(direction.split(t[5])); stop = s + 12 + sf.info(D / f"pick-llm/{int(t[0]):04d}.wav").duration - 12; g = direction.LLM[k][q:q + n]; name = dict(ucięte="ucięty koniec", skok="skok tonu", rozciągnięte="rozciągnięta głoska", zjazd="ton jedzie w górę w głosce"); li += f'<div class="k{"" if C["llm"][k]["g"] else " z"}"><span data-t="{max(s - .15, 0):.2f}" data-e="{stop + .3:.2f}">{int(s) // 60}:{int(s) % 60:02d} </span><b>{who[t[1]]}:</b> {html.escape(t[5])}' + (f" <i>wada nagrania: {', '.join(name[f] for f in flaw)}</i>" if flaw else "") + "".join(f"<p>🎬 {html.escape(d['how'])}{(' <i>Nie umiemy jeszcze: ' + html.escape(d['no']) + '.</i>') if d['no'] else ''}</p><p class='s'>{note('llm', k, q + i)}</p>" for i, d in enumerate(g)) + "</div>"; q += n; j += 1
-    (L / "index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Przed i po</title><style>:root{{color-scheme:light dark}}body{{font:17px/1.45 system-ui;margin:20px auto;max-width:1250px;padding:0 16px}}.w{{display:flex;gap:24px;flex-wrap:wrap}}.v{{position:sticky;top:12px;align-self:flex-start}}video{{width:620px;max-width:100%;display:block}}p{{margin:3px 0}}.k{{margin:0 0 16px}}.z{{opacity:.45}}.s{{font-size:14px;opacity:.75}}.b{{color:#c2410c}}button{{font:inherit;padding:3px 12px;cursor:pointer;margin:0 6px 6px 0}}button.on,button.on2{{background:#2563eb;color:#fff}}.l{{flex:1;min-width:320px}}i{{opacity:.75}}</style>
-<h1>Przed poprawką i po niej</h1><p>Cyfry przy linijce grają tylko ją. 1 i 2 to to samo nagranie. Linijki bez edycji są wyszarzone, w nich 1 i 2 brzmią tak samo.</p><div class="w"><div class="v"><div id="m"></div><video controls preload="auto"></video></div><div class="l">{li}</div></div>
-<script>const v=document.querySelector("video"),M=[["raw","1. Przed poprawką"],["llm","2. Po poprawce"],["reczna","3. Poprawiana ręcznie"]],m=document.getElementById("m");function go(n){{const t=v.currentTime,p=!v.paused;v.src=n+".mp4";v.onloadedmetadata=()=>{{v.currentTime=t;if(p)v.play()}};[...m.children].forEach(b=>b.classList.toggle("on",b.dataset.n==n))}}
+            t = T[j]; s = when[t[0]]["at"] - 12; n = len(direction.split(t[5])); stop = s + 12 + sf.info(D / f"pick-llm/{int(t[0]):04d}.wav").duration - 12; g = direction.LLM[k][q:q + n]; name = dict(ucięte="ucięty koniec", skok="skok tonu", rozciągnięte="rozciągnięta głoska", zjazd="ton jedzie w górę w głosce"); li += f'<div class="k{" z" if same(k) else ""}"><span data-t="{max(s - .15, 0):.2f}" data-e="{stop + .3:.2f}">{int(s) // 60}:{int(s) % 60:02d} </span><b>{who[t[1]]}:</b> {html.escape(t[5])}' + (f" <i>wada nagrania: {', '.join(name[f] for f in flaw)}</i>" if flaw else "") + "".join(f"<p>🎬 {html.escape(d['how'])}{(' <i>Nie umiemy jeszcze: ' + html.escape(d['no']) + '.</i>') if d['no'] else ''}</p><p class='s'>{note('llm', k, q + i)}</p>" for i, d in enumerate(g)) + "</div>"; q += n; j += 1
+    (L / "index.html").write_text(f"""<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Aktor jako reżyser</title><style>:root{{color-scheme:light dark}}body{{font:17px/1.45 system-ui;margin:20px auto;max-width:1250px;padding:0 16px}}.w{{display:flex;gap:24px;flex-wrap:wrap}}.v{{position:sticky;top:12px;align-self:flex-start}}video{{width:620px;max-width:100%;display:block}}p{{margin:3px 0}}.k{{margin:0 0 16px}}.z{{opacity:.45}}.s{{font-size:14px;opacity:.75}}.b{{color:#c2410c}}button{{font:inherit;padding:3px 12px;cursor:pointer;margin:0 6px 6px 0}}button.on,button.on2{{background:#2563eb;color:#fff}}.l{{flex:1;min-width:320px}}i{{opacity:.75}}</style>
+<h1>Aktor jako reżyser</h1><p>Cyfry przy linijce grają tylko ją. W wyszarzonych linijkach 1 i 2 brzmią tak samo.</p><div class="w"><div class="v"><div id="m"></div><video controls preload="auto"></video></div><div class="l">{li}</div></div>
+<script>const v=document.querySelector("video"),M=[["tekst","1. Cele z samego tekstu"],["llm","2. Cele od aktorów"],["oryginal","3. Oryginał"]],m=document.getElementById("m");function go(n){{const t=v.currentTime,p=!v.paused;v.src=n+".mp4";v.onloadedmetadata=()=>{{v.currentTime=t;if(p)v.play()}};[...m.children].forEach(b=>b.classList.toggle("on",b.dataset.n==n))}}
 M.forEach(([n,t])=>{{const b=document.createElement("button");b.textContent=t;b.dataset.n=n;b.onclick=()=>go(n);m.append(b)}});let end=0;v.ontimeupdate=()=>{{if(end&&v.currentTime>=end){{end=0;v.pause()}}}};document.querySelectorAll("[data-t]").forEach(b=>M.forEach(([n,t],i)=>{{const c=document.createElement("button");c.textContent=i+1;c.title=t;c.onclick=()=>{{const s=()=>{{v.currentTime=+b.dataset.t;end=+b.dataset.e;v.play()}};document.querySelectorAll(".on2").forEach(x=>x.classList.remove("on2"));c.classList.add("on2");v.pause();if(m.querySelector(".on").dataset.n==n)s();else{{go(n);v.onloadedmetadata=s}}}};b.append(c)}}));go("llm")</script></html>""")
 
 

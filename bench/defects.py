@@ -28,7 +28,7 @@ def measure(f, text):
     c = []
     for a, b, w in vow:
         z = H[(t >= a) & (t <= b)]; z = z[~np.isnan(z)]; c.append((round(float((z - np.minimum.accumulate(z)).max()), 1) if len(z) > 4 else 0., w))
-    out["climb"] = max(c); D = np.array([b - a for a, b, _ in vow]); k = int(D[:-1].argmax()); out["long"] = (round(float(D[k] / np.median(D)), 1), vow[k][2], round(float(D[k]), 2)); q = []
+    out["climb"] = max(c); D = np.array([b - a for a, b, _ in vow]); k = int(D[:-1].argmax()) if len(D) > 1 else 0; out["long"] = (round(float(D[k] / np.median(D)), 1), vow[k][2], round(float(D[k]), 2)); q = []
     for (s0, s1), (v0, v1) in zip(zip(S.syl, S.syl[1:]), zip(vow, vow[1:])):
         if s0[0] != s1[0]: continue
         i, j = int(v0[0] * 100), int(v1[1] * 100); run = best = 0

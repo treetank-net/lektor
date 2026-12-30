@@ -1,0 +1,124 @@
+"""The director's pass over raw takes: change the melody so that every sentence does what direction.py asks, choose the take AFTER the change, clean later.
+Usage: (venv/od, from bench/) x BENCH take RAW.wav KEY TEXT -> learn/direct/{llm,plain}/KEY/TAKE-g.wav (float) + TAKE.json with the marks of every version | all K N -> part K of N of all takes | choose
+A target is written for the syllables that matter (main word, what follows it, last word), the rest keeps the generator's own melody. g = how much of the way to the target we go: 0 (untouched), .6, 1. A shift is never over 7 st. One pass (repair_film.perform).
+Two marks, never mixed into one before the choice (U2): clean = pitch jump, climb, stretched vowel, cut end of the RAW take, and what our own change broke (blur of the voice against the raw take; saw = how jagged the pitch curve became, U4); fit = does the sentence do what was asked.
+choice = fit * clean - .15 * (mean shift / 7). All limits are set by hand and NOT checked against the owner's ear (U1, U5)."""
+import json, sys
+from pathlib import Path
+A = sys.argv[3:]; B = Path(sys.argv[2]).expanduser(); sys.argv = [*sys.argv[:3], "none"]
+import numpy as np, parselmouth, soundfile as sf, torch
+from scipy.interpolate import PchipInterpolator
+from scipy.signal import resample_poly
+import direction
+from auto_stress import Sound, nucleus, words_of
+from command import plan as order_plan, reach, track
+from detect import describe
+from repair_film import R, level, perform, pulses, swings
+D = B / "learn/direct"; G = (0., .6, 1.); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+
+
+class Part:  # one sentence of a clip, seen as if it stood alone
+    def __init__(s, S, W, a, b): s.W = W[a:b]; s.q = [i for i, r in enumerate(S.syl) if a <= r[0] < b]; s.syl = [(S.syl[i][0] - a, *S.syl[i][1:]) for i in s.q]
+    def of(s, w): j = s.W.index(w); o = [i for i, r in enumerate(s.syl) if r[0] == j]; return next((i for i in o if s.syl[i][3] == nucleus(w)[0]), o[0]), o[-1]
+
+
+def target(P, d):  # per syllable: heights against the middle of the sentence, None = the generator's own
+    n = len(P.syl); T = [None] * n; L = d["lift"]; k, l = P.of(d["main"]); z, e = P.of(P.W[-1])
+    if n == 1: return [[L - 3, L, 2.] if d["kind"] == "order" else [-3., -1., 5.] if d["kind"] == "ask" else [2., 1., -5.]]
+    if d["kind"] == "order": return order_plan(P, P.W, d["verbs"], "keep")
+    if d["kind"] == "call":
+        T[z] = [L - 1, L, L - 1.5]
+        if e != z: T[e] = [L - 4, -1., -4.]
+        return T
+    if d["kind"] == "ask":
+        if d["main"] != P.W[-1]: T[k] = [L - 2, L - 1]
+        if z == e: T[e] = [-3., -2., 5.]
+        else:
+            T[z] = [-2., -3.]; T[e] = [-1., 2., 5.5]
+            for i in range(z + 1, e): T[i] = [-2.5]
+        return T
+    if k >= z:  # the stress is on the last word
+        T[k] = [L, L + .5, -2., -6.] if k == e else [L - 1, L, L - 4]
+        for i in range(k + 1, e): T[i] = [-3.]
+        if e != k: T[e] = [-4., -6., -7.5]
+        if k: T[k - 1] = [-1.]
+        return T
+    T[k] = [L - 2, L, L - .5]
+    if l != k: T[l] = [L - 4, -1.]
+    T[z] = [-1., -5.] if z == e else [0., -1.5]
+    if e != z: T[e] = [-4., -6., -7.]
+    return T
+
+
+def heights(t, h, span, mid):  # start, highest, end of a syllable against the middle; None without a voice
+    z = h[(t >= span[0]) & (t <= span[1])]; z = z[z > 0]
+    if len(z) < 4: return None
+    z = 12 * np.log2(z) - mid; n = max(len(z) // 4, 1); return float(np.median(z[:n])), float(np.percentile(z, 90)), float(np.median(z[-n:]))
+
+
+def fits(P, d, H):  # does the sentence do what was asked? the marks and their reasons
+    k, l = P.of(d["main"]); z, e = P.of(P.W[-1]); n = len(H); m = {}; V = [i for i in range(n) if H[i]]
+    if H[e] and n > 1:
+        if d["kind"] == "ask": low = min(v for i in (z, e) if H[i] for v in H[i]); m["koniec idzie w górę"] = soft(H[e][2] - low, 0, 4)
+        else: m["koniec najniżej"] = soft(min([min(H[i]) for i in V if i != e], default=0) - H[e][2], -4, 0); m["ostatnia sylaba opada"] = soft(H[e][0] - H[e][2], -2, 1)
+    elif H[e]: m["opada" if d["kind"] != "ask" else "idzie w górę"] = soft((H[e][1] - H[e][2]) if d["kind"] != "ask" else H[e][2] - H[e][0], 0, 3)
+    if n > 1 and H[k] and d["kind"] != "ask": m[f"akcent na „{d['main']}”"] = soft(H[k][1] - max([H[i][1] for i in V if P.syl[i][0] != P.syl[k][0]], default=-5), -4, 0)
+    return m
+
+
+def saw(t, h):  # how jagged the pitch curve is: 95th percentile of its second difference, st per (5 ms)^2
+    s = np.where(h > 0, 12 * np.log2(np.maximum(h, 1)), np.nan); d = abs(s[2:] - 2 * s[1:-1] + s[:-2]); d = d[~np.isnan(d)]; return float(np.percentile(d, 95)) if len(d) else 0.
+
+
+def take(raw, key, text):
+    sys.argv = [*sys.argv[:3], "0", "1"]; import defects
+    from director import cut
+    from sidon_check import compare
+    raw = Path(raw); x, sr = sf.read(raw); x = level(resample_poly(x, R, sr)); base = D / f"level/{raw.stem}.wav"; base.parent.mkdir(parents=True, exist_ok=True); sf.write(base, x, R, subtype="FLOAT"); M = parselmouth.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); st = 12 * np.log2(np.maximum(h, 1)); E = reach(S, t, h); m = defects.measure(raw, text); clean0 = dict(jump=soft(m["jump"][0], 10, 5), climb=soft(m["climb"][0], 14, 8), long=soft(m["long"][0], 5, 2.6), end=0. if cut(raw) else 1.)
+    _, c, per, _ = swings(x, pulses(x)[0]); u, i = np.unique(c, return_index=True); out = dict(take=raw.stem, key=key, raw=dict(jump=m["jump"], climb=m["climb"], long=m["long"], cut=bool(cut(raw)), saw=round(saw(t, h), 3)), versions=[]); n = 0; bounds = []
+    for q in direction.split(text): w = len(words_of(q)); bounds.append((n, n + w)); n += w
+    for who, goals in (("llm", direction.LLM[key]), ("plain", direction.plain(text))):
+        P = [Part(S, W, a, b) for a, b in bounds]; mids = []
+        for p in P: a, b = E[p.q[0]][0], E[p.q[-1]][1]; z = st[(t >= a) & (t <= b) & (h > 0)]; mids.append(float(np.median(z)) if len(z) else float(np.median(st[h > 0])))
+        for g in G:
+            if g == 0 and who == "plain": pass
+            X, Y, moved, gain, seg = [], [], [], [], []
+            for p, d, mid in zip(P, goals, mids):
+                T = target(p, d); k, _ = p.of(d["main"])
+                for j, (q, T_) in enumerate(zip(p.q, T)):
+                    a, b = E[q]; v = (t >= a) & (t <= b) & (h > 0)
+                    if T_ is None or v.sum() < 8:  # too short a voice to bend: it came out deeper, not higher ("czy", 6 frames)
+                        X += list(t[v]); Y += list(st[v] + g * d["shift"]); continue
+                    s = np.linspace(a, b, 7); own = np.interp(s, t[v], np.convolve(np.pad(st[v], 2, "edge"), np.ones(5) / 5, "valid")); want = mid + d["shift"] + np.interp(np.linspace(0, 1, 7), np.linspace(0, 1, len(T_)) if len(T_) > 1 else [.5], T_); go = np.clip(want - own, -7, 7) * g; X += list(s); Y += list(own + go); moved.append(float(abs(go).mean()))
+                    if j == k and d["long"] > 1 and b - a > .04: seg.append((a, b, 1 + (min(d["long"], max(1., .3 / (b - a))) - 1) * g))  # no vowel over .3 s by our hand
+                    if d["kind"] == "ask" and j == len(T) - 1 and j != k: seg.append((a, b, 1 + (min(1.8, max(1., .2 / (b - a))) - 1) * g))  # a rise needs time: in 80 ms it is not heard as one
+                    if j == k and d["loud"]: gain.append((a, b, d["loud"] * g))
+            f = D / f"{who}/{raw.stem}-{g}.wav"; f.parent.mkdir(parents=True, exist_ok=True); src, dst = [0], [0]
+            if g:
+                o = np.argsort(X, kind="stable"); X, Y = np.array(X)[o], np.array(Y)[o]; keep = np.r_[True, np.diff(X) > .002]; F = PchipInterpolator(X[keep], Y[keep]); y = x.copy(); s = np.arange(len(x)) / R
+                for a, b, v in gain: y = y * 10 ** (np.interp(s, [a - .03, a, b, b + .03], [0, 1, 1, 0]) * v / 20)
+                for a, b, v in sorted(seg): a, b = int(a * R), int(b * R); dst += [dst[-1] + a - src[-1]]; dst += [dst[-1] + int((b - a) * v)]; src += [a, b]
+                dst.append(dst[-1] + len(x) - src[-1]); src.append(len(x)); back = lambda o: np.interp(o * R, dst, src) / R; lo, hi = X[keep][0], X[keep][-1]; y = level(perform(y, u, per[i], np.array(src), np.array(dst), lambda o: 2 ** (float(F(np.clip(back(o), lo, hi))) / 12), []))
+            else: y = x; src, dst = [0, len(x)], [0, len(x)]
+            sf.write(f, y, R, subtype="FLOAT"); t2, h2 = track(y); new = lambda v: float(np.interp(v * R, src, dst)) / R; marks = {}; tell = []
+            for j, (p, d) in enumerate(zip(P, goals)):
+                a, b = new(E[p.q[0]][0]), new(E[p.q[-1]][1]); z = h2[(t2 >= a) & (t2 <= b)]; z = z[z > 0]; mid = float(np.median(12 * np.log2(z))) if len(z) else 0.; H = [heights(t2, h2, (new(E[q][0]), new(E[q][1])), mid) for q in p.q]; marks |= {f"{j + 1}. {k}": round(v, 2) for k, v in fits(p, d, H).items()}; tell.append(" ".join(f"{r[2]}({'%+.0f>%+.0f>%+.0f' % v if v else '?'})" for r, v in zip(p.syl, H)))
+            blur = 0.
+            if g: z = np.nan_to_num(compare(base, f)[0]["blur"]); z = np.array([z[max(q - 1, 0):q + 2].min() for q in range(len(z))]); blur = float(np.percentile(z, 99))
+            s = saw(t2, h2); clean = clean0 | dict(blur=soft(blur, .5, .2), saw=soft(s - out["raw"]["saw"], .6, .15)); w = list(marks.values()) or [.5]; fit = .6 * min(w) + .4 * sum(w) / len(w); change = float(np.mean(moved)) if moved else 0.; c_ = min(clean.values()); out["versions"].append(dict(who=who, g=g, file=str(f), fit=round(fit, 3), clean=round(c_, 3), change=round(change, 2), blur=round(blur, 2), saw=round(s, 3), marks=marks, cleans={k: round(v, 2) for k, v in clean.items()}, melody=tell, cuts=[round(new((E[a.q[-1]][1] + E[b.q[0]][0]) / 2), 3) for a, b in zip(P, P[1:])], total=round(fit * (.1 + .9 * c_) - .15 * change / 7, 3)))
+    (D / f"takes/{raw.stem}.json").write_text(json.dumps(out, ensure_ascii=False)); return out
+
+
+def takes():
+    T = {int(i["out"][:4]): i["text"] for i in json.load(open(B / "out/night_in/manifest.json"))["items"]}; o = [(f, int(f.name[:4]), T[int(f.name[:4])]) for f in sorted((B / "out/night_out").glob("*.wav")) if abs(sf.read(f)[0]).max() > .02]
+    return o + [(f, 6, "Cóż, gdyby cię to naprawdę wkurzało, to byś tego nie robił.") for f in sorted((B / "learn/one/vc-out").glob("0006-*.wav"))] + [(f, 13, "Nie.") for f in sorted((B / "learn/one/vc-out").glob("0013-*.wav")) if abs(sf.read(f)[0]).max() > .02]
+
+
+if __name__ == "__main__":
+    torch.set_num_threads(1); (D / "takes").mkdir(parents=True, exist_ok=True)
+    if A[0] == "take": print(json.dumps(take(A[1], int(A[2]), A[3]), ensure_ascii=False, indent=0))
+    elif A[0] == "all":
+        for f, k, s in takes()[int(A[1])::int(A[2])]:
+            if (D / f"takes/{f.stem}.json").exists(): continue
+            try: take(f, k, s)
+            except Exception as e: import traceback; print("FAILED", f.stem, repr(e)[:200], traceback.format_exc().splitlines()[-3][:160], flush=True)

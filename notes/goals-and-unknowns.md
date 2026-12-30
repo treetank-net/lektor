@@ -1,0 +1,25 @@
+# Goals, and what we do not know (the owner, 2026-12-30 09:57)
+
+One of the goals is to remove uncertainty. Every unknown below has a way to settle it; a mark which was not checked
+against the owner's ear is a guess, and is called one.
+
+## Unknown
+| # | Question | State | How to settle |
+|---|---|---|---|
+| U1 | Do the raw takes have defects before we touch them? | jump/climb/long are measured, but they also point at praised clips; only damage by our own tools and a cut end count as sure | the owner marks good and bad lines on `listen/noc`; count how often each measure agrees |
+| U2 | Do takes which fit the melody worse have fewer defects? | not looked at; the choice mixed both into one mark | keep two marks apart, clean and fitting, for every take; compare over all takes |
+| U3 | Which take is the best one to EDIT? | unknown; the night's choice was for the best take as it is | correct every take without an unrepairable defect, choose after the correction |
+| U4 | Does our melody tool leave saw-like edges which Sidon does not repair? | suspected by the owner (the "Idą po ciebie, Barbaro" clips) | measure edges of the pitch and loudness curve raw / corrected / cleaned; listen to the worst places |
+| U5 | Are the marks of melody_report right outside one sentence? | limits set on twelve clips of one sentence | the same list from U1 |
+| U6 | How much can be decided without an LLM? | unknown | the same takes, the same tools, goals once from an LLM director and once from punctuation and word lists; both on one page |
+
+## Goals
+1. **A director's pass**: an LLM reads the scene and says "here it must sound like this; there not like Z but like U; stress on W"; the tools carry it out. The same tools must also run as an ordinary step of the program, on every clip, with or without an LLM.
+2. **Highest quality first, degraded afterwards**: the voice is made as good as we can, and only then given the noise, band and room of the film. The clean version always stays.
+3. **The line fits its situation**: the music and background which we turn down must go on playing under the Polish line, or be rebuilt, above all where our line does not fall into the natural pause of the original.
+4. **Rebuilding voice quality** (Sidon now) must not hide defects: reject before cleaning.
+
+## First numbers (2026-12-30, 127 raw takes of the NotLD scene; our own marks, not the owner's ear)
+- U2: clean and fitting marks of raw takes go their own ways (rank correlation .10, 0 = no relation); on 14 of 47 lines the best fitting take was not the cleanest. So two marks, and the choice after the correction.
+- U3: choosing after the correction took another take than the night's choice on 17 of 47 lines (LLM director), 14 (no LLM).
+- U6: fit to the goals, 0..1, higher = better: best raw .59 -> .82 with the director's goals, .55 -> .78 with punctuation only. The correction is made towards the same goals it is marked on, so this shows the tools work, not that it sounds better.

@@ -3,6 +3,13 @@
 One of the goals is to remove uncertainty. Every unknown below has a way to settle it; a mark which was not checked
 against the owner's ear is a guess, and is called one.
 
+## THE GOAL (set by the owner, 2026-12-30 17:44)
+> In our finished program, in the cemetery scene, at least 8 of 10 Polish lines sound like the same actor, and melody and pronunciation do not get worse; melody and the stress of words count too, they must be chosen right.
+
+Measured with `bench/goal.py` on the clips `lektor` itself makes (clips over 1.2 s for the voice, all clips for the rest). State when it was set, `learn/direct3`:
+voice like the actor (`voice_like.py` >= .38, never softened): 4 of 43; stress on an ordered word 43 of 56; not flat 50 of 56; tempo right 47 of 56. Target: 80 % each, none lower than now.
+The judge is the owner's ear: 10 lines beside the original, 8 times "yes, that is him". If the numbers say yes and he says no, the numbers are wrong.
+
 ## Unknown
 | # | Question | State | How to settle |
 |---|---|---|---|

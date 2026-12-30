@@ -61,7 +61,7 @@ class Project:
     def direct(s):
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
-        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.wait(s.start("voice_style.py", "takes", s.d), s.start("scene_script.py", "choose", s.d))
+        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.py("voice_style.py", "takes", s.d); s.py("scene_script.py", "choose", s.d)
     def second(s):
         if s.conf.get("script") and not s.conf.get("llm"): return  # a script by hand and no LLM named: the program's choice stands
         G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *(["--llm", s.conf["llm"]] if s.conf.get("llm") else []), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))

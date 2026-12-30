@@ -38,17 +38,28 @@ def judge():
         except Exception as e: print("judge failed", f.name, repr(e)[:200], traceback.format_exc().splitlines()[-3][:160], flush=True)
 
 
+def alike(k, take, A, Y):  # does the take speak the way the actor does: whisper, effort, breath, roughness, each against the speaker's usual -> 0..1
+    P = [p for j in direction.GROUPS[k] for p in A.get(str(j), {}).get("parts", [])]; z = Y.get(take, {}).get("z")
+    if not P or not z: return None
+    n = np.array([max(p["to"] - p["at"], .1) for p in P]); d = []
+    for m in ("voiced", "tilt", "breath", "jitter"):
+        a = np.array([np.nan if p["z"].get(m) is None else p["z"][m] for p in P]); ok = ~np.isnan(a)
+        if ok.any() and z.get(m) is not None: d.append(min(abs(np.clip(np.average(a[ok], weights=n[ok]), -2.5, 2.5) - np.clip(z[m], -2.5, 2.5)), 3))
+    return round(float(1 - np.mean(d) / 3), 2) if d else None
+
+
 def choose():
+    A, Y = [json.load(open(f)) if f.exists() else {} for f in (B / "learn/actor/style.json", D / "style.json")]
     said = {q["f"][:-4]: q for p in O.glob("words-*.jsonl") for q in map(json.loads, open(p))}; V = {}
     for f in sorted((D / "takes").glob("*.json")):
         t = json.load(open(f)); k = t["key"]; x, r = sf.read(next(q["file"] for q in t["versions"] if q["g"] == 0)); n = r // 50; m = len(x) // n; e = 10 * np.log10((x[-m * n:].reshape(m, n) ** 2).mean(1) + 1e-12); end = soft(e[-2:].max() - e.max(), -10, -35)
         if len(direction.LLM[k]) > 1 and not (O / f"judged/{t['take']}.json").exists(): print("no cuts, take left out:", t["take"]); continue
         for v in t["versions"]: v["cleans"]["end"] = max(v["cleans"]["end"], round(end, 2)); v["clean"] = min(v["cleans"].values()); V.setdefault(k, []).append(X.again(v, (direction.LLM if v["who"] == "llm" else direction.OTHER)[k], direction.FULL[k]) | dict(take=t["take"]))
-    json.dump({k: [dict({q: v[q] for q in ("take", "who", "g", "fit", "clean", "change", "marks", "cleans", "melody")}, said=said.get(v["take"], {}).get("said"), heard=said.get(v["take"], {}).get("heard"), seconds=round(sf.info(v["file"]).duration, 2)) for v in c] for k, c in V.items()}, open(D / "all.json", "w"), ensure_ascii=False)
+    json.dump({k: [dict({q: v[q] for q in ("take", "who", "g", "fit", "clean", "change", "marks", "cleans", "melody")}, style=alike(k, v["take"], A, Y), said=said.get(v["take"], {}).get("said"), heard=said.get(v["take"], {}).get("heard"), seconds=round(sf.info(v["file"]).duration, 2)) for v in c] for k, c in V.items()}, open(D / "all.json", "w"), ensure_ascii=False)
     C = {}; I = D / "in"; I.mkdir(exist_ok=True); picks = json.load(open(B / "picks.json")) if (B / "picks.json").exists() else {}
     for k, c in V.items():
         best = max(said.get(v["take"], {}).get("said", 0) for v in c)
-        for v in c: s = said.get(v["take"], dict(said=0, heard="?")); v.update(said=s["said"], heard=s["heard"], score=round(v["total"] * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) - .05 * (v["who"] == "other"), 3))
+        for v in c: s = said.get(v["take"], dict(said=0, heard="?")); v.update(said=s["said"], heard=s["heard"], score=round(v["total"] * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) * (.85 + .15 * (st if (st := alike(k, v["take"], A, Y)) is not None else .6)) - .05 * (v["who"] == "other"), 3), style=st)  # style weighs little: the measures are not proven by ear
         v = max([q for q in c if (p := (str(picks.get(str(k), "")) + "::").split(":"))[0] == q["take"] and p[1] in ("", q["who"]) and p[2] in ("", str(q["g"]))] or c, key=lambda q: q["score"]); own = max((q for q in c if q["g"] == 0), key=lambda q: q["score"]); v |= dict(clip=f"{v['take']}-{'raw' if v['g'] == 0 else v['who'] + '-' + str(v['g'])}", takes=len({q["take"] for q in c}), best_raw=own["score"]); C[k] = v
         f = I / f"{v['clip']}.wav"; f.exists() or __import__("shutil").copy(v["file"], f)
     json.dump(C, open(D / "choice.json", "w"), ensure_ascii=False, indent=1); miss = [k for k in direction.GROUPS if k not in C]; a = [x for v in C.values() for m, x in v["marks"].items() if "akcent" in m]

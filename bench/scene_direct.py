@@ -58,7 +58,22 @@ def choose():
     print("clips to clean", len(names))
 
 
+def told(P, S, r, room):  # sentences of one line -> joined with the loudness and the pauses of the script; room = seconds the line may last
+    """A pause is changed only where a real silence stands (60 ms, 30 dB under the line's top): otherwise the words run together and a cut would be heard. Pauses are shortened together if the line would run into the next one."""
+    h = r // 100; top = max(np.sqrt(np.mean(p ** 2)) for p in P if len(p)); lv = lambda y: 10 * np.log10((y[:len(y) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); q = lambda v: (np.flatnonzero(v > 20 * np.log10(top) - 30)); X, gaps = [], []
+    for i, p in enumerate(P):
+        on = q(lv(p)); a, b = (max(on[0] - 1, 0) * h, min((on[-1] + 3) * h, len(p))) if len(on) else (0, len(p)); X.append((p, a, b))
+    base = np.mean([float(s.get("loud") or 0) for s in S]); out = []; have = [(len(X[i][0]) - X[i][2] + X[i + 1][1]) / r for i in range(len(X) - 1)]; want = [h_ if h_ < .06 else float(np.clip(s.get("pause") if s.get("pause") is not None else h_, .06, 1.5)) for h_, s in zip(have, S)]
+    talk = sum(b - a for _, a, b in X) / r; over = talk + sum(want) - room; free = sum(max(w - .08, 0) for w in want)
+    if over > 0 and free > 0: want = [w - max(w - .08, 0) * min(over / free, 1) for w in want]
+    for i, (p, a, b) in enumerate(X):
+        a_, b_ = (a if i and have[i - 1] >= .06 else 0), (b if i < len(have) and have[i] >= .06 else len(p)); y = p[a_:b_] * 10 ** (np.clip(float(S[i].get("loud") or 0) - base, -4, 4) / 20); out.append(y)
+        if i < len(have) and have[i] >= .06: f = min(h, len(y)); y[-f:] *= np.linspace(1, 0, f); out.append(np.zeros(int(want[i] * r)))
+    return np.concatenate(out), [(round(a, 2), round(b, 2)) for a, b in zip(have, want)]
+
+
 def place(w, c):
+    say = json.load(open(os.environ["SCRIPT"]))["lines"] if os.environ.get("SCRIPT") else {}; done = {}
     P = D / f"pick-{w}"; P.mkdir(exist_ok=True); gold = json.load(open(B / "learn/hand/acc/times.json")) if (B / "learn/hand/acc/times.json").exists() else {t[0]: dict(loud=[t[2], t[3]]) for t in T}; when, end, row = {}, 0., {int(t[0]): j for j, t in enumerate(T)}
     for k in sorted(c):
         v = c[k]; x, r = sf.read(D / f"clean/{v['clip']}.wav"); e = np.convolve(x ** 2, np.ones(r // 50), "same"); at = [0]
@@ -67,8 +82,11 @@ def place(w, c):
             for m, m0, p in zip(v["cuts"], raw0, seen, strict=True): a = int(max(m + p - m0 - .04, 0) * r); z = e[a:int((m + p - m0 + .04) * r)]; at.append(a + int(z.argmin()))
         at.append(len(x)); q = 0; j = row[k]
         while q < len(at) - 1:
-            t = T[j]; n = len(direction.split(t[5])); y = x[at[q]:at[q + n]]; h = r // 100; l = 10 * np.log10((y[:len(y) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); s = np.where(l > l.max() - 40)[0]; y = y[max(s[0] - 2, 0) * h:(s[-1] + 5) * h].copy(); y[:h // 2] *= np.linspace(0, 1, h // 2); y[-3 * h:] *= np.linspace(1, 0, 3 * h) if len(y) >= 3 * h else 1
+            t = T[j]; n = len(direction.split(t[5])); y = x[at[q]:at[q + n]].copy(); S = say.get(t[0], {}).get("sentences", [])
+            if n > 1 and len(S) == n: y, done[t[0]] = told([x[at[q + i]:at[q + i + 1]] for i in range(n)], S, r, max((T[j + 1][2] if j + 1 < len(T) else t[3] + 1) - max(t[2], end + .08) - .08, .5))
+            h = r // 100; l = 10 * np.log10((y[:len(y) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); s = np.where(l > l.max() - 40)[0]; y = y[max(s[0] - 2, 0) * h:(s[-1] + 5) * h].copy(); y[:h // 2] *= np.linspace(0, 1, h // 2); y[-3 * h:] *= np.linspace(1, 0, 3 * h) if len(y) >= 3 * h else 1
             s = max(t[2], end + .08); end = s + len(y) / r; s - t[2] > .3 and print(w, t[0], "late by %.1f s" % (s - t[2])); sf.write(P / f"{int(t[0]):04d}.wav", .9 * y / abs(y).max(), r); when[t[0]] = dict(at=round(s, 3), loud=gold[t[0]]["loud"]); q += n; j += 1
+    done and print("pauses inside lines (was, set):", done)
     assert len(when) == len(T), [t[0] for t in T if t[0] not in when]; json.dump(when, open(P / "times.json", "w")); return when
 
 

@@ -80,7 +80,7 @@ def check():
         if not x or not x.get("sentences"): bad.append((l[0], "missing")); continue
         for q in x["sentences"]:
             for n, d, lo, hi in (("strength", 1., .6, 1.4), ("loud", 0., -4., 4.), ("pause", .2, 0., 1.5), ("sure", .7, 0., 1.), ("breath", 0., 0., 3.), ("rough", 0., 0., 3.)): v = q.get(n); q[n] = min(max(v, lo), hi) if isinstance(v, (int, float)) else d  # an LLM writes "normal" now and then
-            q["emotion"] = q.get("emotion") if q.get("emotion") in EMO else x.get("emotion"); q["voice"] = q.get("voice") if q.get("voice") in VOICE else "normal"; q.setdefault("say", ""); use[q["melody"]] = use.get(q["melody"], 0) + 1
+            q["emotion"] = q.get("emotion") if q.get("emotion") in EMO else x.get("emotion"); q["voice"] = q.get("voice") if q.get("voice") in VOICE else "normal"; q["tempo"] = q.get("tempo") if q.get("tempo") in ("slow", "normal", "fast") else "normal"; q["say"] = q.get("say") or ""; q["melody"] = q.get("melody") or "plain"; q["main"] = q.get("main") or ""; use[q["melody"]] = use.get(q["melody"], 0) + 1
             if q.get("form") not in FORMS: bad.append((l[0], "no such form", q.get("form")))
             if q.get("sure", 1) < .7 and not q.get("other"): bad.append((l[0], "unsure without a second way", q["pl"]))
             if q["melody"] not in PACK: bad.append((l[0], "no such melody", q["melody"]))
@@ -94,6 +94,7 @@ def check():
         if x.get("who") and x["who"] not in WHO: x.pop("who")
         if x.get("emotion") not in EMO: bad.append((l[0], "no such emotion", x.get("emotion")))
         n = sum(syl(q["pl"]) for q in x["sentences"]); d = l[3] - l[2]; n / d > 7 and (long.append((l[0], f"{n} syl in {d:.1f} s")), bad.append((l[0], f"too long: {n} syllables in {d:.1f} s, make it shorter")))
+    (O / "script.json").write_text(json.dumps(D, ensure_ascii=False, indent=1))  # with what was missing filled in: the other tools read the file
     print("faults", bad, "\ntoo fast (>7 syl/s of the actor's time)", long, "\nmelodies", dict(sorted(use.items(), key=lambda t: -t[1]))); return D, bad
 
 
@@ -130,6 +131,8 @@ def review():
     r = ask("You are the Polish dialogue editor of a dubbing studio, a native speaker with a good ear. Below is a finished dubbing script of one scene. Read it aloud in your head from beginning to end, as a conversation. Change ONLY lines where a Pole would not speak like that in this situation, where the meaning or the joke of the original is lost, where the line does not answer the one before it, where the stressed word is wrong for a Polish speaker, or where the melody contradicts the emotion. Leave good lines alone. Keep the length close to the actor's time (at most 6 syllables per second). " + NAMES + f"\nScene: {D['scene']}\n\n" + "\n".join(f"{k} | {en[k][1]} {en[k][2]:.1f} s | {en[k][0]} | {v['emotion']} | " + json.dumps([{x: q.get(x) for x in ('pl', 'form', 'emotion', 'voice', 'breath', 'rough', 'tempo', 'say', 'melody', 'main', 'sure', 'other')} for q in v["sentences"]], ensure_ascii=False) for k, v in D["lines"].items()) + '\n\nAnswer with ONLY a JSON object {"line number": {"emotion": .., "reason": "why changed", "sentences": [{"pl","form","emotion","voice","breath","rough","say","melody","main","strength","tempo","loud","pause","cannot","sure","other","take","why"}]}} holding just the changed lines.')
     new = json.loads(r[r.index("{"):r.rindex("}") + 1])
     for k, v in new.items(): print(k, "|", " ".join(q["pl"] for q in D["lines"][k]["sentences"]), "->", " ".join(q["pl"] for q in v["sentences"]), [(q["melody"], q["main"]) for q in v["sentences"]], "|", v.get("reason"))
+    for k, v in new.items():  # what the editor left out stays as it was, sentence by sentence
+        o = D["lines"][k]["sentences"]; v["sentences"] = [(next((p for p in o if p["pl"] == q["pl"]), None) or (o[i] if len(o) == len(v["sentences"]) else {})) | {a: b for a, b in q.items() if b is not None or a == "other"} for i, q in enumerate(v["sentences"])]
     merge(D, json.dumps({k: D["lines"][k] | v for k, v in new.items()}, ensure_ascii=False)); fix(*check())
 
 
@@ -166,7 +169,7 @@ def second():  # the director hears about the recordings: ALL lines, ALL takes a
         out.append(f"### recording {k} = lines {', '.join(ks)}")
         for j in ks: out.append(f"line {j} {L[j][1]} {L[j][3] - L[j][2]:.1f} s | {L[j][4]} | {json.dumps(D['lines'][j], ensure_ascii=False)}" + (f"\nthe actor's way of speaking: {[(p['words'], p['z'], p['says']) for p in Y[j]['parts']]}" if j in Y else ""))
         c = N.get(k); out.append(f"the program chose: {c['take']}:{c['who']}:{c['g']} score {c['score']}" if c else "NO usable recording")
-        for v in A.get(k, []): out.append(f"- {v['take']}:{v['who']}:{v['g']} {v['seconds']} s, heard ({v['said']}): {v['heard']} | does as told {v['fit']} {json.dumps(v['marks'], ensure_ascii=False)} | clean {v['clean']} {json.dumps(v['cleans'])} | moved {v['change']} st | melody {' / '.join(v['melody'])}" + (f" | way of speaking {Z[v['take']]['z']} {Z[v['take']]['says']}" if v['take'] in Z else ""))
+        for v in A.get(k, []): out.append(f"- {v['take']}:{v['who']}:{v['g']} {v['seconds']} s, heard ({v['said']}): {v['heard']} | does as told {v['fit']} {json.dumps(v['marks'], ensure_ascii=False)} | clean {v['clean']} {json.dumps(v['cleans'])} | speaks like the actor {v.get('style')} | moved {v['change']} st | melody {' / '.join(v['melody'])}" + (f" | way of speaking {Z[v['take']]['z']} {Z[v['take']]['says']}" if v['take'] in Z else ""))
     r = ask(f"""You are the director of a Polish dubbing. You wrote the script; a program recorded several takes of every recording and corrected their melody. Now decide on the final version. You see everything the program knows. Its marks (0-1, higher = better) were set by hand and are often wrong: they are hints. Weigh them against the scene.
 A take is named TAKE:WAY:STRENGTH. WAY llm = your first way, other = your second way; STRENGTH 0 = the recording untouched, .6 and 1 = melody corrected, 2 and 3 = corrected harder. melody = per syllable (start>top>end in semitones against the middle of the sentence, ? = no voice there). heard = what a speech recognizer understood (it misspells names). way of speaking = voiced (low = whisper), hnr (low = breathy), tilt (high = effort), jitter (high = rough), breath (high = air in the voice), loud, height: 0 = usual for this speaker, for the actor against his other phrases, for a take against the other takes; prefer the take which departs from the usual the way the script and the actor do.
 In this folder: sheet*.jpg (three frames a line), film*.jpg (every half second), sound*.png (sound of the ACTOR's lines), brief.md (all you had when writing).

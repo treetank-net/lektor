@@ -88,3 +88,16 @@ So the generator tends to "dawno cię nie widziałam w KOŚCIELE", and our corre
 X-Voice reads phonetic text WITH stress marks (vocab has ˈ and ˌ, trained with them); espeak puts a full mark on nearly every word: all words equal. New item fields in `xvoice_run.py`: `stress` = words,
 `how` = low (the other words get the secondary mark) / none (no mark) / long (none + the ordered word's vowel marked long). Nothing about this was in our notes; the web search found no one describing it for the F5 family
 (the original [F5-TTS](https://arxiv.org/abs/2410.06885) reads letters, so it has no such marks). Trial: 5 lines, 3 seeds, 16 steps, on the laptop (`venv/xvcpu`), `out/accent_try`.
+
+First result (16:26, 5 lines, one seed, 16 steps, marks taken off the other words against the usual input). Number: the ordered word's stand-out minus the strongest other word's; higher = better, over 0 = it stands out most.
+
+| line, ordered word | usual | marks only on the ordered word |
+|---|---|---|
+| siebie | -1.9 | -0.3 |
+| sensu | -3.2 | -1.3 |
+| idą | +0.2 | +0.9 |
+| nikogo | +5.6 | +5.8 |
+| dawno | +0.1 | -0.1 |
+
+Four of five better, by 1.0 on average, but no line which missed its word now hits it, and the melody stays nearly the same with the same seed. Five pairs prove nothing. NOT built in.
+Tonight on jmpc (timer `lektor-accent`): 75 takes, 3 seeds, 32 steps, also with the ordered vowel marked long and with a stronger pull towards the text (cfg2 6.5). Read with the margin above.

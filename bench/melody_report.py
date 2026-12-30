@@ -25,10 +25,11 @@ def report(f, text, end="down"):
     marks = {}; V = [q for q in H if q[3]]; z = H[-1]
     if z[3]:
         s = z[5]; marks["the last syllable " + ("falls" if end == "down" else "rises")] = (soft(-s, -5, -2) if end == "down" else soft(s, 0, 3), f"{z[1]} {z[3][0]:+.0f} > {z[3][2]:+.0f}, up again by {s:.0f}")
-        if end == "down": low = min(min(q[3]) for q in V[:-1]); marks["the end is the lowest place"] = (soft(low - z[3][2], -4, 0), f"end {z[3][2]:+.0f}, lowest before it {low:+.0f}")
+        if end == "down": low = min((min(q[3]) for q in V[:-1]), default=z[3][2]); marks["the end is the lowest place"] = (soft(low - z[3][2], -4, 0), f"end {z[3][2]:+.0f}, lowest before it {low:+.0f}")
     q = [v for v in V if v[0] == len(W) - 1 and v[2]]
+    q = q and [v for v in V if v[0] == len(W) - 1 and v is not z]  # a last word of one syllable has nothing before its end
     if q and z[3] and end == "down":
-        d = max(max(v[3]) for v in V if v[0] == len(W) - 1 and v is not z) - z[3][2]; marks["the last word comes down from its stress"] = (soft(d, 0, 5), f"by {d:.0f} st"); k = "the last syllable falls"; v, s = marks[k]
+        d = max(max(v[3]) for v in q) - z[3][2]; marks["the last word comes down from its stress"] = (soft(d, 0, 5), f"by {d:.0f} st"); k = "the last syllable falls"; v, s = marks[k]
         marks[k] = (max(v, soft(d, 8, 12)), s + f", {d:.0f} st under the stress")  # a small turn up far below the stress still sounds closed (take 0-52, praised)
     c = text.split(",")[0]; n = len(words_of(c)) - 1
     if "," in text and n < 2:  # a name called at the start: rising through its last syllable it asks

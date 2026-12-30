@@ -24,7 +24,7 @@ def follow(a, b):  # b warped onto a: lags at 10 ms steps, smoothed, only where 
 
 
 def patch(X, D, spec, d_spec):  # the cleanest version; a piece from silence to silence is replaced only when it is flawed and another version is clearly cleaner there
-    n = D.shape[1]; E = np.array([[10 * np.log10((x[i * H:(i + 1) * H] ** 2).mean() + 1e-12) for i in range(n)] for x in X]); E = (E - E.max(1, keepdims=True)).max(0); q = E < -30; cut = []; i = 0
+    n = min(D.shape[1], *(len(x) // H for x in X)); E = np.array([[10 * np.log10((x[i * H:(i + 1) * H] ** 2).mean() + 1e-12) for i in range(n)] for x in X]); E = (E - E.max(1, keepdims=True)).max(0); q = E < -30; cut = []; i = 0
     while i < n:
         j = i
         while j < n and q[j]: j += 1

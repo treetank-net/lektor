@@ -15,7 +15,7 @@ from command import plan as order_plan, reach, track
 from detect import describe
 from parselmouth.praat import call
 from repair_film import R, level, perform, swings
-D = B / os.environ.get("DIRECT", "learn/direct"); G = (0., .6, 1., 2., 3.); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+D = B / os.environ.get("DIRECT", "learn/direct"); G = (0., .6, 1., 2., 3.); ONSET = float(os.environ.get("ONSET", 1.35)); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
 
 
 def pulses(x):  # moments of the voice's vibrations. repair_own.pulses starts at 100 Hz (made for the actress): under it Johnny's voice (85-100 Hz) had no marks or marks of noise at 500 Hz, and the correction did nothing or halved the tone
@@ -54,6 +54,12 @@ def target(P, d):  # per syllable: heights against the middle of the sentence, N
     T[z] = [-1., -5.] if z == e else [0., -1.5]
     if e != z: T[e] = [-4., -6., -7.]
     return T
+
+
+def opening(S, E, q):  # the consonants which open syllable q: their span, s; of a stop only the closed part, its burst is not doubled
+    y = S.syl[q][2]; n = next(i for i, c in enumerate(y) if c in "aeiouyąęó"); b = E[q][0]; a = max(S.syl[q][5], E[q - 1][1] if q else 0.)
+    if not n or b - a < .03: return None
+    return (a, a + .55 * (b - a)) if y[0] in "pktbdgcć" else (a, b - .01)
 
 
 def heights(t, h, span, mid):  # start, highest, end of a syllable against the middle; None without a voice
@@ -108,6 +114,7 @@ def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead o
                         X += list(t[v]); Y += list(st[v] + g * d["shift"]); continue
                     s = np.linspace(a, b, 7); own = np.interp(s, t[v], np.convolve(np.pad(st[v], 2, "edge"), np.ones(5) / 5, "valid")); want = mid + d["shift"] + np.interp(np.linspace(0, 1, 7), np.linspace(0, 1, len(T_)) if len(T_) > 1 else [.5], T_); go = np.clip(want - own, -7, 7) * g; X += list(s); Y += list(own + go); moved.append(float(abs(go).mean()))
                     if j == k and d["long"] > 1 and b - a > .04: seg.append((a, b, 1 + (min(max(d["long"], min(.12 + .02 * hard_, 2. * (b - a)) / (b - a)) if hard_ else d["long"], max(1., .3 / (b - a))) - 1) * g))  # no vowel over .3 s by our hand
+                    if j == k and (on := d.get("onset", ONSET)) > 1 and (c := opening(S, E, q)): seg.append((*c, min(1 + (on - 1) * g + .1 * hard, max(1., .24 / (c[1] - c[0])))))
                     if d["kind"] == "ask" and j == len(T) - 1 and j != k: seg.append((a, b, 1 + (min(1.8, max(1., .2 / (b - a))) - 1) * g))  # a rise needs time: in 80 ms it is not heard as one
                     if j == k and d["loud"]: gain.append((a, b, d["loud"] * g))
             f = D / f"{who}/{raw.stem}-{G_}.wav"; f.parent.mkdir(parents=True, exist_ok=True); src, dst = [0], [0]

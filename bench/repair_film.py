@@ -17,6 +17,17 @@ def notes(x24, text):
     return out, [(p[-1], q[0]) for p, q in zip(L, L[1:])]
 
 
+def hiss(x, back, plain):
+    """The voiceless sound where it is played slower: by short grains, so that "s" keeps its height (read slowly it would sink); elsewhere the plain copy."""
+    N = len(back); slow = np.gradient(back) < .97
+    if not slow.any(): return plain
+    L = int(.012 * R); h = L // 2; win = np.hanning(L + 2)[1:-1]; y, w = np.zeros(N + L), np.zeros(N + L); r = np.random.default_rng(1)
+    for o in range(0, N - 1, h):
+        if not slow[max(o - L, 0):o + L].any(): continue
+        c = int(np.clip(back[o] - h + r.integers(-L // 6, L // 6 + 1), 0, len(x) - L)); y[o:o + L] += x[c:c + L] * win; w[o:o + L] += win ** 2
+    m = np.convolve(slow, np.hanning(97) / np.hanning(97).sum(), "same").clip(0, 1); return m * y[:N] / np.sqrt(np.maximum(w[:N], .3)) + (1 - m) * plain
+
+
 def perform(x, marks, per, src, dst, f, mute):
     """x played along the map src -> dst (samples), voice by whole vibrations at the pitch f(output time), the rest copied; mute = output stretches of silence"""
     N = int(dst[-1]); g = np.arange(N); back = np.interp(g, dst, src); out, w, v = np.zeros(N), np.zeros(N), np.zeros(len(x))
@@ -27,7 +38,7 @@ def perform(x, marks, per, src, dst, f, mute):
         o, stop = np.interp(M[0] * R, src, dst), np.interp((M[-1] + Q[-1] * .5) * R, src, dst)
         while o <= stop:
             i = int(np.argmin(abs(M * R - back[min(int(o), N - 1)]))); h = int(Q[i] * R); c = int(round(M[i] * R)); a = np.arange(-h, h + 1); k = (c + a >= 0) & (c + a < len(x)) & (int(o) + a >= 0) & (int(o) + a < N); q = np.hanning(2 * h + 3)[1:-1][k]; out[int(o) + a[k]] += x[c + a[k]] * q; w[int(o) + a[k]] += q; o += R / f(o / R)
-    vv = v[np.minimum(back.astype(int), len(x) - 1)]; y = out / np.maximum(w, .35) * vv + x[np.minimum(np.round(back).astype(int), len(x) - 1)] * (1 - vv); e = np.ones(N)
+    vv = v[np.minimum(back.astype(int), len(x) - 1)]; y = out / np.maximum(w, .35) * vv + hiss(x, back, x[np.minimum(np.round(back).astype(int), len(x) - 1)]) * (1 - vv); e = np.ones(N)
     for a, b in mute: e[a:b] = 0
     return y * fftconvolve(e, np.hanning(481) / np.hanning(481).sum(), "same").clip(0, 1)
 

@@ -10,8 +10,8 @@ Out (--out): voice/NNNN.wav (fitted clips), voice.wav, back.wav, mix.wav, report
 Voice, per line. Everything is measured on the original voice of the same speaker, near lines counting more (kernel TAU s):
   spectrum -> matching EQ; voice peaks against their mean -> soft limiting; speed at which sound dies away -> room; harmonicity -> roughness;
   K-weighted loudness of that very line -> level, raised at most 3 dB if the background covers the Polish line more than it covered the English.
-Background: outside speech the original sound itself; under speech the separated background, with the film's own noise floor put back and
-  music lifted where separation took it away.
+Background: outside speech the original sound itself; under speech the separated background, lifted by up to 6 dB
+  and filled with noise up to the level of the pauses near by, in every band.
 
 --over: JSON {"21": {"strength": 1.5, "gain": -3, "noise": -18, "room": [0.4, 9], "low": 300, "high": 3500, "why": "..."}, "*": {"back": -1}}
   strength 0..2 (0 = clean clip, level only; over 1 = more than measured) | gain dB | noise: hiss under the line, dB against its voice |
@@ -60,7 +60,7 @@ def kweight(x):  # ITU-R BS.1770, 44.1 kHz by bilinear transform of the analogue
 
 
 def loud(x):  # K-weighted level of the moments with speech (within 20 dB of the loudest 10 ms)
-    e = frames(kweight(x)); return float(db(e[e > e.max() * .01].mean()))
+    e = frames(kweight(x)); return -120. if e.max() < 1e-9 else float(db(e[e > e.max() * .01].mean()))
 
 
 def spec(x, n=2048):  # third-octave spectrum of the speaking moments, dB, 0 = all of 200-4000 Hz
@@ -76,8 +76,8 @@ def band(x):
 
 
 def hnr(x):  # median harmonicity of voiced moments, dB, 200-3800 Hz; higher = cleaner tone
-    import parselmouth
-    h = parselmouth.Sound(x, F).to_harmonicity_cc(.01, 75, .1, 3.).values[0]; h = h[h > -50]; return float(np.median(h)) if len(h) > 5 else np.nan
+    import parselmouth; from scipy.signal import resample_poly
+    h = parselmouth.Sound(resample_poly(x, 1, 4), F / 4).to_harmonicity_cc(.01, 75, .1, 3.).values[0]; h = h[h > -50]; return float(np.median(h)) if len(h) > 5 else np.nan
 
 
 def crest(x):  # peak against mean level in 30 ms, median, dB; lower = more squeezed
@@ -89,6 +89,7 @@ def decay(x):  # how fast sound dies away, dB/s: middle, upper quarter, upper te
 
 
 def measure(x):
+    if abs(x).max() < 1e-4: return dict(spec=np.full(len(BANDS), np.nan), hnr=np.nan, crest=np.nan, decay=np.full(3, np.nan), sec=0.)  # silence: the neighbours decide
     y = band(x); return dict(spec=spec(x), hnr=hnr(y), crest=crest(y), decay=decay(y), sec=len(x) / F)
 
 
@@ -132,9 +133,9 @@ def fit_line(c, m, src, s, o):  # c clean clip; m goals of this line (smoothed);
     if o.get("low"): g = g - 24 * np.maximum(np.log2(o["low"] / BANDS), 0)
     if o.get("high"): g = g - 36 * np.maximum(np.log2(BANDS / o["high"]), 0)
     g = np.convolve(np.r_[g[0], g, g[-1]], [.2, .6, .2], "valid"); x = y0 = eq(c, g); did = dict(eq=g.round(1).tolist())
-    did["drive"] = d = search(lambda d: crest(band(squeeze(x, d))), crest(band(x)) + s * min(m["crest"] - crest(band(x)), 0), (0, 1, 1.5, 2, 3, 4)); x = squeeze(x, d)
-    t, d = o.get("room") or m["room"]; d = d - 20 * np.log10(max(s, .01)) if t else 99; did["room"] = (t, round(d, 1)) if s else (0, 99); x = room(x, *did["room"])
-    a = hnr(band(x)); goal = a + s * min(m["hnr"] - a, 0); did["rough"] = r = 0 if a - goal < .7 else search(lambda r: hnr(band(rough(x, r))), goal, (0, .05, .1, .15, .2, .3, .4, .5)); x = rough(x, r)
+    did["drive"] = d = search(lambda d: crest(band(squeeze(x, d))), crest(band(x)) + s * min(m["crest"] - crest(band(x)), 0), (0, .5, 1, 1.5, 2)); x = squeeze(x, d)
+    t, d = o.get("room") or m["room"]; d = d - 20 * np.log10(max(s, .01)) if t else 99; did["room"] = (t, round(float(d), 1)) if s else (0, 99); x = room(x, *did["room"])
+    a = hnr(band(x)); goal = a + s * min(m["hnr"] - a, 0); did["rough"] = r = 0 if a - goal < .7 else search(lambda r: hnr(band(rough(x, r))), goal, (0, .05, .1, .15, .2, .25)); x = rough(x, r)
     g2 = np.clip(spec(y0) - spec(x), -15, 3); x = eq(x, g2)  # limiting and roughness make new highs: back to the wanted spectrum
     if "noise" in o:
         n = eq(np.random.default_rng(5).normal(size=len(x)), np.clip(m["spec"], -40, 0) * .5 + np.where((BANDS > 200) & (BANDS < 5000), 0, -20)); k = int(.12 * F); n[:k] *= np.linspace(0, 1, k); n[-k:] *= np.linspace(1, 0, k); x = x + n[:len(x)] * 10 ** ((o["noise"] + loud(x) - loud(n)) / 20)
@@ -160,18 +161,19 @@ def spans(T, H, n):  # every moment with English speech, 10 ms: the lines, what 
 def edges(m): return np.flatnonzero(np.diff(np.r_[0, m.astype(int), 0])).reshape(-1, 2)
 
 
-def ground(v, b, m, lift=True, fill=True):  # background: the original outside m (speech, 10 ms steps); under it the stem, repaired. -> sound, what was done
+def ground(v, b, m, lift=6, fill=2):  # background: the original outside m (speech, 10 ms steps); under it the stem, repaired: lifted at most `lift` dB, then filled with noise. -> sound, what was done
     from scipy.ndimage import uniform_filter1d, percentile_filter; from scipy.signal import istft, stft
     n, h = 2048, 512; S = lambda x: stft(x, F, nperseg=n, noverlap=n - h)[2]; o = v + b; f = np.fft.rfftfreq(n, 1 / F); Zb, Zo = S(b.T), S(o.T); k = Zb.shape[-1]; at = np.arange(k) * h / F
     g = np.interp(at, np.arange(len(m)) / 100 + .005, np.convolve(m, np.hanning(9) / np.hanning(9).sum(), "same")); on = g > .5  # soft edges, about 80 ms
     E = 1000 * 2. ** (np.arange(-26, 27) / 6); lo, hi = np.searchsorted(f, E / 2 ** (1 / 12)), np.maximum(np.searchsorted(f, E * 2 ** (1 / 12)), np.searchsorted(f, E / 2 ** (1 / 12)) + 1); B_ = lambda P: np.array([P[a:c].mean(0) for a, c in zip(lo, hi)])
     Po, Pb = (uniform_filter1d(B_((abs(Z) ** 2).mean(0)), 9, axis=1) for Z in (Zo, Zb)); q = int(4 * F / h) * 2 + 1  # 1/6 octave, .1 s
     low = percentile_filter(Po, 10, size=(1, q)) * 10 ** .15; low = uniform_filter1d(low, q // 4, axis=1)  # the floor: the quietest tenth of 8 s around; +1.5 dB: tenth of a steady noise -> its mean
+    if fill == 2:  # the pauses near by say more than the quietest moments: their middle level, no more than 8 dB over the floor (steps and breaths are not room tone)
+        off = np.flatnonzero(~on); mid = []
+        for i in range(0, k, 40): z = off[abs(off - i) < q // 2]; mid.append(np.median(Po[:, z], 1) if len(z) > 25 else np.zeros(len(Po)))
+        mid = np.array([np.interp(np.arange(k), np.arange(0, k, 40), r) for r in np.array(mid).T]); low = np.maximum(low, np.minimum(mid, low * 10 ** .8))
     G = np.ones_like(Pb)
-    for a, c in edges(on) if lift else ():  # music: the level just before and after the line, carried across; the stem is lifted towards it, never over 6 dB
-        w = int(1.2 * F / h); L, R = (np.where(~on[max(a - w, 0):a])[0] + max(a - w, 0), np.where(~on[c:c + w])[0] + c); near = [np.median(db(Po[:, i]), 1) for i in (L, R) if len(i) >= 15]
-        if len(near) < 2: continue
-        r = np.linspace(0, 1, c - a); want = near[0][:, None] * (1 - r) + near[1][:, None] * r; steady = abs(near[0] - near[1]) < 8; d = np.clip(want - 2 - uniform_filter1d(db(Pb[:, a:c]), int(.4 * F / h), axis=1), 0, 6) * steady[:, None] * (want > db(low[:, a:c]) + 6); G[:, a:c] = 10 ** (d / 10)
+    G = np.clip(low / Pb, 1, 10 ** (lift / 10)) if fill else G  # first the stem itself is lifted, the rest is noise
     up = lambda X: np.array([np.interp(np.log(np.maximum(f, 1)), np.log(E), X[:, i]) for i in range(k)]).T
     gap = np.maximum(low - Pb * G, 0) if fill else np.zeros_like(Pb); N = np.random.default_rng(11).normal(size=(2, len(f), k)); N = (N[0] + 1j * N[1]) / 2 ** .5 * np.sqrt(up(gap))
     Y = Zb * np.sqrt(up(G)) + N[None]; y = istft(Zo * (1 - g) + Y * g, F, nperseg=n, noverlap=n - h)[1].T; y = np.r_[y, np.zeros((max(len(o) - len(y), 0), 2))][:len(o)]
@@ -188,14 +190,15 @@ def run(B, T, a):
     for q, t in zip(orig, T): q["sec"] *= float(np.clip((loud(cut(vm, t[2], t[3])) - db(np.mean(cut(bm, t[2], t[3]) ** 2))) / 20, .1, 1))  # over loud music the separated voice is damaged: trusted less
     src = [measure(c) for c in clean]; wet = {r: [dict(decay=decay(band(room(c, *r))), sec=len(c) / F) for c in clean] for r in ROOMS}; voice, rep = np.zeros(len(v)), {}
     for j, t in enumerate(T):
+        if loud(clean[j]) < -60: print("SILENT CLIP, left out:", t[0]); rep[t[0]] = dict(silent=True); continue
         o = {**X.get("*", {}), **X.get(t[0], {})}; s = float(o.get("strength", a.strength)); goal = {k: smooth(orig, T, j, k) for k in ("spec", "hnr", "crest")} | dict(room=fit_room(orig, wet, T, j)); x, did = fit_line(clean[j], goal, smooth(src, T, j, "spec"), s, o)
-        p = when[t[0]]["at"]; act = loud(cut(vm, t[2], t[3])); same = [(loud(cut(vm, u[2], u[3])), u[3] - u[2]) for u in T if u[1] == t[1] and abs(u[2] - t[2]) < 20]; near = np.average([l for l, _ in same], weights=[d for _, d in same]); w = min((t[3] - t[2]) / .8, 1); want = w * act + (1 - w) * near  # under .8 s of speech the level is unsure: partly the speaker's own nearby
+        p = when[t[0]]["at"]; act = loud(cut(vm, t[2], t[3])); same = [(loud(cut(vm, u[2], u[3])), u[3] - u[2]) for u in T if u[1] == t[1] and abs(u[2] - t[2]) < 20]; same = [q for q in same if q[0] > -60] or [(-24., 1.)]; near = np.average([l for l, _ in same], weights=[d for _, d in same]); w = min((t[3] - t[2]) / .8, 1) * (act > -60); want = w * act + (1 - w) * near  # under .8 s of speech the level is unsure: partly the speaker's own nearby
         cover = lambda k, p, q: db(np.mean(cut(k, p, q) ** 2)); before, now = want - cover(bm, t[2], t[3]), want - cover(bk, p, p + len(clean[j]) / F); help_ = float(np.clip(min(before, 12) - now, 0, 3)); x *= 10 ** ((want + help_ + o.get("gain", 0) - loud(x)) / 20)
         k = min(len(x), len(voice) - int(p * F)); voice[int(p * F):int(p * F) + k] += x[:k]; sf.write(O / f"voice/{int(t[0]):04d}.wav", x, F, "FLOAT")
         rep[t[0]] = did | dict(who=t[1], at=p, len=len(clean[j]) / F, film=round(act, 1), level=round(want + help_ + o.get("gain", 0), 1), help=round(help_, 1), over_back=round(now + help_, 1), was_over_back=round(before, 1), hnr=[round(float(z), 1) for z in (goal["hnr"], src[j]["hnr"], hnr(band(x)))], crest=[round(float(z), 1) for z in (goal["crest"], src[j]["crest"], crest(band(x)))], strength=s, over={k: q for k, q in o.items()})
     y = back + voice[:, None]; peak = abs(y).max(); z = min(1, .97 / peak); [sf.write(O / f"{n}.wav", q * z, F, "PCM_24") for n, q in (("mix", y), ("back", back), ("voice", voice))]
     json.dump(dict(lines=rep, scale=z, peak=float(peak), speech=(edges(m) / 100).tolist(), scraps=[(p / 100, q / 100) for p, q in edges(scraps) if q - p > 5], hole=[round(float(np.percentile(info["hole"], q)), 1) for q in (10, 50, 90)], lift=[round(float(np.percentile(info["lift"], q)), 1) for q in (50, 90, 100)]), open(O / "report.json", "w"), ensure_ascii=False, indent=1)
-    print("peak %.2f, scaled by %.2f | rooms" % (peak, z), {t[0]: rep[t[0]]["room"] for t in T}, "| noise floor above the separated background under speech, dB (10/50/90 %)", [round(float(np.percentile(info["hole"], q)), 1) for q in (10, 50, 90)])
+    print("peak %.2f, scaled by %.2f | rooms" % (peak, z), {k: r["room"] for k, r in rep.items() if "room" in r}, "| noise floor above the separated background under speech, dB (10/50/90 %)", [round(float(np.percentile(info["hole"], q)), 1) for q in (10, 50, 90)])
 
 
 if __name__ == "__main__":

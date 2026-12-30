@@ -113,3 +113,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 2026-12-30 18:25 job vc4 (140 voice conversions, Chatterbox VC and Seed-VC, night_guard, waits for p_cellar_speak), then sample (48 takes); new on the disk: venv/seed, src-seedvc (about 2 GB)
 - 2026-12-30 19:40 jobs vc4 (106 of 140 done) and sample (not started) stopped by me; job d3_voice: 184 conversions for the whole first scene, guard until 23:00
 - 2026-12-30 19:45 lektor-night.timer stopped by me (same script, older samples), instead: user unit lektor-cemetery: 213 takes for projects/cemetery, waits for d3_voice, guard until 07:00, out/p_cemetery/run_raw; lektor-accent (01:01) waits behind it
+- 2026-12-30 20:40 user unit lektor-clean-trial: the same lines from the noisy and the cleaned (Sidon) sample, X-Voice, both scenes; waits for d3_voice; lektor-cemetery restarted to wait behind it

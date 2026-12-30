@@ -10,7 +10,7 @@ A toolbox for an LLM (or a person). Nothing here is needed for a result; everyth
   lektor set PROJECT LINE[.SENTENCE] key=value ...       pl= melody= main= strength= emotion= voice= breath= rough= say= tempo= form= who= (who = the line's speaker)
   lektor report PROJECT [LINE]                           what was found and what was done about it, line by line; all data in PROJECT/dossier.json, orders for another generator in requests.jsonl
   lektor pick PROJECT LINE TAKE                          use this take, whatever the marks say
-  lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high= clean=false (without Sidon) pauses=false (as recorded); LINE "*" = all lines, back= (dB)
+  lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high= dirt= clean=false (without Sidon) pauses=false (as recorded); LINE "*" = all lines, back= hiss= (dB)
   lektor melodies                                        the pack of melodies and when to use them
 
 Without --subs the program writes the transcript itself. Stages: separate read listen act write speak direct second clean fit mix (listen = the LLM corrects the transcript: who, when, what; mix = the LLM corrects the final sound; second = the LLM sees every take with its marks and decides again). Each reads and writes files of the project folder only (docs/design.md).

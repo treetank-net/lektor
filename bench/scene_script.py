@@ -38,6 +38,14 @@ def judge():
         except Exception as e: print("judge failed", f.name, repr(e)[:200], traceback.format_exc().splitlines()[-3][:160], flush=True)
 
 
+def spoken(x, r):  # from the first to the last sound within 30 dB of the top, s
+    h = r // 100; e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); v = np.flatnonzero(e > e.max() - 30); return (v[-1] - v[0] + 1) / 100
+
+
+def pace(k, x, r):  # our time against the actor's for the same recording -> mark 0..1, ours, his. The generator says a slow line fast and fills the ordered length with silence: 1.4 s for "Ida po ciebie, Barbaro", the actor 2.8 (the owner heard it, 2026-12-30 14:18; no mark had looked at it)
+    t = {q[0]: q for q in T}; g = [str(j) for j in direction.GROUPS[k]]; his = t[g[-1]][3] - t[g[0]][2]; ours = spoken(x, r); return (1. if abs(ours - his) < .2 else soft(-abs(float(np.log(ours / his))), -np.log(1.7), -np.log(1.2))), round(ours, 2), round(his, 2)
+
+
 def alike(k, take, A, Y):  # does the take speak the way the actor does: whisper, effort, breath, roughness, each against the speaker's usual -> 0..1
     P = [p for j in direction.GROUPS[k] for p in A.get(str(j), {}).get("parts", [])]; z = Y.get(take, {}).get("z")
     if not P or not z: return None
@@ -54,12 +62,13 @@ def choose():
     for f in sorted((D / "takes").glob("*.json")):
         t = json.load(open(f)); k = t["key"]; x, r = sf.read(next(q["file"] for q in t["versions"] if q["g"] == 0)); n = r // 50; m = len(x) // n; e = 10 * np.log10((x[-m * n:].reshape(m, n) ** 2).mean(1) + 1e-12); end = soft(e[-2:].max() - e.max(), -10, -35)
         if len(direction.LLM[k]) > 1 and not (O / f"judged/{t['take']}.json").exists(): print("no cuts, take left out:", t["take"]); continue
-        for v in t["versions"]: v["cleans"]["end"] = max(v["cleans"]["end"], round(end, 2)); v["clean"] = min(v["cleans"].values()); V.setdefault(k, []).append(X.again(v, (direction.LLM if v["who"] == "llm" else direction.OTHER)[k], direction.FULL[k]) | dict(take=t["take"]))
-    json.dump({k: [dict({q: v[q] for q in ("take", "who", "g", "fit", "clean", "change", "marks", "cleans", "melody")}, style=alike(k, v["take"], A, Y), said=said.get(v["take"], {}).get("said"), heard=said.get(v["take"], {}).get("heard"), seconds=round(sf.info(v["file"]).duration, 2)) for v in c] for k, c in V.items()}, open(D / "all.json", "w"), ensure_ascii=False)
+        tempo = pace(k, x, r)
+        for v in t["versions"]: v["tempo"] = tempo; v["cleans"]["end"] = max(v["cleans"]["end"], round(end, 2)); v["clean"] = min(v["cleans"].values()); V.setdefault(k, []).append(X.again(v, (direction.LLM if v["who"] == "llm" else direction.OTHER)[k], direction.FULL[k]) | dict(take=t["take"]))
+    json.dump({k: [dict({q: v[q] for q in ("take", "who", "g", "fit", "clean", "change", "marks", "cleans", "melody")}, style=alike(k, v["take"], A, Y), tempo=v["tempo"], said=said.get(v["take"], {}).get("said"), heard=said.get(v["take"], {}).get("heard"), seconds=round(sf.info(v["file"]).duration, 2)) for v in c] for k, c in V.items()}, open(D / "all.json", "w"), ensure_ascii=False)
     C = {}; I = D / "in"; I.mkdir(exist_ok=True); picks = json.load(open(B / "picks.json")) if (B / "picks.json").exists() else {}
     for k, c in V.items():
         best = max(said.get(v["take"], {}).get("said", 0) for v in c)
-        for v in c: s = said.get(v["take"], dict(said=0, heard="?")); v.update(said=s["said"], heard=s["heard"], score=round(v["total"] * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) * (.85 + .15 * (st if (st := alike(k, v["take"], A, Y)) is not None else .6)) - .05 * (v["who"] == "other"), 3), style=st)  # style weighs little: the measures are not proven by ear
+        for v in c: s = said.get(v["take"], dict(said=0, heard="?")); v.update(said=s["said"], heard=s["heard"], score=round(v["total"] * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) * (.4 + .6 * v["tempo"][0]) * (.85 + .15 * (st if (st := alike(k, v["take"], A, Y)) is not None else .6)) - .05 * (v["who"] == "other"), 3), style=st)  # style weighs little: the measures are not proven by ear
         v = max([q for q in c if (p := (str(picks.get(str(k), "")) + "::").split(":"))[0] == q["take"] and p[1] in ("", q["who"]) and p[2] in ("", str(q["g"]))] or c, key=lambda q: q["score"]); own = max((q for q in c if q["g"] == 0), key=lambda q: q["score"]); v |= dict(clip=f"{v['take']}-{'raw' if v['g'] == 0 else v['who'] + '-' + str(v['g'])}", takes=len({q["take"] for q in c}), best_raw=own["score"]); C[k] = v
         f = I / f"{v['clip']}.wav"; f.exists() or __import__("shutil").copy(v["file"], f)
     json.dump(C, open(D / "choice.json", "w"), ensure_ascii=False, indent=1); miss = [k for k in direction.GROUPS if k not in C]; a = [x for v in C.values() for m, x in v["marks"].items() if "akcent" in m]

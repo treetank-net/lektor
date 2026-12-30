@@ -37,6 +37,17 @@ def use(T, D):  # T = scene_full.T, D = the module direction: both changed in pl
     text, G, full, goals, other, piece = load(T); T[:] = [(*t[:5], text[t[0]]) for t in T]; D.LLM.clear(); D.LLM.update(goals); D.OTHER = other; D.GROUPS, D.FULL = G, full; plain = D.split; D.split = lambda t: piece.get(t) or plain(t)
 
 
+def drawl(k, ks, row, D):  # why this recording needs the actor's own line in its sample ("" = it does not)
+    S = [q for j in ks for q in D[j]["sentences"]]; pace = sum(syl(q["pl"]) for q in S) / max(row[ks[-1]][3] - row[ks[0]][2], .1)
+    return "played" if any(q["melody"] in ("scare", "tease") for q in S) else f"slow, {pace:.1f} syllables a second" if pace < 3.3 and len(words(" ".join(q["pl"] for q in S))) > 2 else next((f"voice {q['voice']}" for q in S if q.get("voice") in ("whisper", "half_whisper", "shout")), "breath" if any((q.get("breath") or 0) >= 2 for q in S) else "rough" if any((q.get("rough") or 0) >= 2 for q in S) else "")
+
+
+def own_line(B, I, ks, row, ref):  # the speaker's constant sample + a short silence + this very line of his, so that the generator goes on in its tempo and mood -> item fields
+    import numpy as np, soundfile as sf; from math import gcd; from scipy.signal import resample_poly
+    V = B / "out/laptop-demucs/htdemucs/dialogue-2m-8m/vocals.wav"; sr = sf.info(V).samplerate; a, b = row[ks[0]][2], row[ks[-1]][3]; x, _ = sf.read(V, start=int(max(a - .05, 0) * sr), stop=int((b + .08) * sr)); x = x.mean(1) if x.ndim > 1 else x; c, r = sf.read(B / "out/night_in" / ref["ref"]); g = gcd(r, sr); x = resample_poly(x, r // g, sr // g); lv = lambda z: np.sqrt(np.mean(z ** 2)) + 1e-9; x = x * lv(c) / lv(x); y = np.concatenate([c, np.zeros(int(.12 * r)), x]) if len(c) / r + b - a <= 14 else x; f = I / f"ref/own-{int(ks[0])}.wav"; f.parent.mkdir(parents=True, exist_ok=True); sf.write(f, y * min(1, .95 / abs(y).max()), r); en = " ".join(row[j][4] for j in ks)
+    return dict(ref=f"ref/{f.name}", ref_text=ref["ref_text"] + " " + en if y is not x else en, ref_lang=ref["ref_lang"], seed=0)
+
+
 if __name__ == "__main__":
     B = Path(sys.argv[2]).expanduser(); os.environ.pop("SCRIPT_OFF", None); import scene_full, direction; T = scene_full.T; row = {t[0]: t for t in T}; D = json.load(open(os.environ["SCRIPT"]))["lines"]; I = B / f"out/{os.environ['NIGHT']}_in"; items = []; rounds = int(sys.argv[3]) if len(sys.argv) > 3 else 4
     old = {i["ref"]: i for i in json.load(open(B / "out/night_in/manifest.json"))["items"]}
@@ -45,11 +56,14 @@ if __name__ == "__main__":
             t = direction.FULL[k]; a, b = row[ks[0]], row[ks[-1]]; n = len(words(t)); slow = sum({"slow": 1.1, "fast": .92}.get(s["tempo"], 1) for j in ks for s in D[j]["sentences"]) / sum(len(D[j]["sentences"]) for j in ks); dur = max((b[3] - a[2]) * slow, syl(t) / 6.2) + .4; dur = max(dur, 1.7 if n < 3 else 1.3); ref = old[f"ref/{a[1]}.wav"]
             for v in range(2 if k in direction.OTHER else 1): items.append(dict(ref=ref["ref"], ref_text=ref["ref_text"], ref_lang=ref["ref_lang"], text=t, dur=round(dur * (1, 1.08, .95, 1.12)[(r + v) % 4] if n > 2 else dur + .15 * r, 2), seed=2000 + 10 * r + v, out=f"{k:04d}-{2 * r + v}.wav"))
     own = {int(i["out"][:4]): i for i in (json.load(open(B / "learn/full/vc-in/manifest.json"))["items"] if (B / "learn/full/vc-in/manifest.json").exists() else []) if i["seed"] == 0}; full = {}  # played lines (scare, tease): extra takes whose sample ends with the ACTOR'S OWN line, so the model copies his acting (rule 2 and 5 of notes/recipe.md; the price: the voice may drift, therefore only here)
+    made = set()
     for r in range(rounds):
         full[r] = [i for i in items if (int(i["out"][5:-4])) // 2 == r]
         for k, ks in direction.GROUPS.items():
-            if any(d.get("melody") in ("scare", "tease") for d in direction.LLM[k]) and k in own: b = next(i for i in full[r] if i["out"].startswith(f"{k:04d}-")); full[r].append(dict(b, ref=f"ref/own-{k}.wav", ref_text=own[k]["ref_text"], seed=3000 + r, out=f"{k:04d}-{20 + r}.wav")); old[f"ref/own-{k}.wav"] = own[k]
+            why = drawl(k, ks, row, D)
+            if why and k not in own and all(row[j][4] for j in ks): own[k] = own_line(B, I, ks, row, old[f"ref/{row[ks[0]][1]}.wav"]); made.add(f"ref/own-{k}.wav")
+            if why and k in own: r == 0 and print(k, "also with the actor's own line:", why); b = next(i for i in full[r] if i["out"].startswith(f"{k:04d}-")); full[r].append(dict(b, ref=f"ref/own-{k}.wav", ref_text=own[k]["ref_text"], seed=3000 + r, out=f"{k:04d}-{20 + r}.wav")); old[f"ref/own-{k}.wav"] = own[k]
     items = [i for r in range(rounds) for i in full[r]]
-    if sys.argv[1] == "manifest": (I / "ref").mkdir(parents=True, exist_ok=True); [shutil.copy(B / ("learn/full/vc-in" if "own-" in x else "out/night_in") / v["ref"], I / x) for x, v in old.items()]; (I / "manifest.json").write_text(json.dumps(dict(items=items), ensure_ascii=False)); print(len(items), "takes,", round(sum(i["dur"] for i in items)), "s of speech")
+    if sys.argv[1] == "manifest": (I / "ref").mkdir(parents=True, exist_ok=True); [shutil.copy(B / ("learn/full/vc-in" if "own-" in x else "out/night_in") / v["ref"], I / x) for x, v in old.items() if x not in made]; (I / "manifest.json").write_text(json.dumps(dict(items=items), ensure_ascii=False)); print(len(items), "takes,", round(sum(i["dur"] for i in items)), "s of speech")
     for i in items[:sum(2 if k in direction.OTHER else 1 for k in direction.GROUPS)]:
         if i["out"][5] == "0": k = int(i["out"][:4]); a, b = row[direction.GROUPS[k][0]], row[direction.GROUPS[k][-1]]; print(i["out"][:4], a[1], "actor %.1f" % (b[3] - a[2]), "->", i["dur"], direction.split(i["text"]), [(d.get("melody", d["kind"]), d["main"]) for d in direction.LLM[k]])

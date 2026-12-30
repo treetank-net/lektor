@@ -12,8 +12,29 @@ WEAK = "się cię mi ci go mu jest są i a w z na do że to".split()
 EMO = "neutral amused ironic irritated angry sad tired tender scared alarmed curious bored excited solemn".split(); syl = lambda t: len(re.findall(r"[aeiouyąęó]", re.sub(r"i(?=[aeouyąęó])", "", t.lower()))); words = lambda t: re.sub(r"[^\w ]", " ", t.lower()).split()
 
 
+def everything(L):  # nothing is held back because WE think it is of no use (the owner, 2026-12-30 13:16) -> text for the brief; pictures beside it
+    """film every .5 s (filmN.jpg), the sound of every line as a picture (soundN.png: spectrogram, the voice's height, loudness of voice and of background), the curves as numbers, who else could be speaking, what a program heard, the raw emotion numbers, subtitles of the whole film"""
+    import numpy as np, parselmouth, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt; from actor_read import V
+    lo, hi = max(L[0][2] - T0 - 2, 0), L[-1][3] - T0 + 2; film = str(B / C["film"]); subprocess.run(["nice", "-n", "19", "ffmpeg", "-y", "-v", "error", "-threads", "2", "-ss", f"{lo:.2f}", "-to", f"{hi:.2f}", "-i", film, "-vf", f"fps=2,scale=240:-1,drawtext=text='%{{pts\\:flt\\:{lo:.2f}}}':x=4:y=4:fontsize=18:fontcolor=yellow:box=1:boxcolor=black,tile=6x6", "-q:v", "4", str(O / "film%02d.jpg")], check=True)
+    rd = lambda p: np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).astype(float); v, g = rd(V), rd(V.with_name("no_vocals.wav")); D = json.load(open(B / "learn/read/doubts.json")) if (B / "learn/read/doubts.json").exists() else {}; W = json.load(open(B / "learn/actor/words.json")); f = B / "learn/actor/emotion.json"; E = json.load(open(f)) if f.exists() else {}; out = {}
+    rms = lambda x, a, b, s: [round(float(10 * np.log10(np.mean(x[int(t * 16000):int((t + s) * 16000)] ** 2) + 1e-9))) for t in np.arange(a, b, s)]
+    for j in range(0, len(L), 6):
+        fig, ax = plt.subplots(3, 2, figsize=(15, 10))
+        for l, p in zip(L[j:j + 6], ax.flat):
+            a, b = max(l[2] - .2, 0), l[3] + .3; x = v[int(a * 16000):int(b * 16000)]; h = parselmouth.Sound(x, 16000.).to_pitch_ac(time_step=.01, pitch_floor=65., pitch_ceiling=500.); y = h.selected_array["frequency"]; t = h.xs() + a; p.specgram(x + 1e-6 * np.random.default_rng(0).standard_normal(len(x)), 512, 16000, noverlap=384, cmap="Greys", xextent=(a, b), vmin=-120); p.set_ylim(0, 4000); q = p.twinx(); q.plot(t, np.where(y > 0, y, np.nan), "r.", ms=4); q.set_ylim(50, 500); q.set_yscale("log"); p.set_title(f"line {l[0]} {l[1]}: {l[4][:70]}", fontsize=10)
+            for w in W[l[0]]: p.text(w[1], 3700, w[0], fontsize=8, color="blue", rotation=30)
+            m = np.median(y[y > 0]) if (y > 0).any() else 1; c = " ".join("." if not (z := y[(t >= s) & (t < s + .1)])[z > 0].size else f"{12 * np.log2(np.median(z[z > 0]) / m):+.0f}" for s in np.arange(l[2], l[3], .1)); d = D.get(l[0], {})
+            out[l[0]] = f"height every .1 s, st, middle {m:.0f} Hz: {c}\nvoice dB every .2 s: {rms(v, l[2], l[3], .2)}\nbackground dB every .2 s: {rms(g, l[2], l[3], .2)}" + (f"\nraw emotion model, 0-1: arousal, dominance, valence {E[l[0]]}" if l[0] in E else "") + (f"\nlikeness of the voice to every speaker: {d['voices']}\na program heard: {d['heard']}" if d else "")
+        fig.tight_layout(); fig.savefig(O / f"sound{j // 6:02d}.png", dpi=75); plt.close(fig)
+    a = C.get("all_subs"); whole = ""
+    if a:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "proto")); from lektor import parse_subs
+        at = C.get("at", 0.); whole = f"\n\n## Subtitles of the WHOLE film (time - {at:.0f} s = time in this passage)\n" + "\n".join(f"{q['start']:.0f} {q['text']}" for q in parse_subs(a))
+    return out, whole
+
+
 def brief():
-    O.mkdir(parents=True, exist_ok=True); (O / "f").mkdir(exist_ok=True); L = lines(); A = json.load(open(B / "learn/actor/lines.json")); film = B / C["film"]; out = []
+    O.mkdir(parents=True, exist_ok=True); (O / "f").mkdir(exist_ok=True); L = lines(); A = json.load(open(B / "learn/actor/lines.json")); film = B / C["film"]; out = []; more, whole = everything(L)
     for j in range(0, len(L), 14):
         P, tile = [], []
         for r, l in enumerate(L[j:j + 14]):
@@ -23,11 +44,12 @@ def brief():
         a = [x for f, *_ in tile for x in ("-i", str(f))]; subprocess.run(["ffmpeg", "-y", "-v", "error", *a, "-filter_complex", f"xstack=inputs={len(tile)}:layout={'|'.join(f'{c * 256}_{r * 192}' for _, c, r in tile)}:fill=black", "-q:v", "4", str(O / f"sheet{j // 14}.jpg")], check=True)
     for j, l in enumerate(L):
         a = A[l[0]]; room = (L[j + 1][2] if j + 1 < len(L) else l[3] + 1) - l[2]; w = [f"{q['w']}{'' if q['sure'] >= .6 else ' [heard badly]'}({'?' if q['hi'] is None else '%+.0f' % q['hi']},{q['db']:.0f},x{q['long']:.1f})" + (f" <pause {q['pause']}s>" if (q["pause"] or 0) > .18 else "") for q in a["words"]]
-        out.append(f"### {l[0]} | {WHO[l[1]]} | speaks {l[3] - l[2]:.1f} s from {l[2] - T0:.1f} s, next line starts {room:.1f} s after its start | Polish: about {round((l[3] - l[2]) * 5)} syllables, never over {round(min(room, l[3] - l[2] + .6) * 6)}\n{l[4]}\n" + (f"detected mood: {a['feel']['mood']} (certainty {a['feel']['sure']}; arousal {a['feel']['arousal']:+.1f}, dominance {a['feel']['dominance']:+.1f}, valence {a['feel']['valence']:+.1f}, loudness {a['feel']['loudness']:+.1f}, tempo {a['feel']['tempo']:+.1f})\n" if "feel" in a else "") + "actor: " + (f"voice {a.get('level'):+.0f} st against own usual, range {a.get('range'):.0f} st; " + " ".join(w) if a.get("level") is not None else "not measured"))
+        out.append(f"### {l[0]} | {WHO[l[1]]} | speaks {l[3] - l[2]:.1f} s from {l[2] - T0:.1f} s, next line starts {room:.1f} s after its start | Polish: about {round((l[3] - l[2]) * 5)} syllables, never over {round(min(room, l[3] - l[2] + .6) * 6)}\n{l[4]}\n" + (f"detected mood: {a['feel']['mood']} (certainty {a['feel']['sure']}; arousal {a['feel']['arousal']:+.1f}, dominance {a['feel']['dominance']:+.1f}, valence {a['feel']['valence']:+.1f}, loudness {a['feel']['loudness']:+.1f}, tempo {a['feel']['tempo']:+.1f})\n" if "feel" in a else "") + "actor: " + (f"voice {a.get('level'):+.0f} st against own usual, range {a.get('range'):.0f} st; " + " ".join(w) if a.get("level") is not None else "not measured") + "\n" + more[l[0]])
     pack = "\n".join(f"- {n}: {p['when']}" for n, p in PACK.items())
     (O / "brief.md").write_text(f"""You are the translator AND the dubbing director of a film scene. Write the Polish dubbing script, with a note for every sentence on how it is to be said. A speech program will carry the notes out.
 
 Scene: {C["title"]}. {C["about"]} First open the frames: {', '.join(f'sheet{i}.jpg' for i in range((len(L) + 13) // 14))} (three frames per line: beginning, middle, end; the number is the line's). See who is speaking, to whom, how close, what they do. Who speaks was found by a program from the voices (S0, S1 ... = one voice each): when the frames, the names or the sense of the talk show it is wrong for a line, give the right one in "who". If a line is said off screen, say so.
+Then open {", ".join(sorted(p.name for p in O.glob("film*.jpg")))}: the whole passage every half second with its time, so that you see gestures, reactions and who listens; and {", ".join(sorted(p.name for p in O.glob("sound*.png")))}: the sound of every line (grey = spectrogram, red = height of the voice, blue = words). You have everything the programs know, their doubts included. You decide what matters.
 
 "actor" = measured on the original voice, for every word: (height in semitones against the middle of the line, loudness in dB against the loudest word, length against the line's tempo). Numbers can be wrong where music plays (a lone +10 or more is suspect). Use them to find WHICH word the actor stresses and how strongly, the ending, the pauses, the mood. Do not copy the English melody: Polish stresses other syllables and has its own endings. Move the stress onto the Polish word with the same meaning, unless Polish wants another one.
 
@@ -43,7 +65,7 @@ Answer with ONLY a JSON object:
 All {len(L)} lines, in order.
 
 ## Lines
-""" + "\n".join(out)); print(len(L), "lines", (O / "brief.md").stat().st_size, "bytes")
+""" + "\n".join(out) + whole); print(len(L), "lines", (O / "brief.md").stat().st_size, "bytes")
 
 
 def check():
@@ -70,7 +92,7 @@ def check():
     print("faults", bad, "\ntoo fast (>7 syl/s of the actor's time)", long, "\nmelodies", dict(sorted(use.items(), key=lambda t: -t[1]))); return D, bad
 
 
-def ask(text, limit=900):
+def ask(text, limit=1800):
     llm = sys.argv[sys.argv.index("--llm") + 1].split() if "--llm" in sys.argv else ["claude", "-p", "--model", "sonnet", "--tools", "Read", "--allowedTools", "Read", "--strict-mcp-config", "--setting-sources", ""]
     r = subprocess.run(llm, input=text, capture_output=True, text=True, cwd=O, timeout=limit); print(r.stderr[-300:]); return r.stdout
 
@@ -104,6 +126,23 @@ def review():
     new = json.loads(r[r.index("{"):r.rindex("}") + 1])
     for k, v in new.items(): print(k, "|", " ".join(q["pl"] for q in D["lines"][k]["sentences"]), "->", " ".join(q["pl"] for q in v["sentences"]), [(q["melody"], q["main"]) for q in v["sentences"]], "|", v.get("reason"))
     merge(D, json.dumps({k: D["lines"][k] | v for k, v in new.items()}, ensure_ascii=False)); fix(*check())
+
+
+def second():  # the director hears about the recordings: ALL lines, ALL takes and versions, ALL marks; answers with decisions, learn/script/decisions.json (carried out by `lektor`)
+    D, _ = check(); R = B / "learn/run"; A = json.load(open(R / "all.json")); N = json.load(open(R / "choice.json")); G = json.load(open(B / "learn/script/groups.json")); L = {l[0]: l for l in lines()}; out = []
+    for k, ks in G.items():
+        out.append(f"### recording {k} = lines {', '.join(ks)}")
+        for j in ks: out.append(f"line {j} {L[j][1]} {L[j][3] - L[j][2]:.1f} s | {L[j][4]} | {json.dumps(D['lines'][j], ensure_ascii=False)}")
+        c = N.get(k); out.append(f"the program chose: {c['take']}:{c['who']}:{c['g']} score {c['score']}" if c else "NO usable recording")
+        for v in A.get(k, []): out.append(f"- {v['take']}:{v['who']}:{v['g']} {v['seconds']} s, heard ({v['said']}): {v['heard']} | does as told {v['fit']} {json.dumps(v['marks'], ensure_ascii=False)} | clean {v['clean']} {json.dumps(v['cleans'])} | moved {v['change']} st | melody {' / '.join(v['melody'])}")
+    r = ask(f"""You are the director of a Polish dubbing. You wrote the script; a program recorded several takes of every recording and corrected their melody. Now decide on the final version. You see everything the program knows. Its marks (0-1, higher = better) were set by hand and are often wrong: they are hints. Weigh them against the scene.
+A take is named TAKE:WAY:STRENGTH. WAY llm = your first way, other = your second way; STRENGTH 0 = the recording untouched, .6 and 1 = melody corrected, 2 and 3 = corrected harder. melody = per syllable (start>top>end in semitones against the middle of the sentence, ? = no voice there). heard = what a speech recognizer understood (it misspells names).
+In this folder: sheet*.jpg (three frames a line), film*.jpg (every half second), sound*.png (sound of the ACTOR's lines), brief.md (all you had when writing).
+For every recording choose one: keep the program's choice (leave it out of the answer), "pick" another take, or "set" fields of a line (pl, melody, main, strength, tempo, form, who) when no take can serve: a new pl or tempo is recorded again, a new melody or main is only corrected again. The Polish must not be longer than the actor's time.
+{NAMES}
+
+""" + "\n".join(out) + '\n\nAnswer with ONLY a JSON object {"recordings": {"<number>": {"pick": "TAKE:WAY:STRENGTH", "why": ".."} or {"set": {"<line>.<sentence from 1>": {"melody": "..", "main": ".."}}, "why": ".."}}, "overall": "what is weak in this scene"}')
+    json.dump(json.loads(r[r.index("{"):r.rindex("}") + 1]), open(O / "decisions.json", "w"), ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__": globals()[sys.argv[1]]()

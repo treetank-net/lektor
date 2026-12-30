@@ -46,7 +46,7 @@ def lines():
         G[a] += G.pop(b)
     big = [p for p in G if sum(C[i]["d"] for i in p) >= 4] or G[:1]; big.sort(key=lambda p: min(p)); cen = [M(p) for p in big]
     for i, c in enumerate(C):
-        o = np.array([c["e"] @ z for z in cen]); k = int(o.argmax()); r = np.sort(o)[::-1]; c["who"] = k; c["gap"] = float(r[0] - r[1]) if len(r) > 1 else 1.
+        o = np.array([c["e"] @ z for z in cen]); k = int(o.argmax()); r = np.sort(o)[::-1]; c["near"] = {f"S{j}": round(float(q), 2) for j, q in enumerate(o)}; c["who"] = k; c["gap"] = float(r[0] - r[1]) if len(r) > 1 else 1.
         if c["d"] < .8 and c["gap"] < .1 and i and c["a"] - C[i - 1]["b"] < .3: c["who"] = C[i - 1]["who"]
     L = []
     for c in C:
@@ -62,7 +62,8 @@ def lines():
         use.sort(key=lambda c: c["a"]); x = np.concatenate([q for c in use for q in (cut(v, c) * (.08 / (np.sqrt(np.mean(cut(v, c) ** 2)) + 1e-9)), np.zeros(int(.25 * SR)))][:-1]); sf.write(ref / f"S{k}.wav", .9 * x / abs(x).max(), SR); f0 = float(np.median([c["f0"] for c in C if c["who"] == k and c["f0"]] or [0])); n_ = sorted({c["name"] for c in C if c["who"] == k and c["name"]}); people[f"S{k}"] = (n_[0] + ", " if n_ else "") + f"{'woman or child' if f0 > 175 else 'man'}, usual voice {f0:.0f} Hz"
         I.append(dict(ref=f"ref/S{k}.wav", ref_text=" ".join(c["text"] for c in use), ref_lang="en", out=f"S{k}", seed=0)); print(f"S{k}", people[f"S{k}"], "cues", sum(c["who"] == k for c in C), "sample %.1f s:" % n, I[-1]["ref_text"])
     json.dump(dict(items=I), open(B / "out/night_in/manifest.json", "w")); P = json.load(open(B / "project.json")); P["people"] = people | P.get("people_by_hand", {}); json.dump(P, open(B / "project.json", "w"), ensure_ascii=False, indent=1)
-    json.dump([[str(i), f"S{l['who']}", round(l["a"], 2), round(l["b"], 2), l["text"], ""] for i, l in enumerate(L)], open(B / "lines.json", "w"), ensure_ascii=False, indent=0); json.dump([{q: (round(float(c[q]), 2) if isinstance(c[q], float) else c[q]) for q in ("a", "b", "who", "gap", "seen", "sure", "clear", "f0", "text")} for c in C], open(O / "cues.json", "w"), ensure_ascii=False, indent=0)
+    json.dump([[str(i), f"S{l['who']}", round(l["a"], 2), round(l["b"], 2), l["text"], ""] for i, l in enumerate(L)], open(B / "lines.json", "w"), ensure_ascii=False, indent=0); json.dump([{q: (round(float(c[q]), 2) if isinstance(c[q], float) else c[q]) for q in ("a", "b", "who", "near", "gap", "seen", "sure", "clear", "f0", "text")} for c in C], open(O / "cues.json", "w"), ensure_ascii=False, indent=0)
+    W = json.load(open(O / "words.json")); json.dump({str(i): dict(voices=[(c["text"], c["near"]) for c in l["part"]], heard=" ".join(f"{w[0]}({w[3]:.2f})" for w in W if l["a"] - .2 < (w[1] + w[2]) / 2 < l["b"] + .2)) for i, l in enumerate(L)}, open(O / "doubts.json", "w"), ensure_ascii=False, indent=0)
     print(len(C), "cues ->", len(L), "lines; small voices left out:", [[C[i]["text"][:40] for i in p] for p in G if p not in big])
 
 

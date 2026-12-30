@@ -12,11 +12,11 @@ A toolbox for an LLM (or a person). Nothing here is needed for a result; everyth
   lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) strength= (0-1)   LINE "*" = all lines
   lektor melodies                                        the pack of melodies and when to use them
 
-Stages: separate read act write speak direct clean fit. Each reads and writes files of the project folder only (docs/design.md).
+Stages: separate read act write speak direct second clean fit (second = the LLM sees every take with its marks and decides again). Each reads and writes files of the project folder only (docs/design.md).
 Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name, "gpu_dir": .., "cores": "8-11"}"""
 import argparse, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
-HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read act write speak direct clean fit".split(); f = Path.home() / ".config/lektor/config.json"
+HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read act write speak direct second clean fit".split(); f = Path.home() / ".config/lektor/config.json"
 CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="jmpc", gpu_dir=".cache/lektor-bench", cores="8-11") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
 
 
@@ -57,6 +57,19 @@ class Project:
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
         s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.py("scene_script.py", "choose", s.d)
+    def second(s):
+        if s.conf.get("script") and not s.conf.get("llm"): return  # a script by hand and no LLM named: the program's choice stands
+        G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *(["--llm", s.conf["llm"]] if s.conf.get("llm") else []), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))
+        for k, x in X["recordings"].items():
+            if k not in G: continue
+            if x.get("pick"): P[k] = x["pick"]; did += 1
+            for w, q in (x.get("set") or {}).items():
+                try: new |= change(s, w, [f"{a}={b}" for a, b in q.items()]); did += 1; P.pop(k, None)
+                except (SystemExit, KeyError, IndexError, ValueError) as e: print("    refused", w, q, str(e)[:200])
+            print(f"    {k}:", x.get("pick") or x.get("set"), "|", x.get("why", ""))
+        f.write_text(json.dumps(P)); s.state |= {x: s.state.get(x, 0) for x in STAGES[:STAGES.index("direct") + 1]}
+        if new: s.speak()
+        if did: s.direct()
     def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
     def fit(s):
         s.py("scene_script.py", "place", s.d); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
@@ -67,8 +80,9 @@ class Project:
             if x in s.state: continue
             t = time.time(); print(f"[{i + 1}/{len(STAGES)}] {x} ...", flush=True); getattr(s, x)(); s.state[x] = round(time.time() - t); s.save(); print(f"    {s.state[x]} s", flush=True)
     def stale(s, stage): [s.state.pop(x, None) for x in STAGES[STAGES.index(stage):]]; s.save()
-    def group(s, line):  # the first line of the recording this line belongs to
-        r = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import sys; sys.path.insert(0, '.'); sys.argv = ['x', 'x', sys.argv[1]]; import scene_full, direction, json; print(json.dumps(direction.GROUPS))", str(s.d)], cwd=HERE, env=s.env(), capture_output=True, text=True); return next(int(k) for k, v in json.loads(r.stdout.splitlines()[-1]).items() if line in v)
+    def groups(s):
+        r = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import sys; sys.path.insert(0, '.'); sys.argv = ['x', 'x', sys.argv[1]]; import scene_full, direction, json; print(json.dumps(direction.GROUPS))", str(s.d)], cwd=HERE, env=s.env(), capture_output=True, text=True); return r.stdout.splitlines()[-1]
+    def group(s, line): return next(int(k) for k, v in json.loads(s.groups()).items() if line in v)  # the first line of the recording this line belongs to
     def drop(s, line, takes):  # put away what the change made worthless
         k = s.group(line); t = s.d / "old" / time.strftime("%m%d-%H%M%S"); t.mkdir(parents=True, exist_ok=True)
         for g in ("learn/run/takes", "learn/run/in", "learn/run/clean", *(("out/run_raw", "out/run_out", "out/run_scene/judged") if takes else ())):
@@ -83,7 +97,7 @@ def make(a):
     d = Path(a.project).expanduser() if a.project else Path(a.out).expanduser().with_suffix(".lektor"); d.mkdir(parents=True, exist_ok=True); (d / "learn").mkdir(exist_ok=True)
     for x in ("venv", "models", "src", "ext"): (d / x).is_symlink() or (d / x).symlink_to(BASE / x)
     (d / "film.mp4").exists() or (d / "film.mp4").symlink_to(Path(a.film).expanduser().resolve()); shutil.copy(Path(a.subs).expanduser(), d / "subs.srt"); old = json.load(open(d / "project.json")) if (d / "project.json").exists() else {}
-    (d / "project.json").write_text(json.dumps(old | {k: v for k, v in dict(title=a.title or Path(a.film).stem, about=a.about, names=a.names, llm=a.llm, rounds=a.rounds, script=a.script and str(Path(a.script).resolve()), out=str(Path(a.out).expanduser().resolve())).items() if v}, ensure_ascii=False, indent=1)); return Project(d)
+    (d / "project.json").write_text(json.dumps(old | {k: v for k, v in dict(all_subs=a.all_subs and str(Path(a.all_subs).expanduser().resolve()), at=a.at, title=a.title or Path(a.film).stem, about=a.about, names=a.names, llm=a.llm, rounds=a.rounds, script=a.script and str(Path(a.script).resolve()), out=str(Path(a.out).expanduser().resolve())).items() if v}, ensure_ascii=False, indent=1)); return Project(d)
 
 
 def show(p, line):
@@ -106,12 +120,12 @@ def change(p, where, pairs):
         q[n] = float(v) if n in ("strength", "loud", "pause", "sure") else v; new |= n in ("pl", "tempo")
     (p.script.with_suffix(".try.json")).write_text(json.dumps(D, ensure_ascii=False, indent=1)); shutil.copy(p.script, p.script.with_suffix(".before.json")); shutil.move(p.script.with_suffix(".try.json"), p.script); r = subprocess.run([str(BASE / "venv/od/bin/python"), "screenwriter.py", "check", str(p.d)], cwd=HERE, capture_output=True, text=True); faults = r.stdout.splitlines()[0] if r.stdout else r.stderr[-300:]
     if f"('{k}'," in faults: shutil.move(p.script.with_suffix(".before.json"), p.script); sys.exit(f"not changed, {faults}")
-    p.drop(k, new); p.stale("speak" if new else "direct"); print("changed; `lektor run` will", "record this line again" if new else "only correct and choose again")
+    p.drop(k, new); p.stale("speak" if new else "direct"); print("changed; `lektor run` will", "record this line again" if new else "only correct and choose again"); return new
 
 
 def main():
     a = argparse.ArgumentParser(prog="lektor", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
-    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs", required=True); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until")]; c.add_argument("--rounds", type=int)
+    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs", required=True); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int)
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="fit"); c.add_argument("--again", choices=STAGES)
     c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")
@@ -127,7 +141,7 @@ def main():
     elif a.do == "set": change(p, a.line, a.pairs)
     elif a.do == "voice":
         f = p.d / "voice.json"; V = json.load(open(f)) if f.exists() else {}; V.setdefault(a.line, {}).update({k: float(v) for k, v in (e.split("=", 1) for e in a.pairs)}); f.write_text(json.dumps(V)); p.stale("fit"); print("changed; `lektor run` will only mix again")
-    elif a.do == "pick": f = p.d / "picks.json"; V = json.load(open(f)) if f.exists() else {}; V[str(p.group(a.line))] = a.take; f.write_text(json.dumps(V)); p.state = {k: v for k, v in p.state.items() if k not in ("direct", "clean", "fit")}; p.save(); print("changed; `lektor run` will use it")
+    elif a.do == "pick": f = p.d / "picks.json"; V = json.load(open(f)) if f.exists() else {}; V[str(p.group(a.line))] = a.take; f.write_text(json.dumps(V)); p.state = {k: v for k, v in p.state.items() if k not in ("direct", "second", "clean", "fit")}; p.state["second"] = 0; p.save(); print("changed; `lektor run` will use it")
     elif a.do == "status":
         print("done:", {x: f"{p.state[x]} s" for x in STAGES if x in p.state}, "| next:", next((x for x in STAGES if x not in p.state), "nothing, finished")); f = p.d / "learn/run/choice.json"
         if f.exists():

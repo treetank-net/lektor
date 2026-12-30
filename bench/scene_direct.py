@@ -73,20 +73,20 @@ def told(P, S, r, room):  # sentences of one line -> joined with the loudness an
 
 
 def place(w, c):
-    say = json.load(open(os.environ["SCRIPT"]))["lines"] if os.environ.get("SCRIPT") else {}; done = {}
+    say = json.load(open(os.environ["SCRIPT"]))["lines"] if os.environ.get("SCRIPT") else {}; done = {}; f = B / "voice.json"; V = json.load(open(f)) if f.exists() else {}  # per line: clean false = without Sidon, pauses false = as recorded
     P = D / f"pick-{w}"; P.mkdir(exist_ok=True); gold = json.load(open(B / "learn/hand/acc/times.json")) if (B / "learn/hand/acc/times.json").exists() else {t[0]: dict(loud=[t[2], t[3]]) for t in T}; when, end, row = {}, 0., {int(t[0]): j for j, t in enumerate(T)}
     for k in sorted(c):
-        v = c[k]; x, r = sf.read(D / f"clean/{v['clip']}.wav"); e = np.convolve(x ** 2, np.ones(r // 50), "same"); at = [0]
+        v = c[k]; x, r = sf.read(D / f"{'in' if any(V.get(j, {}).get('clean') is False for j in direction.GROUPS.get(k, [str(k)])) else 'clean'}/{v['clip']}.wav"); e = np.convolve(x ** 2, np.ones(r // 50), "same"); at = [0]
         if v["cuts"]:  # the pause found on the raw take (night_scene.judge), carried over to the corrected clip
             raw0 = next(q for q in json.load(open(D / f"takes/{v['take']}.json"))["versions"] if q["g"] == 0)["cuts"]; seen = json.load(open(B / f"out/{os.environ.get("NIGHT", "night")}_scene/judged/{v['take']}.json"))["cuts"][1:-1]
             for m, m0, p in zip(v["cuts"], raw0, seen, strict=True): a = int(max(m + p - m0 - .04, 0) * r); z = e[a:int((m + p - m0 + .04) * r)]; at.append(a + int(z.argmin()))
         at.append(len(x)); q = 0; j = row[k]
         while q < len(at) - 1:
             t = T[j]; n = len(direction.split(t[5])); y = x[at[q]:at[q + n]].copy(); S = say.get(t[0], {}).get("sentences", [])
-            if n > 1 and len(S) == n: y, done[t[0]] = told([x[at[q + i]:at[q + i + 1]] for i in range(n)], S, r, max((T[j + 1][2] if j + 1 < len(T) else t[3] + 1) - max(t[2], end + .08) - .08, .5))
+            if n > 1 and len(S) == n and V.get(t[0], {}).get("pauses") is not False: y, done[t[0]] = told([x[at[q + i]:at[q + i + 1]] for i in range(n)], S, r, max((T[j + 1][2] if j + 1 < len(T) else t[3] + 1) - max(t[2], end + .08) - .08, .5))
             h = r // 100; l = 10 * np.log10((y[:len(y) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); s = np.where(l > l.max() - 40)[0]; y = y[max(s[0] - 2, 0) * h:(s[-1] + 5) * h].copy(); y[:h // 2] *= np.linspace(0, 1, h // 2); y[-3 * h:] *= np.linspace(1, 0, 3 * h) if len(y) >= 3 * h else 1
             s = max(t[2], end + .08); end = s + len(y) / r; s - t[2] > .3 and print(w, t[0], "late by %.1f s" % (s - t[2])); sf.write(P / f"{int(t[0]):04d}.wav", .9 * y / abs(y).max(), r); when[t[0]] = dict(at=round(s, 3), loud=gold[t[0]]["loud"]); q += n; j += 1
-    done and print("pauses inside lines (was, set):", done)
+    json.dump({k: [[float(q) for q in p] for p in v] for k, v in done.items()}, open(P / "pauses.json", "w")); done and print("pauses inside lines (was, set):", done)
     assert len(when) == len(T), [t[0] for t in T if t[0] not in when]; json.dump(when, open(P / "times.json", "w")); return when
 
 

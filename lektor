@@ -8,8 +8,9 @@
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
   lektor show PROJECT [LINE]                             the script; one line: how the actor said it, notes, takes with marks
   lektor set PROJECT LINE[.SENTENCE] key=value ...       pl= melody= main= strength= emotion= voice= breath= rough= say= tempo= form= who= (who = the line's speaker)
+  lektor report PROJECT [LINE]                           what was found and what was done about it, line by line; all data in PROJECT/dossier.json, orders for another generator in requests.jsonl
   lektor pick PROJECT LINE TAKE                          use this take, whatever the marks say
-  lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high=; LINE "*" = all lines, back= (dB)
+  lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high= clean=false (without Sidon) pauses=false (as recorded); LINE "*" = all lines, back= (dB)
   lektor melodies                                        the pack of melodies and when to use them
 
 Without --subs the program writes the transcript itself. Stages: separate read listen act write speak direct second clean fit mix (listen = the LLM corrects the transcript: who, when, what; mix = the LLM corrects the final sound; second = the LLM sees every take with its marks and decides again). Each reads and writes files of the project folder only (docs/design.md).
@@ -61,7 +62,7 @@ class Project:
     def direct(s):
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
-        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.py("voice_style.py", "takes", s.d); s.py("scene_script.py", "choose", s.d)
+        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.py("voice_style.py", "takes", s.d); s.py("scene_script.py", "choose", s.d); s.py("dossier.py", "request", s.d)
     def second(s):
         if s.conf.get("script") and not s.conf.get("llm"): return  # a script by hand and no LLM named: the program's choice stands
         G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *(["--llm", s.conf["llm"]] if s.conf.get("llm") else []), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))
@@ -77,7 +78,7 @@ class Project:
         if did: s.direct()
     def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
     def fit(s):
-        s.py("scene_script.py", "place", s.d); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
+        s.py("scene_script.py", "place", s.d); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-i", str(s.d / "learn/fit/mix.wav"), "-map", "0:v", "-map", "1:a", "-map", "0:a", "-c:v", "copy", "-c:a:0", "aac", "-b:a:0", "192k", "-c:a:1", "copy", "-metadata:s:a:0", "language=pol", "-metadata:s:a:0", "title=Dubbing (lektor)", "-metadata:s:a:1", "language=eng", "-disposition:a:0", "default", "-disposition:a:1", "0", out], check=True); print("ready:", out)
     def run(s, until="mix", again=None):
         if again: [s.state.pop(x, None) for x in STAGES[STAGES.index(again):]]
@@ -134,7 +135,7 @@ def main():
     a = argparse.ArgumentParser(prog="lektor", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
     c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int)
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="mix"); c.add_argument("--again", choices=STAGES)
-    c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
+    c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("report"); c.add_argument("project"); c.add_argument("line", nargs="?"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")
     c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); a = a.parse_args()
     if a.do == "melodies":
@@ -145,6 +146,10 @@ def main():
     p = Project(a.project)
     if a.do == "run": p.run(a.until, a.again)
     elif a.do == "show": show(p, a.line)
+    elif a.do == "report":
+        p.py("dossier.py", "request", p.d); X = json.load(open(p.d / "dossier.json"))["lines"]
+        for k, o in X.items():
+            if a.line in (None, k): print(f"{k} {o['source']['who']} {o['source']['text']} -> {' '.join(q['pl'] for q in o['order']['sentences'])}"); [print(f"   {e['state']:7} {e['found']}" + (f" -> {e['did']}" if e["did"] else "") + (f"   [{e['change']}]" if a.line and e.get("change") else "")) for e in o["report"]]
     elif a.do == "set": change(p, a.line, a.pairs)
     elif a.do == "voice":
         f = p.d / "voice.json"; V = json.load(open(f)) if f.exists() else {}; V.setdefault(a.line, {}).update({k: json.loads(v) for k, v in (e.split("=", 1) for e in a.pairs)}); f.write_text(json.dumps(V)); p.stale("fit"); p.state["mix"] = 0; p.save(); print("changed; `lektor run` will only mix again")

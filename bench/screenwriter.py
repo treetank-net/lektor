@@ -153,11 +153,12 @@ Cut lines so that one line = one person's thought, at most 8 s; the times must f
 
 
 def mix():  # after the first mix: the LLM is the sound engineer
-    D, _ = check(); R = json.load(open(B / "learn/fit/report.json")); f = B / "voice.json"; now = json.load(open(f)) if f.exists() else {}
+    D, _ = check(); R = json.load(open(B / "learn/fit/report.json")); f = B / "voice.json"; now = json.load(open(f)) if f.exists() else {}; Z = json.load(open(B / "dossier.json"))["lines"] if (B / "dossier.json").exists() else {}
     r = ask(f"""You mix the Polish dubbing of a film passage: {C['title']}. A program has placed every line at the moment the actor starts, given it the sound of the original recording (spectrum, room, roughness, loudness) and rebuilt the background. Look at the film and at the sound of the original lines ({sheets()}; sheet*.jpg = three frames a line) and at its measurements, and correct what does not suit the scene: somebody far away or behind a door, a radio, a whisper, a shout, a line that should wait for a gesture or start sooner, two people talking over each other, music covering words.
 Per line you may give: gain (dB), shift (s, later > 0), strength (0-2, how much of the original's sound; 0 = clean), noise (dB against the voice, e.g. -20), room ([decay s, direct against room dB]: [0.5, 3] = far), low and high (Hz, e.g. 300 and 3400 = telephone), "*" = all lines, with back (dB of the background). Given now: {json.dumps(now)}
+Every automatic step can be refused for a line: clean false = without the cleaning which makes the voice anew with more highs, pauses false = pauses as recorded, strength 0 = nothing taken from the film. The report lines say what was found and what the program did about it; "left" = found, not corrected.
 
-""" + "\n".join(f"{l[0]} {l[1]} actor {l[2]:.2f}-{l[3]:.2f} | {l[4]} | {' '.join(q['pl'] for q in D['lines'][l[0]]['sentences'])} | {D['lines'][l[0]].get('seen', '')} | {json.dumps({k: v for k, v in R['lines'].get(l[0], {}).items() if k != 'eq'}, ensure_ascii=False)}" for l in lines()) + '\n\nAnswer with ONLY a JSON object {"line number or *": {"gain": .., "why": ".."}, ...}, only what you change.')
+""" + "\n".join(f"{l[0]} {l[1]} actor {l[2]:.2f}-{l[3]:.2f} | {l[4]} | {' '.join(q['pl'] for q in D['lines'][l[0]]['sentences'])} | {D['lines'][l[0]].get('seen', '')} | {json.dumps({k: v for k, v in R['lines'].get(l[0], {}).items() if k != 'eq'}, ensure_ascii=False)}" + ''.join(f"\n   {e['state']}: {e['found']} -> {e['did']}" for e in Z.get(l[0], {}).get('report', []) if e['state'] != 'cannot') for l in lines()) + '\n\nAnswer with ONLY a JSON object {"line number or *": {"gain": .., "why": ".."}, ...}, only what you change.')
     X = json.loads(r[r.index("{"):r.rindex("}") + 1])
     for k, q in X.items(): now.setdefault(k, {}).update(q); print(k, q)
     f.write_text(json.dumps(now, ensure_ascii=False, indent=1))

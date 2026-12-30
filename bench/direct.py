@@ -15,7 +15,7 @@ from command import plan as order_plan, reach, track
 from detect import describe
 from parselmouth.praat import call
 from repair_film import R, level, perform, swings
-D = B / "learn/direct"; G = (0., .6, 1.); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+D = B / "learn/direct"; G = (0., .6, 1., 2., 3.); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
 
 
 def pulses(x):  # moments of the voice's vibrations. repair_own.pulses starts at 100 Hz (made for the actress): under it Johnny's voice (85-100 Hz) had no marks or marks of noise at 500 Hz, and the correction did nothing or halved the tone
@@ -86,20 +86,27 @@ def take(raw, key, text):
     for who, goals in (("llm", direction.LLM[key]), ("plain", direction.plain(text))):
         P = [Part(S, W, a, b) for a, b in bounds]; mids = []
         for p in P: a, b = E[p.q[0]][0], E[p.q[-1]][1]; z = st[(t >= a) & (t <= b) & (h > 0)]; mids.append(float(np.median(z)) if len(z) else float(np.median(st[h > 0])))
-        for g in G:
+        done = False
+        for G_ in G:  # 2, 3 = a complaint answered: the whole way to a higher target, words which beat the stressed one pressed down, its vowel longer; 3 only when 2 was not enough
+            if done: break
+            g = min(G_, 1.); hard = max(G_ - 1, 0)
             if g == 0 and who == "plain": pass
             X, Y, moved, gain, seg = [], [], [], [], []
             for p, d, mid in zip(P, goals, mids):
-                T = target(p, d); k, _ = p.of(d["main"])
+                if hard: d = dict(d, lift=max(d["lift"], 4. + hard), long=max(d["long"], 1.3), loud=max(d["loud"], 1. + hard))
+                T = target(p, d); k, _ = p.of(d["main"]); hard_ = hard if d["kind"] == "say" and len(p.syl) > 1 else 0; low = lambda j: d["lift"] - (1. if j < k else 2.) - hard_  # how high another word may go
                 for j, (q, T_) in enumerate(zip(p.q, T)):
                     a, b = E[q]; v = (t >= a) & (t <= b) & (h > 0)
+                    if hard_ and T_ is None and p.syl[j][0] != p.syl[k][0] and v.sum() >= 3:
+                        over = min(max(float(np.percentile(st[v], 90)) - mid - low(j), 0.), 7.)
+                        if over: X += list(t[v]); Y += list(st[v] - over + d["shift"]); moved.append(over); continue
                     if T_ is None or v.sum() < 8:  # too short a voice to bend: it came out deeper, not higher ("czy", 6 frames)
                         X += list(t[v]); Y += list(st[v] + g * d["shift"]); continue
                     s = np.linspace(a, b, 7); own = np.interp(s, t[v], np.convolve(np.pad(st[v], 2, "edge"), np.ones(5) / 5, "valid")); want = mid + d["shift"] + np.interp(np.linspace(0, 1, 7), np.linspace(0, 1, len(T_)) if len(T_) > 1 else [.5], T_); go = np.clip(want - own, -7, 7) * g; X += list(s); Y += list(own + go); moved.append(float(abs(go).mean()))
-                    if j == k and d["long"] > 1 and b - a > .04: seg.append((a, b, 1 + (min(d["long"], max(1., .3 / (b - a))) - 1) * g))  # no vowel over .3 s by our hand
+                    if j == k and d["long"] > 1 and b - a > .04: seg.append((a, b, 1 + (min(max(d["long"], min(.12 + .02 * hard_, 2. * (b - a)) / (b - a)) if hard_ else d["long"], max(1., .3 / (b - a))) - 1) * g))  # no vowel over .3 s by our hand
                     if d["kind"] == "ask" and j == len(T) - 1 and j != k: seg.append((a, b, 1 + (min(1.8, max(1., .2 / (b - a))) - 1) * g))  # a rise needs time: in 80 ms it is not heard as one
                     if j == k and d["loud"]: gain.append((a, b, d["loud"] * g))
-            f = D / f"{who}/{raw.stem}-{g}.wav"; f.parent.mkdir(parents=True, exist_ok=True); src, dst = [0], [0]
+            f = D / f"{who}/{raw.stem}-{G_}.wav"; f.parent.mkdir(parents=True, exist_ok=True); src, dst = [0], [0]
             if g:
                 o = np.argsort(X, kind="stable"); X, Y = np.array(X)[o], np.array(Y)[o]; keep = np.r_[True, np.diff(X) > .002]; F = PchipInterpolator(X[keep], Y[keep]); y = x.copy(); s = np.arange(len(x)) / R
                 for a, b, v in gain: y = y * 10 ** (np.interp(s, [a - .03, a, b, b + .03], [0, 1, 1, 0]) * v / 20)
@@ -113,7 +120,8 @@ def take(raw, key, text):
             if g: z = np.nan_to_num(compare(base, f)[0]["blur"]); z = np.array([z[max(q - 1, 0):q + 2].min() for q in range(len(z))]); blur = float(np.percentile(z, 99))
             obey = 0.
             if g: z = h2 > 0; e = abs(12 * np.log2(h2[z]) - F(np.clip(back(t2[z]), lo, hi))); near = np.array([abs(X[keep] - q).min() < .03 for q in back(t2[z])]); obey = float(np.mean(e[near] > 2)) if near.any() else 1.
-            s = saw(t2, h2); clean = clean0 | dict(blur=soft(blur, .5, .2), saw=soft(s - out["raw"]["saw"], .6, .15), obey=soft(obey, .4, .1)); w = list(marks.values()) or [.5]; fit = .6 * min(w) + .4 * sum(w) / len(w); change = float(np.mean(moved)) if moved else 0.; c_ = min(clean.values()); out["versions"].append(dict(who=who, g=g, file=str(f), fit=round(fit, 3), clean=round(c_, 3), change=round(change, 2), blur=round(blur, 2), saw=round(s, 3), obey=round(obey, 3), marks=marks, cleans={k: round(v, 2) for k, v in clean.items()}, melody=tell, cuts=[round(new((E[a.q[-1]][1] + E[b.q[0]][0]) / 2), 3) for a, b in zip(P, P[1:])], total=round(fit * (.1 + .9 * c_) - .15 * change / 7, 3)))
+            s = saw(t2, h2); clean = clean0 | dict(blur=soft(blur, .5, .2), saw=soft(s - out["raw"]["saw"], .6, .15), obey=soft(obey, .4, .1)); w = list(marks.values()) or [.5]; fit = .6 * min(w) + .4 * sum(w) / len(w); change = float(np.mean(moved)) if moved else 0.; c_ = min(clean.values()); out["versions"].append(dict(who=who, g=G_, file=str(f), fit=round(fit, 3), clean=round(c_, 3), change=round(change, 2), blur=round(blur, 2), saw=round(s, 3), obey=round(obey, 3), marks=marks, cleans={k: round(v, 2) for k, v in clean.items()}, melody=tell, cuts=[round(new((E[a.q[-1]][1] + E[b.q[0]][0]) / 2), 3) for a, b in zip(P, P[1:])], total=round(fit * (.1 + .9 * c_) - .15 * change / 7, 3)))
+            done = G_ >= 1 and all(v >= .6 for m_, v in marks.items() if "akcent" in m_)  # nothing left to complain about
     (D / f"takes/{raw.stem}.json").write_text(json.dumps(out, ensure_ascii=False)); return out
 
 

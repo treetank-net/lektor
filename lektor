@@ -44,9 +44,9 @@ class Project:
     def separate(s):
         a = s.d / "out/audio.wav"; o = s.d / SEP; o.mkdir(parents=True, exist_ok=True); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-vn", "-ac", "2", "-ar", "44100", str(a)], check=True)
         if not (o / "no_vocals.wav").exists(): s.py("demucs", "-n", "htdemucs", "--two-stems", "vocals", "-d", "cpu", "-o", s.d / "out/sep", a); [shutil.move(x, o / x.name) for x in (s.d / "out/sep/htdemucs/audio").glob("*.wav")]
-    def read(s): (s.d / "learn/read/words.json").exists() or s.py("read_film.py", "x", s.d, "hear", script=False); s.py("read_film.py", "x", s.d, "lines", script=False)
+    def read(s): (s.d / "learn/read/words.json").exists() or s.py("read_film.py", "x", s.d, "hear", script=False); s.py("read_film.py", "x", s.d, "lines", script=False); s.py("voice_sample.py", "scene", s.d, script=False)
     def llm(s): return ["--llm", s.conf["llm"]] if s.conf.get("llm") else []
-    def listen(s): s.conf.get("script") or (s.py("screenwriter.py", "listen", s.d, *s.llm(), script=False), s.py("read_film.py", "x", s.d, "cast", script=False)); s.conf = json.load(open(s.d / "project.json"))
+    def listen(s): s.conf.get("script") or (s.py("screenwriter.py", "listen", s.d, *s.llm(), script=False), s.py("read_film.py", "x", s.d, "cast", script=False), s.py("voice_sample.py", "scene", s.d, script=False)); s.conf = json.load(open(s.d / "project.json"))
     def mix(s):
         if s.conf.get("script") and not s.conf.get("llm"): return
         s.py("screenwriter.py", "mix", s.d, *s.llm(), script=False); s.fit()

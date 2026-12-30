@@ -115,3 +115,4 @@ Quick run finished 22:58:49, encode 8ec9653e resumed (API state queued).
 - 2026-12-30 19:45 lektor-night.timer stopped by me (same script, older samples), instead: user unit lektor-cemetery: 213 takes for projects/cemetery, waits for d3_voice, guard until 07:00, out/p_cemetery/run_raw; lektor-accent (01:01) waits behind it
 - 2026-12-30 20:40 user unit lektor-clean-trial: the same lines from the noisy and the cleaned (Sidon) sample, X-Voice, both scenes; waits for d3_voice; lektor-cemetery restarted to wait behind it
 - 2026-12-30 20:45 d3_voice (Seed-VC) stopped by me after 74 of 184; d3_cbx: 184 conversions with Chatterbox; clean-trial and cemetery units restarted behind it
+- 2026-12-30 20:53 stopped my own waiting units lektor-clean-trial and lektor-cemetery, queued again behind lektor-ben (16 takes). Encode task not touched.

@@ -1,6 +1,7 @@
-"""Is it still the same actor? Likeness of a clip to the actor's own sample: cosine of 3D-Speaker ERes2Net embeddings, higher = closer, and the height of the voice.
-Measured on the first scene (2026-12-30): the actor's real lines .5, raw takes .4, after Sidon and the fitting .3, another actor .1. Part of the fall after cleaning may be the sound of the recording, not the person.
-Clips under 1.2 s say little. Usage (venv/od, from bench/): voice_like.py BENCH SPEAKER WAV..."""
+"""Is it still the same actor? Likeness of a clip to the actor: cosine (NOT per cent) of its 3D-Speaker ERes2Net embedding to the mean of his real lines in the film; higher = closer.
+How sure (real lines of four men of the film, 2026-12-30): the man himself .56-.65, another man .19-.23; with the limit at .38 it is wrong in 4 % of clips of 1.2-2 s (n 25/75), 10 % of longer ones (42/126),
+15 % of shorter ones (11/33); against ONE sample 10-27 %. Speakers of the second scene were told apart by a program, so some of the errors may be its.
+Usage (venv/od, from bench/): voice_like.py BENCH SPEAKER WAV..."""
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -13,9 +14,12 @@ def model():
     import sherpa_onnx; return sherpa_onnx.SpeakerEmbeddingExtractor(sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(MODEL), num_threads=1))
 
 
-def voice(f):
+def embed(x, r):
     from scipy.signal import resample_poly
-    x, r = sf.read(f, dtype="float32"); x = x.mean(1) if x.ndim > 1 else x; g = np.gcd(r, 16000); x = resample_poly(x, 16000 // g, r // g).astype("float32"); s = model().create_stream(); s.accept_waveform(16000, x); s.input_finished(); v = np.array(model().compute(s)); return v / np.linalg.norm(v)
+    x = x.mean(1) if x.ndim > 1 else x; g = np.gcd(r, 16000); x = resample_poly(x, 16000 // g, r // g).astype("float32"); s = model().create_stream(); s.accept_waveform(16000, x); s.input_finished(); v = np.array(model().compute(s)); return v / np.linalg.norm(v)
+
+
+def voice(f): return embed(*sf.read(f, dtype="float32"))
 
 
 def hz(f):
@@ -24,14 +28,18 @@ def hz(f):
 
 
 @lru_cache(16)
-def sample(B, who):
-    f = Path(B) / f"out/night_in/ref/{who}.wav"; return (voice(f), hz(f)) if f.exists() else None
+def usual(B, who):  # the actor: the mean of his real lines over 1.5 s from the separated voice; one sample is wrong far more often
+    import json, scene_full
+    B = Path(B); V = B / "out/laptop-demucs/htdemucs/dialogue-2m-8m/vocals.wav"; f = B / f"out/night_in/ref/{who}.wav"
+    L = json.load(open(B / "lines.json")) if (B / "lines.json").exists() else scene_full.T; L = [l for l in L if l[1] == who and l[3] - l[2] >= 1.5][:40]
+    if len(L) < 3 or not V.exists(): return (voice(f), hz(f), 1) if f.exists() else None
+    r = sf.info(V).samplerate; X = [sf.read(V, start=int(l[2] * r), stop=int(l[3] * r), dtype="float32")[0] for l in L]; m = np.mean([embed(x, r) for x in X], 0); return m / np.linalg.norm(m), f.exists() and hz(f) or None, len(L)
 
 
 def like(B, who, f):  # -> dict, or None without a sample of this speaker
-    s = sample(str(B), who)
-    if s is None or not MODEL.exists(): return None
-    h = hz(f); return dict(like=round(float(voice(f) @ s[0]), 2), hz=h and round(h), sample_hz=s[1] and round(s[1]), higher=round(12 * np.log2(h / s[1]), 1) if h and s[1] else None)
+    s = usual(str(B), who) if MODEL.exists() else None
+    if s is None: return None
+    h = hz(f); return dict(like=round(float(voice(f) @ s[0]), 2), lines=s[2], hz=h and round(h), sample_hz=s[1] and round(s[1]), higher=round(12 * np.log2(h / s[1]), 1) if h and s[1] else None)
 
 
 if __name__ == "__main__":

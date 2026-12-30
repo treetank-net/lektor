@@ -45,7 +45,7 @@ def compare(c, a, want=(), syllables=9):  # -> list of plain sentences, the wors
     if a["pauses"] and not c["pauses"] and a["seconds"] > 1.5: out.append((.5, "PAUSES: the actor pauses after " + ", ".join(f"\"{w}\" ({p} s)" for w, p in a["pauses"]) + ", ours does not"))
     if a["end"] is not None and abs(c["end"]) > 2 and abs(a["end"]) > 2 and a["end"] * c["end"] < 0: out.append((.4, f"ENDING: goes {'up' if c['end'] > 0 else 'down'}, the actor's {'up' if a['end'] > 0 else 'down'} (may be right in Polish)"))
     v = c.get("voice")
-    if v and c["seconds"] >= 1.2 and v["like"] < .2: out.append((1.5, f"VOICE: hardly the same person, likeness to the actor's sample {v['like']} (the actor himself .5, our usual clip .3, somebody else .1)"))
+    if v and v["like"] < .38: far = v["like"] < .24; out.append((1.5 if far and c["seconds"] >= 1.2 else .5, f"VOICE{'' if far else '?'}: {'sounds like somebody else' if far else 'doubtful, between the actor and somebody else'}, likeness {v['like']} (himself .56-.65, another man .19-.23{', short clip: unsure' if c['seconds'] < 1.2 else ''})"))
     return [t for _, t in sorted(out, reverse=True)], round(float(sum(w for w, _ in out)), 2)
 
 

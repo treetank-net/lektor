@@ -58,7 +58,7 @@ class Project:
         given = s.conf.get("script"); llm = ["--llm", s.conf["llm"]] if s.conf.get("llm") else []; s.py("screenwriter.py", "brief", s.d, script=False)
         if given: s.script.parent.mkdir(parents=True, exist_ok=True); shutil.copy(given, s.script); s.py("screenwriter.py", "check", s.d, script=False)
         else: s.py("screenwriter.py", "write", s.d, *llm, script=False); s.py("screenwriter.py", "review", s.d, *llm, script=False)
-    def speak(s): s.py("script_goals.py", "manifest", s.d, s.conf.get("rounds", 4)); s.gpu("speak", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/run_in", "{w}/run_raw"], ["out/run_in"], ["out/run_raw"])
+    def speak(s): s.py("revoice.py", "targets", s.d); s.py("script_goals.py", "manifest", s.d, s.conf.get("rounds", 4)); s.gpu("speak", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/run_in", "{w}/run_raw"], ["out/run_in"], ["out/run_raw"])
     def direct(s):
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
@@ -78,7 +78,7 @@ class Project:
         if did: s.direct()
     def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
     def voice(s):  # the actor's own timbre on the finished clips; a clip whose words or melody would suffer stays as it was
-        s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["venv/cbx/bin/python", "code/bench/vc_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 60)
+        s.py("revoice.py", "targets", s.d); s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["env", "SEEDVC=$PWD/src-seedvc", "venv/seed/bin/python", "code/bench/seed_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 170)
         s.wait(*[s.start("revoice.py", "judge", s.d, i, 2) for i in (0, 1)]); s.py("revoice.py", "choose", s.d); print("   ", next((l.strip() for l in reversed(open(s.log).readlines()) if l.startswith("exchanged")), ""))
     def fit(s):
         s.py("scene_script.py", "place", s.d); s.py("clip_report.py", "page", s.d, "learn/run/pick-llm"); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")

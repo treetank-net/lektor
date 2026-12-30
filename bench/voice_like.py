@@ -32,6 +32,7 @@ def usual(B, who):  # the actor: the mean of his real lines over 1.5 s from the 
     import json, scene_full
     B = Path(B); V = B / "out/laptop-demucs/htdemucs/dialogue-2m-8m/vocals.wav"; f = B / f"out/night_in/ref/{who}.wav"
     L = json.load(open(B / "lines.json")) if (B / "lines.json").exists() else scene_full.T; L = [l for l in L if l[1] == who and l[3] - l[2] >= 1.5][:40]
+    u = B / "targets/used.json"; used = json.load(open(u)).get(who, []) if u.exists() else []; rest = [l for l in L if l[0] not in used]; L = rest if len(rest) >= 3 else L  # lines given to the voice changer as its sample would praise it for copying them (Barbra: 7 of 10 with them, 2 without; 2026-12-30)
     if len(L) < 3 or not V.exists(): return (voice(f), hz(f), 1) if f.exists() else None
     r = sf.info(V).samplerate; X = [sf.read(V, start=int(l[2] * r), stop=int(l[3] * r), dtype="float32")[0] for l in L]; m = np.mean([embed(x, r) for x in X], 0); return m / np.linalg.norm(m), f.exists() and hz(f) or None, len(L)
 

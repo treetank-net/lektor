@@ -12,6 +12,9 @@ WEAK = "się cię mi ci go mu jest są i a w z na do że to".split()
 EMO = "neutral amused ironic irritated angry sad tired tender scared alarmed curious bored excited solemn".split(); syl = lambda t: len(re.findall(r"[aeiouyąęó]", re.sub(r"i(?=[aeouyąęó])", "", t.lower()))); words = lambda t: re.sub(r"[^\w ]", " ", t.lower()).split()
 
 
+def sheets(): return ", ".join(sorted(p.name for p in [*O.glob("film*.jpg"), *O.glob("sound*.png")]))
+
+
 def everything(L):  # nothing is held back because WE think it is of no use (the owner, 2026-12-30 13:16) -> text for the brief; pictures beside it
     """film every .5 s (filmN.jpg), the sound of every line as a picture (soundN.png: spectrogram, the voice's height, loudness of voice and of background), the curves as numbers, who else could be speaking, what a program heard, the raw emotion numbers, subtitles of the whole film"""
     import numpy as np, parselmouth, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt; from actor_read import V
@@ -126,6 +129,33 @@ def review():
     new = json.loads(r[r.index("{"):r.rindex("}") + 1])
     for k, v in new.items(): print(k, "|", " ".join(q["pl"] for q in D["lines"][k]["sentences"]), "->", " ".join(q["pl"] for q in v["sentences"]), [(q["melody"], q["main"]) for q in v["sentences"]], "|", v.get("reason"))
     merge(D, json.dumps({k: D["lines"][k] | v for k, v in new.items()}, ensure_ascii=False)); fix(*check())
+
+
+def listen():  # BEFORE anything else: the LLM may rewrite the transcript itself: who speaks, where lines begin and end, what is said, lines nobody noticed
+    O.mkdir(parents=True, exist_ok=True); L = lines(); more, whole = everything(L); W = json.load(open(B / "learn/read/words.json"))
+    r = ask(f"""You prepare a film passage for dubbing: {C['title']}. {C['about']}
+A program made the list of lines below from {'subtitles laid over recognized speech' if (B / 'subs.srt').exists() else 'recognized speech alone (no subtitles exist)'} and guessed the speakers from their voices. It makes mistakes: speakers mixed up, two people in one line, one person split into two voices, words misheard, speech missed or invented. Correct it. Open every picture in this folder first ({sheets()}): the film every half second (time in the picture) and the sound of every line (grey spectrogram, red = height of the voice, blue = recognized words).
+Voices: {json.dumps(C['people'], ensure_ascii=False)}. You may join two voices, or make a new one (S{len(WHO)}, ...).
+Cut lines so that one line = one person's thought, at most 8 s; the times must follow the recognized words.
+
+## Lines
+""" + "\n".join(f"{l[0]} | {l[1]} | {l[2]:.2f}-{l[3]:.2f} | {l[4]}\n{more[l[0]]}" for l in L) + "\n\n## All recognized words (word, from, to, certainty)\n" + " ".join(f"{w[0]}[{w[1]:.2f}-{w[2]:.2f},{w[3]:.2f}]" for w in W) + whole + '\n\nAnswer with ONLY a JSON object: {"people": {"S0": "name, sex, age, role; how he or she speaks", ...}, "changed": "what you corrected and how sure you are", "lines": [["S0", from, to, "what is said"], ...]} with ALL lines in order of time, also the unchanged ones.')
+    X = json.loads(r[r.index("{"):r.rindex("}") + 1]); N = sorted([[str(w), round(float(a), 2), round(float(b), 2), str(t)] for w, a, b, t in X["lines"] if float(b) - float(a) > .1 and t.strip()], key=lambda l: l[1])
+    for p, q in zip(N, N[1:]):
+        if q[1] < p[2]: p[2] = round(max(q[1], p[1] + .15), 2)
+    if len(N) < len(L) / 2: sys.exit(f"the LLM gave back only {len(N)} of {len(L)} lines, not used")
+    import shutil; shutil.copy(B / "lines.json", B / "learn/read/lines-program.json"); json.dump([[str(i), *l, ""] for i, l in enumerate(N)], open(B / "lines.json", "w"), ensure_ascii=False, indent=0); P = json.load(open(B / "project.json")); P["people"] = {k: X["people"].get(k, k) for k in sorted({l[0] for l in N})}; json.dump(P, open(B / "project.json", "w"), ensure_ascii=False, indent=1); print("changed:", X.get("changed"))
+
+
+def mix():  # after the first mix: the LLM is the sound engineer
+    D, _ = check(); R = json.load(open(B / "learn/fit/report.json")); f = B / "voice.json"; now = json.load(open(f)) if f.exists() else {}
+    r = ask(f"""You mix the Polish dubbing of a film passage: {C['title']}. A program has placed every line at the moment the actor starts, given it the sound of the original recording (spectrum, room, roughness, loudness) and rebuilt the background. Look at the film and at the sound of the original lines ({sheets()}; sheet*.jpg = three frames a line) and at its measurements, and correct what does not suit the scene: somebody far away or behind a door, a radio, a whisper, a shout, a line that should wait for a gesture or start sooner, two people talking over each other, music covering words.
+Per line you may give: gain (dB), shift (s, later > 0), strength (0-2, how much of the original's sound; 0 = clean), noise (dB against the voice, e.g. -20), room ([decay s, direct against room dB]: [0.5, 3] = far), low and high (Hz, e.g. 300 and 3400 = telephone), "*" = all lines, with back (dB of the background). Given now: {json.dumps(now)}
+
+""" + "\n".join(f"{l[0]} {l[1]} actor {l[2]:.2f}-{l[3]:.2f} | {l[4]} | {' '.join(q['pl'] for q in D['lines'][l[0]]['sentences'])} | {D['lines'][l[0]].get('seen', '')} | {json.dumps({k: v for k, v in R['lines'].get(l[0], {}).items() if k != 'eq'}, ensure_ascii=False)}" for l in lines()) + '\n\nAnswer with ONLY a JSON object {"line number or *": {"gain": .., "why": ".."}, ...}, only what you change.')
+    X = json.loads(r[r.index("{"):r.rindex("}") + 1])
+    for k, q in X.items(): now.setdefault(k, {}).update(q); print(k, q)
+    f.write_text(json.dumps(now, ensure_ascii=False, indent=1))
 
 
 def second():  # the director hears about the recordings: ALL lines, ALL takes and versions, ALL marks; answers with decisions, learn/script/decisions.json (carried out by `lektor`)

@@ -58,7 +58,9 @@ def choose():
 
 
 def place():  # the cleaned clips at their moments, for fit_scene.py
-    X.place("llm", {int(k): v for k, v in json.load(open(D / "choice.json")).items()})
+    when = X.place("llm", {int(k): v for k, v in json.load(open(D / "choice.json")).items()}); f = B / "voice.json"; V = json.load(open(f)) if f.exists() else {}
+    for k, w in when.items(): w["at"] = round(max(w["at"] + float(V.get(k, {}).get("shift", 0)), 0), 3)
+    json.dump(when, open(D / "pick-llm/times.json", "w"))
 
 
 def page():

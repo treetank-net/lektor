@@ -33,6 +33,10 @@ def finish(p, why):
     log("END", why); STATE.write_text(json.dumps(dict(done=why, at=time.time()))); sys.exit(0)
 
 
+import fcntl  # one job at a time on the card: two did not fit in its 4 GB (2026-12-30). The next one waits here for its turn, its END stays
+turn = open(B / "out/gpu.lock", "w"); STATE.write_text(json.dumps(dict(waiting=True)))
+try: fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError: log("waits for another job on the card"); fcntl.flock(turn, fcntl.LOCK_EX); log("its turn")
 now = datetime.datetime.now(); e = now.replace(hour=int(END[:2]), minute=int(END[3:]), second=0); e += datetime.timedelta(days=e <= now); stop_at = e.timestamp()
 for attempt in range(4):
     out = open(B / f"out/guard-{NAME}.out", "a"); p = subprocess.Popen(["nice", "-n", "19", *CMD], cwd=B, stdout=out, stderr=out, preexec_fn=child, env=os.environ | {"OMP_NUM_THREADS": "2", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}); signal.signal(signal.SIGTERM, lambda *_: finish(p, "stopped by hand")); log("START", attempt, CMD, "until", e); frozen, blind, tick, film, top, cold = False, 0, 0, None, dict(gpu=0, cpu=0), 0

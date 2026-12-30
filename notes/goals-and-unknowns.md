@@ -23,3 +23,12 @@ against the owner's ear is a guess, and is called one.
 - U2: clean and fitting marks of raw takes go their own ways (rank correlation .10, 0 = no relation); on 14 of 47 lines the best fitting take was not the cleanest. So two marks, and the choice after the correction.
 - U3: choosing after the correction took another take than the night's choice on 17 of 47 lines (LLM director), 14 (no LLM).
 - U6: fit to the goals, 0..1, higher = better: best raw .59 -> .82 with the director's goals, .55 -> .78 with punctuation only. The correction is made towards the same goals it is marked on, so this shows the tools work, not that it sounds better.
+
+## The correction did not work on low voices (found 2026-12-30, after the owner heard no stress on "światła")
+
+- The page was assembled correctly (each clip found in the film's sound at its place, similarity 1.0).
+- The marks of the voice's vibrations came from a function with a lower limit of 100 Hz, made for the actress. Johnny speaks at about 85-100 Hz: below the limit there were no marks, or marks of noise at about 500 Hz. The correction then did nothing, or the tone came out at half of what was asked (71 Hz instead of about 140).
+- "światła" (height of the vowel against the middle of the sentence, semitones, asked for up to +4): raw -2, corrected before the fix -5, after the fix +3.
+- Two ways the program hid it: a stressed vowel without a measurable tone got no mark at all (now .3, a doubt), and nothing compared the tone we got with the tone we asked for (now `obey` = share of voiced moments more than 2 semitones off, part of the clean mark).
+- So the first page (`listen/scena-rezyser`) says little about stress in Johnny's lines, and its numbers for U6 are to be replaced.
+- The owner on that page: melody much more natural than without correction, pauses fall more naturally and so fit the lips better, small audio defects from the processing, still not ideal.

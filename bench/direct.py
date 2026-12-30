@@ -13,8 +13,13 @@ import direction
 from auto_stress import Sound, nucleus, words_of
 from command import plan as order_plan, reach, track
 from detect import describe
-from repair_film import R, level, perform, pulses, swings
+from parselmouth.praat import call
+from repair_film import R, level, perform, swings
 D = B / "learn/direct"; G = (0., .6, 1.); soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
+
+
+def pulses(x):  # moments of the voice's vibrations. repair_own.pulses starts at 100 Hz (made for the actress): under it Johnny's voice (85-100 Hz) had no marks or marks of noise at 500 Hz, and the correction did nothing or halved the tone
+    _, h = track(x); m = float(np.median(h[h > 0])); s = parselmouth.Sound(x, float(R)); p = s.to_pitch_ac(time_step=.005, pitch_floor=max(m / 2, 62.), pitch_ceiling=min(m * 2.2, 600.)); q = call([s, p], "To PointProcess (cc)"); return np.array([call(q, "Get time from index", i + 1) for i in range(call(q, "Get number of points"))]), None
 
 
 class Part:  # one sentence of a clip, seen as if it stood alone
@@ -62,6 +67,7 @@ def fits(P, d, H):  # does the sentence do what was asked? the marks and their r
         if d["kind"] == "ask": low = min(v for i in (z, e) if H[i] for v in H[i]); m["koniec idzie w górę"] = soft(H[e][2] - low, 0, 4)
         else: m["koniec najniżej"] = soft(min([min(H[i]) for i in V if i != e], default=0) - H[e][2], -4, 0); m["ostatnia sylaba opada"] = soft(H[e][0] - H[e][2], -2, 1)
     elif H[e]: m["opada" if d["kind"] != "ask" else "idzie w górę"] = soft((H[e][1] - H[e][2]) if d["kind"] != "ask" else H[e][2] - H[e][0], 0, 3)
+    if n > 1 and not H[k] and d["kind"] != "ask": m[f"akcent na „{d['main']}”"] = .3  # no voice to measure in the stressed vowel: a doubt, not a silent pass
     if n > 1 and H[k] and d["kind"] != "ask": m[f"akcent na „{d['main']}”"] = soft(H[k][1] - max([H[i][1] for i in V if P.syl[i][0] != P.syl[k][0]], default=-5), -4, 0)
     return m
 
@@ -105,7 +111,9 @@ def take(raw, key, text):
                 a, b = new(E[p.q[0]][0]), new(E[p.q[-1]][1]); z = h2[(t2 >= a) & (t2 <= b)]; z = z[z > 0]; mid = float(np.median(12 * np.log2(z))) if len(z) else 0.; H = [heights(t2, h2, (new(E[q][0]), new(E[q][1])), mid) for q in p.q]; marks |= {f"{j + 1}. {k}": round(v, 2) for k, v in fits(p, d, H).items()}; tell.append(" ".join(f"{r[2]}({'%+.0f>%+.0f>%+.0f' % v if v else '?'})" for r, v in zip(p.syl, H)))
             blur = 0.
             if g: z = np.nan_to_num(compare(base, f)[0]["blur"]); z = np.array([z[max(q - 1, 0):q + 2].min() for q in range(len(z))]); blur = float(np.percentile(z, 99))
-            s = saw(t2, h2); clean = clean0 | dict(blur=soft(blur, .5, .2), saw=soft(s - out["raw"]["saw"], .6, .15)); w = list(marks.values()) or [.5]; fit = .6 * min(w) + .4 * sum(w) / len(w); change = float(np.mean(moved)) if moved else 0.; c_ = min(clean.values()); out["versions"].append(dict(who=who, g=g, file=str(f), fit=round(fit, 3), clean=round(c_, 3), change=round(change, 2), blur=round(blur, 2), saw=round(s, 3), marks=marks, cleans={k: round(v, 2) for k, v in clean.items()}, melody=tell, cuts=[round(new((E[a.q[-1]][1] + E[b.q[0]][0]) / 2), 3) for a, b in zip(P, P[1:])], total=round(fit * (.1 + .9 * c_) - .15 * change / 7, 3)))
+            obey = 0.
+            if g: z = h2 > 0; e = abs(12 * np.log2(h2[z]) - F(np.clip(back(t2[z]), lo, hi))); near = np.array([abs(X[keep] - q).min() < .03 for q in back(t2[z])]); obey = float(np.mean(e[near] > 2)) if near.any() else 1.
+            s = saw(t2, h2); clean = clean0 | dict(blur=soft(blur, .5, .2), saw=soft(s - out["raw"]["saw"], .6, .15), obey=soft(obey, .4, .1)); w = list(marks.values()) or [.5]; fit = .6 * min(w) + .4 * sum(w) / len(w); change = float(np.mean(moved)) if moved else 0.; c_ = min(clean.values()); out["versions"].append(dict(who=who, g=g, file=str(f), fit=round(fit, 3), clean=round(c_, 3), change=round(change, 2), blur=round(blur, 2), saw=round(s, 3), obey=round(obey, 3), marks=marks, cleans={k: round(v, 2) for k, v in clean.items()}, melody=tell, cuts=[round(new((E[a.q[-1]][1] + E[b.q[0]][0]) / 2), 3) for a, b in zip(P, P[1:])], total=round(fit * (.1 + .9 * c_) - .15 * change / 7, 3)))
     (D / f"takes/{raw.stem}.json").write_text(json.dumps(out, ensure_ascii=False)); return out
 
 

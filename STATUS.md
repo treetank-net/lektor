@@ -381,3 +381,5 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 
 - 2026-12-30 23:36 **The owner put the GOAL (8 of 10 cemetery lines like the same actor) ON HOLD: he fears our measure is not a fair one.** It does not hear an accent and punishes Polish speech. So: `goal.py` and the .38 limit steer nothing until there is a measure which agrees with his ear; choice of a method = his ear on Ben's 8 lines.
   Added to `lektor-head`, his idea: `brute` = 6 s of the Pole in the right form, then five minutes of Ben (28 s repeated) as one plain sample. Expected from the code: the print becomes almost pure Ben, the manner stays the Pole's, but the timbre (first 10 s) is 6 s Pole + 4 s Ben.
+
+- 2026-12-30 23:38 **The owner cleared the goal and asked for the queue to be cleaned.** Stopped on jmpc (scripts and finished takes kept): `lektor-base` (cemetery by Chatterbox from form-matched samples, 36 of 165 takes done), `lektor-cemetery` (X-Voice cemetery until 07:00), `lektor-accent.timer` (75 stress takes at 01:01). Left: `lektor-base-ben`, `lektor-mix`, `lektor-head`. The cemetery runs only after the owner has chosen a method on Ben.

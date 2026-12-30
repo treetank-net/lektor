@@ -9,6 +9,7 @@ _a = sys.argv[:]; B = Path(sys.argv[2]).expanduser(); sys.argv = ["x", "x", str(
 import parselmouth, soundfile as sf, scene_full, direction
 from project import lines
 from script_goals import syl
+from voice_like import like
 T = {t[0]: t for t in scene_full.T}; EN = {l[0]: l for l in lines(B)} if (B / "lines.json").exists() else {k: t for k, t in T.items()}; load = lambda p: json.load(open(p)) if Path(p).exists() else {}
 ACT, STY, S = load(B / "learn/actor/lines.json"), load(B / "learn/actor/style.json"), load(os.environ.get("SCRIPT", "none")).get("lines", {}); en_syl = lambda t: max(sum(max(len(re.findall(r"[aeiouy]+", re.sub(r"e$", "", w))), 1) for w in re.findall(r"[a-z']+", t.lower())), 1)
 
@@ -43,6 +44,8 @@ def compare(c, a, want=(), syllables=9):  # -> list of plain sentences, the wors
     if a["range"] and syllables > 3 and a["range"] > 7 and c["range"] < 5: out.append((.3, f"FLAT? moves over {c['range']} st, the actor over {a['range']} (weak hint: the owner liked two clips marked so)"))
     if a["pauses"] and not c["pauses"] and a["seconds"] > 1.5: out.append((.5, "PAUSES: the actor pauses after " + ", ".join(f"\"{w}\" ({p} s)" for w, p in a["pauses"]) + ", ours does not"))
     if a["end"] is not None and abs(c["end"]) > 2 and abs(a["end"]) > 2 and a["end"] * c["end"] < 0: out.append((.4, f"ENDING: goes {'up' if c['end'] > 0 else 'down'}, the actor's {'up' if a['end'] > 0 else 'down'} (may be right in Polish)"))
+    v = c.get("voice")
+    if v and c["seconds"] >= 1.2 and v["like"] < .2: out.append((1.5, f"VOICE: hardly the same person, likeness to the actor's sample {v['like']} (the actor himself .5, our usual clip .3, somebody else .1)"))
     return [t for _, t in sorted(out, reverse=True)], round(float(sum(w for w, _ in out)), 2)
 
 
@@ -58,6 +61,8 @@ def one(f, ks):
     text = " ".join(T[k][5] for k in ks); want = wanted(ks); a = actor(ks)
     try: c = clip(f, text)
     except Exception as e: return dict(file=str(f), lines=ks, text=text, wrong=[f"could not be read: {e!r}"[:120]], weight=9)
+    try: c["voice"] = like(B, S.get(ks[0], {}).get("who") or T[ks[0]][1], f)
+    except Exception as e: c["voice"] = None; print("voice not compared:", repr(e)[:80])
     w, n = compare(c, a, want, syl(text)); return dict(file=str(f), lines=ks, text=text, wanted_stress=want, clip=c, actor=a, wrong=w, weight=n)
 
 
@@ -66,6 +71,11 @@ def listen(V, lines, n=4):  # the n best versions of every line are measured as 
     F = [(v, k) for k, c in V.items() for v in sorted(c, key=lambda q: -q["score"])[:n]]
     with get_context("fork").Pool(3) as p: R = p.starmap(one, [(Path(v["file"]), lines[k]) for v, k in F], 2)
     for (v, _), r in zip(F, R): w = r["wrong"]; v.update(heard_wrong=w, score=round(v["score"] * (.75 if any(q.startswith("STRESS") for q in w) else 1) * (.8 if any(q.startswith(("TEMPO", "HOLE", "could")) for q in w) else 1), 3))
+    for (v, _), r in zip(F, R): v["voice_like"] = ((r.get("clip") or {}).get("voice") or {}).get("like")
+    for c in V.values():  # the same actor: a version clearly less like him than the best of the line pays for it
+        top = max([v["voice_like"] for v in c if v.get("voice_like") is not None], default=None)
+        for v in c:
+            if top is not None and v.get("voice_like") is not None: v["score"] = round(v["score"] * (.6 + .4 * float(np.clip((v["voice_like"] - top + .15) / .12, 0, 1))), 3)
     seen = {id(v) for v, _ in F}
     for c in V.values():
         for v in c: id(v) in seen or v.update(score=round(v["score"] * .75, 3))  # not listened to: no better than one with a fault
@@ -73,7 +83,7 @@ def listen(V, lines, n=4):  # the n best versions of every line are measured as 
 
 def say(r):  # one clip in a few lines, for a prompt or a terminal
     if "clip" not in r: return f"{'+'.join(r['lines'])} {r['text']}: {r['wrong'][0]}"
-    c, a = r["clip"], r["actor"]; return f"{'+'.join(r['lines'])} \"{r['text']}\"\n   ours : {c['seconds']} s, {c['tempo']} syl/s, stands out: {', '.join(c['stress'])}" + (f" (wanted: {', '.join(r['wanted_stress'])})" if r["wanted_stress"] else "") + f", moves over {c['range']} st, ends {c['end']:+} st, pauses {c['pauses']} | {c['melody']}\n   actor: {a['seconds']} s, {a['tempo']} syl/s, stands out: {', '.join(a['stress'])}, drawn out: {a['longest'] or '-'}, moves over {a['range']} st, ends {a['end']}, pauses {a['pauses']}, {'; '.join(a['way']) or 'usual voice'}\n   " + ("WRONG? " + " | ".join(r["wrong"]) if r["wrong"] else "nothing stands out")
+    c, a = r["clip"], r["actor"]; return f"{'+'.join(r['lines'])} \"{r['text']}\"\n   ours : {c['seconds']} s, {c['tempo']} syl/s, stands out: {', '.join(c['stress'])}" + (f" (wanted: {', '.join(r['wanted_stress'])})" if r["wanted_stress"] else "") + f", moves over {c['range']} st, ends {c['end']:+} st, pauses {c['pauses']}, voice like the actor's {(c.get('voice') or {}).get('like')} at {(c.get('voice') or {}).get('hz')} Hz | {c['melody']}\n   actor: {a['seconds']} s, {a['tempo']} syl/s, stands out: {', '.join(a['stress'])}, drawn out: {a['longest'] or '-'}, moves over {a['range']} st, ends {a['end']}, pauses {a['pauses']}, {'; '.join(a['way']) or 'usual voice'}\n   " + ("WRONG? " + " | ".join(r["wrong"]) if r["wrong"] else "nothing stands out")
 
 
 def main(do, A):
@@ -89,7 +99,7 @@ def main(do, A):
 
 
 def show(R, d, n0):
-    json.dump(R, open(d / "report-clips.json", "w"), ensure_ascii=False, indent=1); bad = sorted((r for r in R if r["wrong"]), key=lambda r: -r["weight"]); [print(say(r)) for r in bad[:n0]]; n = lambda w: sum(any(x.startswith(w) for x in r["wrong"]) for r in R); print(f"{len(R)} clips; tempo {n('TEMPO')}, stress {n('STRESS')}, flat {n('FLAT?')}, pauses {n('PAUSES')}, holes {n('HOLE')}, ending {n('ENDING')}; nothing stands out in {len(R) - len(bad)}")
+    json.dump(R, open(d / "report-clips.json", "w"), ensure_ascii=False, indent=1); bad = sorted((r for r in R if r["wrong"]), key=lambda r: -r["weight"]); [print(say(r)) for r in bad[:n0]]; n = lambda w: sum(any(x.startswith(w) for x in r["wrong"]) for r in R); print(f"{len(R)} clips; tempo {n('TEMPO')}, stress {n('STRESS')}, flat {n('FLAT?')}, pauses {n('PAUSES')}, holes {n('HOLE')}, voice {n('VOICE')}, ending {n('ENDING')}; nothing stands out in {len(R) - len(bad)}")
 
 
 if __name__ == "__main__": main(_a[1], _a[3:])

@@ -7,7 +7,7 @@
 
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
   lektor show PROJECT [LINE]                             the script; one line: how the actor said it, notes, takes with marks
-  lektor set PROJECT LINE[.SENTENCE] key=value ...       pl= melody= main= strength= tempo= form= who= (who = the line's speaker)
+  lektor set PROJECT LINE[.SENTENCE] key=value ...       pl= melody= main= strength= emotion= voice= breath= rough= say= tempo= form= who= (who = the line's speaker)
   lektor pick PROJECT LINE TAKE                          use this take, whatever the marks say
   lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high=; LINE "*" = all lines, back= (dB)
   lektor melodies                                        the pack of melodies and when to use them
@@ -50,9 +50,9 @@ class Project:
         if s.conf.get("script") and not s.conf.get("llm"): return
         s.py("screenwriter.py", "mix", s.d, *s.llm(), script=False); s.fit()
     def act(s):
-        s.py("actor_read.py", "read", s.d, script=False); o = s.d / "learn/actor"; g = s.d / "gpu/emo"; [(g / x).mkdir(parents=True, exist_ok=True) for x in ("learn/actor", SEP)]
+        s.py("actor_read.py", "x", s.d, "read", script=False); s.py("voice_style.py", "actor", s.d, script=False); o = s.d / "learn/actor"; g = s.d / "gpu/emo"; [(g / x).mkdir(parents=True, exist_ok=True) for x in ("learn/actor", SEP)]
         shutil.copy(s.d / "lines.json", g / "lines.json"); shutil.copy(s.d / "project.json", g / "project.json"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / SEP / "vocals.wav"), "-ac", "1", "-ar", "16000", str(g / "learn/actor/vocals.wav")], check=True)
-        (g / "models").is_symlink() or (g / "models").symlink_to("../../../models"); s.gpu("emo", ["env", "HF_HUB_OFFLINE=1", "$PWD/venv/xv/bin/python", "$PWD/code/bench/actor_read.py", "hear", "$PWD/{w}/emo"], ["gpu/emo"], []); subprocess.run(["rsync", "-a", f"{CFG['gpu_host']}:{CFG['gpu_dir']}/out/{s.name}/emo/learn/actor/emotion.json", str(o)], check=True); s.py("actor_read.py", "feel", s.d, script=False)
+        (g / "models").is_symlink() or (g / "models").symlink_to("../../../models"); s.gpu("emo", ["env", "HF_HUB_OFFLINE=1", "$PWD/venv/xv/bin/python", "$PWD/code/bench/actor_read.py", "x", "$PWD/{w}/emo", "hear"], ["gpu/emo"], []); subprocess.run(["rsync", "-a", f"{CFG['gpu_host']}:{CFG['gpu_dir']}/out/{s.name}/emo/learn/actor/emotion.json", str(o)], check=True); s.py("actor_read.py", "x", s.d, "feel", script=False)
     def write(s):
         given = s.conf.get("script"); llm = ["--llm", s.conf["llm"]] if s.conf.get("llm") else []; s.py("screenwriter.py", "brief", s.d, script=False)
         if given: s.script.parent.mkdir(parents=True, exist_ok=True); shutil.copy(given, s.script); s.py("screenwriter.py", "check", s.d, script=False)
@@ -61,7 +61,7 @@ class Project:
     def direct(s):
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
-        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.py("scene_script.py", "choose", s.d)
+        s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.wait(s.start("voice_style.py", "takes", s.d), s.start("scene_script.py", "choose", s.d))
     def second(s):
         if s.conf.get("script") and not s.conf.get("llm"): return  # a script by hand and no LLM named: the program's choice stands
         G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *(["--llm", s.conf["llm"]] if s.conf.get("llm") else []), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))
@@ -106,7 +106,9 @@ def make(a):
 
 
 def show(p, line):
-    S = json.load(open(p.script))["lines"]; L = {l[0]: l for l in json.load(open(p.d / "lines.json"))}; f = p.d / "learn/run/choice.json"; C = json.load(open(f)) if f.exists() else {}
+    L = {l[0]: l for l in json.load(open(p.d / "lines.json"))}
+    if not p.script.exists(): return [print(f"{k:>3} {l[2]:6.1f}-{l[3]:5.1f} {l[1]} {l[4]}") for k, l in L.items()]
+    S = json.load(open(p.script))["lines"]; f = p.d / "learn/run/choice.json"; C = json.load(open(f)) if f.exists() else {}
     if not line:
         for k, l in L.items(): x = S[k]; print(f"{k:>3} {l[2]:6.1f}-{l[3]:5.1f} {x.get('who') or l[1]} [{x['emotion']}]", " ".join(f"{q['pl']} <{q['melody']}: {q['main']}>" for q in x["sentences"]), "   |", l[4])
         return
@@ -121,8 +123,8 @@ def change(p, where, pairs):
     for e in pairs:
         n, v = e.split("=", 1)
         if n == "who": x["who"] = v; new = True; continue
-        if n not in q: sys.exit(f"no such field: {n}. There are: {', '.join(q)}, who")
-        q[n] = float(v) if n in ("strength", "loud", "pause", "sure") else v; new |= n in ("pl", "tempo")
+        if n not in q and n not in ("emotion", "voice", "breath", "rough", "say"): sys.exit(f"no such field: {n}. There are: {', '.join(q)}, who")
+        q[n] = float(v) if n in ("strength", "loud", "pause", "sure", "breath", "rough") else v; new |= n in ("pl", "tempo")
     (p.script.with_suffix(".try.json")).write_text(json.dumps(D, ensure_ascii=False, indent=1)); shutil.copy(p.script, p.script.with_suffix(".before.json")); shutil.move(p.script.with_suffix(".try.json"), p.script); r = subprocess.run([str(BASE / "venv/od/bin/python"), "screenwriter.py", "check", str(p.d)], cwd=HERE, capture_output=True, text=True); faults = r.stdout.splitlines()[0] if r.stdout else r.stderr[-300:]
     if f"('{k}'," in faults: shutil.move(p.script.with_suffix(".before.json"), p.script); sys.exit(f"not changed, {faults}")
     p.drop(k, new); p.stale("speak" if new else "direct"); print("changed; `lektor run` will", "record this line again" if new else "only correct and choose again"); return new

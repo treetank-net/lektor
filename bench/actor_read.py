@@ -61,7 +61,7 @@ def feel():
             A[k]["feel"] = dict(mood=mood, sure="medium" if agree and len(I) > 5 else "low", arousal=round(float(z[0]), 1), dominance=round(float(z[1]), 1), valence=round(float(val), 1), height=round(float(z[3]), 1), range=round(float(z[4]), 1), loudness=round(float(z[5]), 1), tempo=round(float(z[6]), 1))
     json.dump(A, open(O / "lines.json", "w"), ensure_ascii=False, indent=1)
     from collections import Counter
-    print(Counter((v["feel"]["mood"], v["feel"]["sure"]) for v in A.values())); [print(k, A[k]["en"][:50], A[k]["feel"]) for k in ("3", "24", "45", "51", "55", "57")]
+    print(Counter((v["feel"]["mood"], v["feel"]["sure"]) for v in A.values())); [print(k, A[k]["en"][:50], A[k]["feel"]) for k in list(A)[:3]]
 
 
 if __name__ == "__main__": O.mkdir(parents=True, exist_ok=True); globals()[sys.argv[3]]()

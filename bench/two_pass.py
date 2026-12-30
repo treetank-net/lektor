@@ -63,4 +63,15 @@ def measure():
     for n in ("base", "own", "same", "bank"): z = [v for f, v in R.items() if f"-{n}-" in f]; z and print(f"{n:5} takes {len(z)}  voice {np.mean([q['voice'] for q in z]):.2f} (worst {min(q['voice'] for q in z):.2f})  melody distance {np.mean([q['melody'] for q in z]):.2f} (best {min(q['melody'] for q in z):.2f})", {k: (min(q["melody"] for f, q in R.items() if f.startswith(f"{k}-{n}"))) for k in SAY})
 
 
+def page():  # per line and version: the two takes closest to the actor's melody whose voice is not the worst of the version; all takes stay in out/two/cut
+    import subprocess; R = json.load(open(W / "rates.json")); L.mkdir(parents=True, exist_ok=True); names = dict(base="Jeden przebieg, stała próbka Johnny'ego (tak robimy dziś)", own="Przebieg 1: próbką jest ta sama kwestia aktora", same="Przebieg 2: próbką jest najlepszy klip z przebiegu 1", bank="Przebieg 2: próbką są najlepsze klipy wszystkich trzech kwestii"); h = ""
+    def put(x, r, n): x = x * .05 / (np.sqrt(np.mean(x ** 2)) + 1e-9); x = x * min(1, .95 / abs(x).max()); sf.write(L / f"{n}.wav", x, r); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(L / f"{n}.wav"), "-c:a", "libopus", "-b:a", "96k", str(L / f"{n}.ogg")], check=True); return f'<audio controls preload="none" src="{n}.ogg"></audio>'
+    for i, (k, t) in enumerate(SAY.items(), 1):
+        h += f"<h2>{i}. {t}</h2><p>Oryginał</p>" + put(film(k)[0], SR, f"{k}-film")
+        for n, w in names.items():
+            z = sorted((v["melody"], f) for f, v in R.items() if f.startswith(f"{k}-{n}-")); low = min((R[f]["voice"] for _, f in z), default=0); z = [q for q in z if len(z) < 3 or R[q[1]]["voice"] > low][:2]
+            h += f"<p>{w}</p>" + "".join(put(*sf.read(W / f"cut/{f}.wav"), f) for _, f in z)
+    (L / "index.html").write_text(f'<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dwa przebiegi</title><style>:root{{color-scheme:light dark}}body{{font:17px/1.45 system-ui;margin:20px auto;max-width:760px;padding:0 16px}}p{{margin:12px 0 2px}}audio{{width:340px;max-width:100%;margin-right:8px}}</style><h1>Dwa przebiegi: „Idą po ciebie”</h1><p>Po dwa ujęcia każdej wersji, najbliższe melodii aktora. Surowe, bez czyszczenia.</p>{h}</html>')
+
+
 if __name__ == "__main__": sys.path.insert(0, "."); globals()[sys.argv[3]]()

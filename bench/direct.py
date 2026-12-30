@@ -9,7 +9,7 @@ A = sys.argv[3:]; B = Path(sys.argv[2]).expanduser(); sys.argv = [*sys.argv[:3],
 import numpy as np, parselmouth, soundfile as sf, torch
 from scipy.interpolate import PchipInterpolator
 from scipy.signal import resample_poly
-import direction
+import direction, melodies
 from auto_stress import Sound, nucleus, words_of
 from command import plan as order_plan, reach, track
 from detect import describe
@@ -29,6 +29,7 @@ class Part:  # one sentence of a clip, seen as if it stood alone
 
 def target(P, d):  # per syllable: heights against the middle of the sentence, None = the generator's own
     n = len(P.syl); T = [None] * n; L = d["lift"]; k, l = P.of(d["main"]); z, e = P.of(P.W[-1])
+    if d.get("melody"): return melodies.shape(d["melody"], P, k, l)
     if n == 1: return [[L - 3, L, 2.] if d["kind"] == "order" else [-3., -1., 5.] if d["kind"] == "ask" else [2., 1., -5.]]
     if d["kind"] == "order": return order_plan(P, P.W, d["verbs"], "keep")
     if d["kind"] == "call":
@@ -63,10 +64,11 @@ def heights(t, h, span, mid):  # start, highest, end of a syllable against the m
 
 def fits(P, d, H):  # does the sentence do what was asked? the marks and their reasons
     k, l = P.of(d["main"]); z, e = P.of(P.W[-1]); n = len(H); m = {}; V = [i for i in range(n) if H[i]]
-    if H[e] and n > 1:
+    if H[e] and n > 1 and not d.get("melody"):
         if d["kind"] == "ask": low = min(v for i in (z, e) if H[i] for v in H[i]); m["koniec idzie w górę"] = soft(H[e][2] - low, 0, 4)
         else: m["koniec najniżej"] = soft(min([min(H[i]) for i in V if i != e], default=0) - H[e][2], -4, 0); m["ostatnia sylaba opada"] = soft(H[e][0] - H[e][2], -2, 1)
-    elif H[e]: m["opada" if d["kind"] != "ask" else "idzie w górę"] = soft((H[e][1] - H[e][2]) if d["kind"] != "ask" else H[e][2] - H[e][0], 0, 3)
+    elif H[e] and not d.get("melody"): m["opada" if d["kind"] != "ask" else "idzie w górę"] = soft((H[e][1] - H[e][2]) if d["kind"] != "ask" else H[e][2] - H[e][0], 0, 3)
+    if d.get("melody"): return m  # an ordered melody is marked by `obey` only
     if n > 1 and not H[k] and d["kind"] != "ask": m[f"akcent na „{d['main']}”"] = .3  # no voice to measure in the stressed vowel: a doubt, not a silent pass
     if n > 1 and H[k] and d["kind"] != "ask": m[f"akcent na „{d['main']}”"] = soft(H[k][1] - max([H[i][1] for i in V if P.syl[i][0] != P.syl[k][0]], default=-5), -4, 0)
     return m
@@ -76,14 +78,14 @@ def saw(t, h):  # how jagged the pitch curve is: 95th percentile of its second d
     s = np.where(h > 0, 12 * np.log2(np.maximum(h, 1)), np.nan); d = abs(s[2:] - 2 * s[1:-1] + s[:-2]); d = d[~np.isnan(d)]; return float(np.percentile(d, 95)) if len(d) else 0.
 
 
-def take(raw, key, text):
+def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead of the two directors
     sys.argv = [*sys.argv[:3], "0", "1"]; import defects
     from director import cut
     from sidon_check import compare
     raw = Path(raw); x, sr = sf.read(raw); x = level(resample_poly(x, R, sr)); base = D / f"level/{raw.stem}.wav"; base.parent.mkdir(parents=True, exist_ok=True); sf.write(base, x, R, subtype="FLOAT"); M = parselmouth.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); st = 12 * np.log2(np.maximum(h, 1)); E = reach(S, t, h); m = defects.measure(raw, text); clean0 = dict(jump=soft(m["jump"][0], 10, 5), climb=soft(m["climb"][0], 14, 8), long=soft(m["long"][0], 5, 2.6), end=0. if cut(raw) else 1.)
     _, c, per, _ = swings(x, pulses(x)[0]); u, i = np.unique(c, return_index=True); out = dict(take=raw.stem, key=key, raw=dict(jump=m["jump"], climb=m["climb"], long=m["long"], cut=bool(cut(raw)), saw=round(saw(t, h), 3)), versions=[]); n = 0; bounds = []
     for q in direction.split(text): w = len(words_of(q)); bounds.append((n, n + w)); n += w
-    for who, goals in (("llm", direction.LLM[key]), ("plain", direction.plain(text))):
+    for who, goals in (goals_.items() if goals_ else (("llm", direction.LLM[key]), ("plain", direction.plain(text)))):
         P = [Part(S, W, a, b) for a, b in bounds]; mids = []
         for p in P: a, b = E[p.q[0]][0], E[p.q[-1]][1]; z = st[(t >= a) & (t <= b) & (h > 0)]; mids.append(float(np.median(z)) if len(z) else float(np.median(st[h > 0])))
         done = False
@@ -100,6 +102,8 @@ def take(raw, key, text):
                     if hard_ and T_ is None and p.syl[j][0] != p.syl[k][0] and v.sum() >= 3:
                         over = min(max(float(np.percentile(st[v], 90)) - mid - low(j), 0.), 7.)
                         if over: X += list(t[v]); Y += list(st[v] - over + d["shift"]); moved.append(over); continue
+                    if isinstance(T_, tuple): X += list(t[v]); go = np.clip(mid + d["shift"] + T_[1] - np.median(st[v]), -7, 7) * g if v.any() else 0.; Y += list(st[v] + go); moved.append(abs(float(go))); continue
+                    if d.get("melody") and j == len(T) - 1 and j != k and (el := melodies.PACK[d["melody"]].get("end_long", 1.)) > 1: seg.append((a, b, 1 + (el - 1) * g))
                     if T_ is None or v.sum() < 8:  # too short a voice to bend: it came out deeper, not higher ("czy", 6 frames)
                         X += list(t[v]); Y += list(st[v] + g * d["shift"]); continue
                     s = np.linspace(a, b, 7); own = np.interp(s, t[v], np.convolve(np.pad(st[v], 2, "edge"), np.ones(5) / 5, "valid")); want = mid + d["shift"] + np.interp(np.linspace(0, 1, 7), np.linspace(0, 1, len(T_)) if len(T_) > 1 else [.5], T_); go = np.clip(want - own, -7, 7) * g; X += list(s); Y += list(own + go); moved.append(float(abs(go).mean()))
@@ -122,7 +126,8 @@ def take(raw, key, text):
             if g: z = h2 > 0; e = abs(12 * np.log2(h2[z]) - F(np.clip(back(t2[z]), lo, hi))); near = np.array([abs(X[keep] - q).min() < .03 for q in back(t2[z])]); obey = float(np.mean(e[near] > 2)) if near.any() else 1.
             s = saw(t2, h2); clean = clean0 | dict(blur=soft(blur, .5, .2), saw=soft(s - out["raw"]["saw"], .6, .15), obey=soft(obey, .4, .1)); w = list(marks.values()) or [.5]; fit = .6 * min(w) + .4 * sum(w) / len(w); change = float(np.mean(moved)) if moved else 0.; c_ = min(clean.values()); out["versions"].append(dict(who=who, g=G_, file=str(f), fit=round(fit, 3), clean=round(c_, 3), change=round(change, 2), blur=round(blur, 2), saw=round(s, 3), obey=round(obey, 3), marks=marks, cleans={k: round(v, 2) for k, v in clean.items()}, melody=tell, cuts=[round(new((E[a.q[-1]][1] + E[b.q[0]][0]) / 2), 3) for a, b in zip(P, P[1:])], total=round(fit * (.1 + .9 * c_) - .15 * change / 7, 3)))
             done = G_ >= 1 and all(v >= .6 for m_, v in marks.items() if "akcent" in m_)  # nothing left to complain about
-    (D / f"takes/{raw.stem}.json").write_text(json.dumps(out, ensure_ascii=False)); return out
+    if not goals_: (D / f"takes/{raw.stem}.json").write_text(json.dumps(out, ensure_ascii=False))
+    return out
 
 
 def takes():

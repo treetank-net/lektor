@@ -10,10 +10,11 @@ ARG = sys.argv[3:]; B = Path(sys.argv[2]); sys.argv = [*sys.argv[:3], "0", "1"]
 import defects
 from damage import LIMITS, damage
 from sidon_check import worst
+from melody_report import report
 SAY = {"stretched": "głoska rozciągnięta {0} raza", "hole": "cisza {0} s tam, gdzie głos był ciągły", "bent": "melodia zmieniona o {0} półtonu"}
 
 
-def card(f, text, raw=None):
+def card(f, text, raw=None, end="down"):
     m = defects.measure(f, text); sure, hint = [], []
     if m["cut"] > -20: sure.append("koniec ucięty: głos jeszcze brzmi")
     if raw:
@@ -24,8 +25,9 @@ def card(f, text, raw=None):
             if v >= .35: hint.append(f"Sidon rozmył głos ({v}) w „{at}”")
     for k, limit, s in (("jump", 5, "skok tonu {0} półt."), ("climb", 8, "ton jedzie w górę o {0} półt. w jednej samogłosce"), ("long", 2.6, "samogłoska {0} raza dłuższa niż zwykle")):
         if m[k][0] >= limit: hint.append(s.format(m[k][0]) + f" w „{m[k][1].split(':')[0]}”")
-    c = dict(file=str(f), text=text, sure=sure, listen=hint, top=m["top"], measures=m); Path(f).with_suffix(".card.json").write_text(json.dumps(c, ensure_ascii=False, indent=1)); return c
+    mel = report(f, text, end); hint += [f"melodia: „{k}” tylko {v} ({why})" for k, (v, why) in mel["marks"].items() if v < .5]
+    c = dict(melody=mel["lines"], melody_total=mel["total"], file=str(f), text=text, sure=sure, listen=hint, top=m["top"], measures=m); Path(f).with_suffix(".card.json").write_text(json.dumps(c, ensure_ascii=False, indent=1)); return c
 
 
 if __name__ == "__main__":
-    c = card(Path(ARG[0]), ARG[1], ARG[2] if len(ARG) > 2 else None); print(Path(ARG[0]).stem, "| PEWNE:", "; ".join(c["sure"]) or "nic", "| POSŁUCHAJ:", "; ".join(c["listen"]) or "nic", "| góra", c["top"], "dB")
+    c = card(Path(ARG[0]), ARG[1], ARG[2] if len(ARG) > 2 else None); print(Path(ARG[0]).stem, "| PEWNE:", "; ".join(c["sure"]) or "nic", "| POSŁUCHAJ:", "; ".join(c["listen"]) or "nic", "| góra", c["top"], "dB | melodia", c["melody_total"]); print("\n".join(c["melody"]))

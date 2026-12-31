@@ -215,7 +215,17 @@ Trial (`bench/apart_try.py`, Harry and Tom, six lines each, one take, the same d
 | 1 st = `low` | .37 / .24 | .25 | .70 / .64 | 0 of 12 |
 | 2 st | .20 / .10 | .19 | .71 / .69 | 0 of 12 |
 
-The handling alone changes nothing that can be measured (.009, -.014 to .033). 0 over .5 st by .052 (.030 to .071), .5 over 1 st by .118 (.097 to .137), lower in 11 and 12 of 12 lines. The proof on the whole scene with Ben is `bench/like_scene.py`.
+The handling alone changes nothing that can be measured (.009, -.014 to .033). 0 over .5 st by .052 (.030 to .071), .5 over 1 st by .118 (.097 to .137), lower in 11 and 12 of 12 lines.
+
+**Proof on the whole scene** (`bench/like_scene.py`, 2026-12-31 21:00; 27 recordings of three men, one take each, the same draw and length; likeness = cosine to the actor's other film lines, higher = closer; ranges 95 %, drawn over the lines):
+
+| setting | likeness, all (nearest other man) | Harry / Ben / Tom | one voice Harry / Ben / Tom (higher = steadier) | between characters (lower = easier to tell apart) | recordings with a broken phrase |
+|---|---|---|---|---|---|
+| `full` | .43 (.20) | .53 / .32 / .45 | .73 / .52 / .67 | .26 | 7 of 27 |
+| `half` | .39 (.19) | .52 / .29 / .36 | .76 / .53 / .66 | .25 | 6 of 27 |
+| `low` | .31 (.20) | .41 / .26 / .24 | .73 / .57 / .66 | .23 | 5 of 27 |
+
+`full` over `half` by .041 (.023 to .061, 20 of 27 lines), `half` over `low` by .083 (.063 to .103, 27 of 27), `full` over `low` by .124 (.094 to .155, 27 of 27): all three steps proven, for each of the three men the mean falls at each step, and the voice stays as steady as before. The steps are not even: the first is half of the second, and for Harry it is hardly there (.53 to .52). Price: at `low` 3 of 27 lines (0, 36, 37) are nearer to another actor than to their own (0 at `full` and `half`). Directions chosen: Harry and Ben down, Tom up. `full` is without the handling, `half` and `low` with it. Broken phrases are single takes before any retry; the difference between 7, 6 and 5 proves nothing. Not known: how it sounds to the owner.
 
 **The first try: what the sample is made of** (now only `sample_from` in `project.json`, kept for work on the accent).
 

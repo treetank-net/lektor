@@ -12,6 +12,7 @@ The numbers (checked by voice_same_check.py on 88 clips of Ben, Harry and Tom):
   one voice    mean cosine over pairs of different lines (voice_same.py), higher = steadier. Another draw moves it by .01 at most; a line of another man was told apart in every case. Two levels may be compared on the SAME lines only; under 5 lines it is a hint. It falls when a line is much higher or lower than the rest (r -.45), so a flat reading would win: read it with the next one
   height       middle distance of our median pitch from the actor's in the same line, semitones, lower = better; kept = how much of his rises and falls between lines is left (1 = all, 0 = every line at one height). Warns under .35: the owner rejected ways with -.05 to .3 and called Tom with .37 perfect; one actor each, so a rough limit
   himself      the mean of our clips against the mean of his film lines (both after Sidon): Ben .48-.56 by every way (voice_match_check.py), other men of the film .18-.19. Says only WHOSE voice it is; English against Polish, so its fine steps mean nothing
+  pairs        [our two voices, the two actors in the film]: warns only when ours grew more alike. Harry and Tom .54 against .61: the owner cannot tell them apart in English either
   words        lines in which speech recognition hears the text (heard.py)"""
 import json, os, sys
 from pathlib import Path
@@ -87,9 +88,13 @@ def table(F, clips):  # F = film(); clips = {k: dict(file, off?, heard?)} -> per
         L = {k: q for k, q in Q.items() if q["who"] == w}; mine = [f["v"] for f in F.values() if f["who"] == w]; m = unit(np.mean([q["v"] for q in L.values()], 0)); r = dict(lines=len(L), sure=len(L) >= 5)
         if len(L) > 2: a, b = margin({k: q["v"] for k, q in L.items()}); r |= dict(one_voice=round(a, 2), margin=round(b, 2))
         r["himself"] = round(float(m @ unit(np.mean(mine, 0))), 2) if len(mine) > 2 else None; r["other"] = max([round(float(m @ unit(np.mean([f["v"] for f in F.values() if f["who"] == o], 0))), 2) for o in {f["who"] for f in F.values()} - {w} if sum(f["who"] == o for f in F.values()) > 2], default=None)
+        r["pairs"] = {}
+        for o in sorted({c["who"] for c in clips.values()} - {w}):  # two of our voices: closer to each other than the two actors are in the film?
+            N = [q["v"] for q in Q.values() if q["who"] == o]; A = [f["v"] for f in F.values() if f["who"] == o]
+            if min(len(N), len(A), len(mine), len(L)) > 2: r["pairs"][o] = [round(float(m @ unit(np.mean(N, 0))), 2), round(float(unit(np.mean(mine, 0)) @ unit(np.mean(A, 0))), 2)]
         r["height"], r["kept"] = heights([q["hz"] for q in L.values()], [F.get(k, {}).get("hz") for k in L]); W = [q["off"] <= .12 for q in L.values() if q.get("off") is not None]; r["words"] = f"{sum(W)}/{len(W)}" if W else None
         r["each"] = {k: dict(one=round(float(q["v"] @ unit(np.mean([p["v"] for j, p in L.items() if j != k], 0))), 2) if len(L) > 2 else None, hz=q["hz"] and round(q["hz"]), actor=(h := F.get(k, {}).get("hz")) and round(h), higher=round(st(q["hz"], h), 1) if h and q["hz"] else None, heard=q.get("heard")) for k, q in L.items()}
-        r["warn"] = [t for t, bad in ((f"the voice wanders between lines ({r.get('one_voice')})", r.get("one_voice", 1) < ONE), (f"perhaps not his voice: {r['himself']}, nearest other actor {r['other']}", r["himself"] is not None and (r["himself"] < HIM or (r["other"] or 0) > r["himself"] - .1)), (f"flattened: only {r['kept']} of the actor's rises between lines is left, 'one voice' is then too good", r["kept"] is not None and r["kept"] < .35), ("too few lines to trust 'one voice'", not r["sure"])) if bad]; R[w] = r
+        r["warn"] = [t for t, bad in ((f"the voice wanders between lines ({r.get('one_voice')})", r.get("one_voice", 1) < ONE), (f"perhaps not his voice: {r['himself']}, nearest other actor {r['other']}", r["himself"] is not None and (r["himself"] < HIM or (r["other"] or 0) > r["himself"] - .1)), (f"flattened: only {r['kept']} of the actor's rises between lines is left, 'one voice' is then too good", r["kept"] is not None and r["kept"] < .35), *((f"sounds more like {o} ({a}) than the two actors do in the film ({b})", a > b + .1 and a > .4) for o, (a, b) in r["pairs"].items()), ("too few lines to trust 'one voice'", not r["sure"])) if bad]; R[w] = r
     return R
 
 

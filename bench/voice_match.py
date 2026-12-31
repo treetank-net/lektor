@@ -1,0 +1,125 @@
+"""How closely the actor's voice is matched: a setting (time against constancy) and the numbers that say what it gave. The owner chose the ways by ear on Ben (2026-12-31, bench/ben_registers.py); here they are made for any speaker, without a hand.
+Every sample is cut from the film, cleaned by Sidon, brought to one loudness, and ENDS with the very line being dubbed: X-Voice goes on from the end of its sample, so the end gives height and feeling, what stands before it holds the voice.
+  fast      the film line alone (way D)                                       closest to each line, the voice wanders most
+  balanced  a low and a middle line of his, then the film line (way F)       steadier
+  high      low, middle, more calm lines up to 16 s, then the film line (J)  dearest; as steady as balanced or a little better (4 lines only)
+Usage (venv/od, from bench/, SCRIPT DIRECT NIGHT set as for the other steps):
+voice_match.py cut PROJECT              -> out/match/raw/NNNN.wav, every recording of the script as the actor said it (for Sidon -> out/match/clean_film)
+voice_match.py plan PROJECT LEVEL       -> which lines make the constant part of every speaker (script_goals.py manifest calls samples())
+voice_match.py measure PROJECT [LEVEL]  -> learn/run/match.json + a table: the chosen clips, per speaker and line
+voice_match.py takes PROJECT            -> learn/run/match-takes.json: every take against the takes of his OTHER lines, and its height against the actor's; the choice of takes reads it
+The numbers (checked by voice_same_check.py on 88 clips of Ben, Harry and Tom):
+  one voice    mean cosine over pairs of different lines (voice_same.py), higher = steadier. Another draw moves it by .01 at most; a line of another man was told apart in every case. Two levels may be compared on the SAME lines only; under 5 lines it is a hint. It falls when a line is much higher or lower than the rest (r -.45), so a flat reading would win: read it with the next one
+  height       middle distance of our median pitch from the actor's in the same line, semitones, lower = better; kept = how much of his rises and falls between lines is left (1 = all, 0 = every line at one height)
+  himself      the mean of our clips against the mean of his film lines (both after Sidon): Ben .48-.56 by every way (voice_match_check.py), other men of the film .18-.19. Says only WHOSE voice it is; English against Polish, so its fine steps mean nothing
+  words        lines in which speech recognition hears the text (heard.py)"""
+import json, os, sys
+from pathlib import Path
+import numpy as np, soundfile as sf
+LEVELS = dict(fast=0, balanced=8, high=16)  # seconds of the constant part, at most
+HIM, ONE = .4, .4  # under HIM: perhaps somebody else's voice; under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)
+st = lambda a, b: 12 * float(np.log2(a / b)); unit = lambda m: m / np.linalg.norm(m); load = lambda f: json.load(open(f)) if Path(f).exists() else {}
+
+
+def cut(B, G, row):
+    V = B / "out/laptop-demucs/htdemucs/dialogue-2m-8m/vocals.wav"; r = sf.info(V).samplerate; O = B / "out/match/raw"; O.mkdir(parents=True, exist_ok=True); n = 0
+    for k, ks in G.items():
+        f = O / f"{k:04d}.wav"; a, b = row[ks[0]][2], row[ks[-1]][3]
+        if f.exists() or not all(row[j][4] for j in ks): continue
+        x = sf.read(V, start=int(max(a - .1, 0) * r), stop=int((b + .15) * r), dtype="float32")[0]; x = x.mean(1) if x.ndim > 1 else x
+        if abs(x).max() > .005: sf.write(f, x, r, subtype="FLOAT"); n += 1
+    print(n, "lines of the actors cut")
+
+
+def film(B, G, row):  # what we know of the actors' own cleaned lines -> {k: who, s, hz, v}; kept in a file, the embedding costs a second a line
+    from voice_like import embed, hz
+    f = B / "out/match/film.json"; C = load(f); new = False
+    for k, ks in G.items():
+        p = B / f"out/match/clean_film/{k:04d}.wav"
+        if not p.exists(): continue
+        m = [p.stat().st_mtime, *ks]
+        if C.get(str(k), {}).get("m") != m: x, r = sf.read(p, dtype="float32"); C[str(k)] = dict(m=m, s=round(len(x) / r, 2), hz=hz(p), v=[round(float(q), 5) for q in embed(x, r)]); new = True
+    if new: f.write_text(json.dumps(C))
+    return {k: dict(C[str(k)], who=row[ks[0]][1]) for k, ks in G.items() if str(k) in C and (B / f"out/match/clean_film/{k:04d}.wav").exists()}
+
+
+def base(F, who, most):  # the lines of the constant part: low, middle, then his most typical calm ones -> [k]
+    L = {k: q for k, q in F.items() if q["who"] == who and q["hz"] and 1.5 <= q["s"] <= 7}
+    if len(L) < 3 or not most: return []
+    own = {k: float(np.array(q["v"]) @ unit(np.mean([p["v"] for j, p in L.items() if j != k], 0))) for k, q in L.items()}; good = sorted(L, key=own.get, reverse=True)[:max(3, round(.75 * len(L)))]; by = sorted(good, key=lambda k: L[k]["hz"]); n = len(by)  # the least typical quarter is left out: another speaker underneath, a scream, a wrong name
+    low = max(by[:max(1, n // 3)], key=own.get); mid = max((k for k in by[n // 3:max(n // 3 + 1, -(-3 * n // 4))] if k != low), key=own.get, default=None); out, s = [], 0
+    for k in [low, mid] + [k for k in sorted(by[:-(-2 * n // 3)], key=own.get, reverse=True) if most > 10]:
+        if k is not None and k not in out and s + L[k]["s"] <= most + (1.5 if len(out) < 2 else 0): out.append(k); s += L[k]["s"]
+    return out
+
+
+def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; the original line last
+    F = film(B, G, row); en = lambda k: " ".join(row[j][4] for j in G[k]); X = {k: sf.read(B / f"out/match/clean_film/{k:04d}.wav", dtype="float32") for k in F}; rms = lambda x: np.sqrt(np.mean(x[abs(x) > .02 * abs(x).max()] ** 2)) + 1e-9; out = {}; (I / "ref").mkdir(parents=True, exist_ok=True)
+    who = {row[ks[0]][1] for ks in G.values()}; C = {w: base(F, w, LEVELS[level]) for w in who}; short = {w: base(F, w, LEVELS["balanced"]) for w in who}
+    for k, ks in G.items():
+        w = row[ks[0]][1]; c = C[w]
+        if k in F and F[k]["s"] < 1.6 and not c: c = short[w][:1]  # "Nie." alone is no sample of a voice
+        p = [j for j in c if j != k]
+        while p and k in F and sum(F[j]["s"] for j in p) + F[k]["s"] > 21: p.pop()  # the generator holds about 30 s, sample and speech together
+        p += [k] * (k in F)
+        if not p: continue
+        t = rms(X[p[-1]][0]); r = X[p[-1]][1]; y = []
+        for j in p: y += [X[j][0] * t / rms(X[j][0]), np.zeros(r // 4, "float32")]
+        y = np.concatenate(y[:-1]); f = I / f"ref/match-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); out[k] = dict(ref=f"ref/{f.name}", ref_text=" ".join(en(j) for j in p), parts=p, seconds=round(len(y) / r, 1))
+    print("voice match:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
+
+
+def heights(ours, his):  # [(our Hz, his Hz)] -> middle distance in st, how much of the actor's differences between lines is kept
+    P = [(a, b) for a, b in zip(ours, his) if a and b]
+    if not P: return None, None
+    o, h = np.array([st(a, 100) for a, _ in P]), np.array([st(b, 100) for _, b in P]); return round(float(np.median(abs(o - h))), 1), round(float(np.cov(o, h)[0, 1] / h.var(ddof=1)), 2) if len(P) >= 5 and h.std() > 1 else None
+
+
+def margin(q):  # 1.96 x jackknife error over the lines
+    K = list(q); M = np.array([[a @ b for b in q.values()] for a in q.values()]); n = len(K); full = lambda m: float(M[np.ix_(m, m)][~np.eye(len(m), dtype=bool)].mean()); a = np.array([full([i for i in range(n) if i != j]) for j in range(n)]); return full(list(range(n))), 1.96 * float(np.sqrt((n - 1) / n * ((a - a.mean()) ** 2).sum()))
+
+
+def table(F, clips):  # F = film(); clips = {k: dict(file, off?, heard?)} -> per speaker, per line
+    from voice_like import embed, hz
+    R = {}; Q = {k: dict(v=embed(*sf.read(c["file"], dtype="float32")), hz=hz(c["file"]), **c) for k, c in clips.items()}
+    for w in sorted({c["who"] for c in clips.values()}):
+        L = {k: q for k, q in Q.items() if q["who"] == w}; mine = [f["v"] for f in F.values() if f["who"] == w]; m = unit(np.mean([q["v"] for q in L.values()], 0)); r = dict(lines=len(L), sure=len(L) >= 5)
+        if len(L) > 2: a, b = margin({k: q["v"] for k, q in L.items()}); r |= dict(one_voice=round(a, 2), margin=round(b, 2))
+        r["himself"] = round(float(m @ unit(np.mean(mine, 0))), 2) if len(mine) > 2 else None; r["other"] = max([round(float(m @ unit(np.mean([f["v"] for f in F.values() if f["who"] == o], 0))), 2) for o in {f["who"] for f in F.values()} - {w} if sum(f["who"] == o for f in F.values()) > 2], default=None)
+        r["height"], r["kept"] = heights([q["hz"] for q in L.values()], [F.get(k, {}).get("hz") for k in L]); W = [q["off"] <= .12 for q in L.values() if q.get("off") is not None]; r["words"] = f"{sum(W)}/{len(W)}" if W else None
+        r["each"] = {k: dict(one=round(float(q["v"] @ unit(np.mean([p["v"] for j, p in L.items() if j != k], 0))), 2) if len(L) > 2 else None, hz=q["hz"] and round(q["hz"]), actor=(h := F.get(k, {}).get("hz")) and round(h), higher=round(st(q["hz"], h), 1) if h and q["hz"] else None, heard=q.get("heard")) for k, q in L.items()}
+        r["warn"] = [t for t, bad in ((f"the voice wanders between lines ({r.get('one_voice')})", r.get("one_voice", 1) < ONE), (f"perhaps not his voice: {r['himself']}, nearest other actor {r['other']}", r["himself"] is not None and (r["himself"] < HIM or (r["other"] or 0) > r["himself"] - .1)), (f"flattened: only {r['kept']} of the actor's rises between lines is left, 'one voice' is then too good", r["kept"] is not None and r["kept"] < .5), ("too few lines to trust 'one voice'", not r["sure"])) if bad]; R[w] = r
+    return R
+
+
+def say(R, names={}):
+    o = [f"{'who':22}{'one voice':>14}{'himself (other)':>18}{'height off':>12}{'kept':>7}{'words':>8}{'lines':>7}"]
+    for w, r in R.items():
+        o.append(f"{names.get(w, w)[:21]:22}{(str(r['one_voice']) + ' ±' + str(r['margin'])) if 'one_voice' in r else '-':>14}{f'{r['himself']} ({r['other']})':>18}{f'{r['height']} st':>12}{str(r['kept'] if r['kept'] is not None else '-'):>7}{r['words'] or '-':>8}{r['lines']:>7}"); o += ["   ! " + x for x in r["warn"]]
+        weak = sorted((k for k, e in r["each"].items() if e["one"] is not None), key=lambda k: r["each"][k]["one"])[:3]; far = [k for k, e in r["each"].items() if e["higher"] is not None and abs(e["higher"]) > 4]; weak and o.append("   least like his other lines: " + ", ".join(f"{k} ({r['each'][k]['one']})" for k in weak) + (" | height off by over 4 st: " + ", ".join(f"{k} ({r['each'][k]['higher']:+})" for k in far) if far else ""))
+    return "\n".join(o + ["one voice, himself, kept: higher is better; height off: lower. How far each may be trusted: bench/voice_match.py"])
+
+
+def main():
+    a = sys.argv[:]; B = Path(a[2]).expanduser().resolve(); sys.argv = ["x", "x", str(B)]; import scene_full, direction; row = {t[0]: t for t in scene_full.T}; G = direction.GROUPS; D = B / os.environ.get("DIRECT", "learn/run")
+    if a[1] == "cut": return cut(B, G, row)
+    if a[1] == "plan": return samples(B, G, row, a[3], B / "out/match")
+    F = film(B, G, row)
+    if a[1] == "takes":
+        from voice_like import embed, hz
+        o = D / "match-takes.json"; Q = {}
+        for f in sorted((B / f"out/{os.environ['NIGHT']}_out").glob("*.wav")):
+            k = int(f.name[:4])
+            if k in G: x, r = sf.read(f, dtype="float32"); Q[f.stem] = (k, embed(x, r), hz(f))
+        out = {}
+        for n, (k, v, h) in Q.items(): O = [u for j, u, _ in Q.values() if j != k and row[G[j][0]][1] == row[G[k][0]][1]]; his = F.get(k, {}).get("hz"); out[n] = dict(one=round(float(v @ unit(np.mean(O, 0))), 3) if len(O) > 3 else None, higher=round(st(h, his), 1) if h and his else None)
+        json.dump(out, open(o, "w")); return print(len(out), "takes compared with the speaker's other lines")
+    C = {int(k): v for k, v in load(D / "choice.json").items()}; clips = {}
+    from heard import heard
+    for k, v in C.items():
+        f = D / f"clean/{v['clip']}.wav"
+        if k in G and f.exists(): h = heard(f, direction.FULL[k]); clips[k] = dict(file=str(f), who=row[G[k][0]][1], off=h["off"], heard=h["heard"])
+    R = table(F, clips); lv = a[3] if len(a) > 3 else None; json.dump(dict(level=lv, who=R), open(D / "match.json", "w"), ensure_ascii=False, indent=1); P = load(B / "project.json").get("people", {}); print(say(R, {w: str(p).split(",")[0] for w, p in P.items()}))
+
+
+if __name__ == "__main__": main()

@@ -71,6 +71,11 @@ def choose():
     for k, c in V.items():
         best = max(said.get(v["take"], {}).get("said", 0) for v in c)
         for v in c: s = said.get(v["take"], dict(said=0, heard="?")); lv = live(v["file"]); v.update(said=s["said"], heard=s["heard"], live=lv, score=round(v["total"] * (.6 + .4 * (soft(lv, 4, 9) if lv is not None else .6)) * (.2 + .8 * soft(s["said"] - best, -.25, -.03)) * (.4 + .6 * v["tempo"][0]) * (.85 + .15 * (st if (st := alike(k, v["take"], A, Y)) is not None else .6)) - .05 * (v["who"] == "other"), 3), style=st)  # style weighs little: the measures are not proven by ear; liveliness: without it the choice preferred the flat takes (middle 6.1 st against 7.6 of all, natural Polish 10.5)
+    if (D / "match-takes.json").exists():  # one voice over all lines, but at the actor's height: against the best take of the same line, because whole lines differ (voice_match.py)
+        Q = json.load(open(D / "match-takes.json"))
+        for c in V.values():
+            top = max([Q[v["take"]]["one"] for v in c if Q.get(v["take"], {}).get("one") is not None], default=None)
+            for v in c: q = Q.get(v["take"], {}); v.update(one=q.get("one"), higher=q.get("higher"), score=round(v["score"] * (.7 + .3 * soft(q["one"] - top, -.2, -.03) if top is not None and q.get("one") is not None else 1) * (.75 + .25 * soft(-abs(q["higher"]), -6, -2) if q.get("higher") is not None else 1), 3))
     listen(V, {k: [str(j) for j in direction.GROUPS[k]] for k in V})
     for k, c in V.items():
         v = max([q for q in c if (p := (str(picks.get(str(k), "")) + "::").split(":"))[0] == q["take"] and p[1] in ("", q["who"]) and p[2] in ("", str(q["g"]))] or c, key=lambda q: q["score"]); own = max((q for q in c if q["g"] == 0), key=lambda q: q["score"]); v |= dict(clip=f"{v['take']}-{'raw' if v['g'] == 0 else v['who'] + '-' + str(v['g'])}", takes=len({q["take"] for q in c}), best_raw=own["score"]); C[k] = v

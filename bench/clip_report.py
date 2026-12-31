@@ -99,7 +99,7 @@ def main(do, A):
     import torch; torch.set_num_threads(1)
     if do == "set": o, n, k = A[0], int(A[1]), int(A[2]); R = [one(Path(f), l.split("+")) for f, l in (x.rsplit("=", 1) for x in A[3:][n::k])]; json.dump(R, open(o, "w"), ensure_ascii=False, indent=1); [print(say(r)) for r in R]
     elif do == "takes":
-        n, k = map(int, A[:2]); D = B / os.environ["DIRECT"]; o = D / f"clips-{n}.json"; R = {q: v for f in D.glob("clips-*.json") for q, v in load(f).items()}; F = [f for f in sorted((B / f"out/{os.environ['NIGHT']}_out").glob("*.wav")) if int(f.name[:4]) in GR and f.stem not in R][n::k]; mine = load(o) | {f.stem: one(f, [str(j) for j in GR[int(f.name[:4])]]) for f in F}; json.dump(mine, open(o, "w"), ensure_ascii=False, indent=1); print(len(F), "clips read")
+        n, k = map(int, A[:2]); D = B / os.environ["DIRECT"]; o = D / f"clips-{n}.json"; R = {q: v for f in D.glob("clips-*.json") for q, v in load(f).items()}; F = [f for f in [f for f in sorted((B / f"out/{os.environ['NIGHT']}_out").glob("*.wav")) if int(f.name[:4]) in GR][n::k] if f.stem not in R]; mine = load(o) | {f.stem: one(f, [str(j) for j in GR[int(f.name[:4])]]) for f in F}; (w := D / f"writing-{n}.json").write_text(json.dumps(mine, ensure_ascii=False, indent=1)); w.replace(o); print(len(F), "clips read")  # in one move: three of these run at once and read each other's files (one was caught half written, 2026-12-31)
     elif do == "page":
         from multiprocessing import get_context; F = [(f, [str(int(f.stem))]) for f in sorted(Path(B / A[0]).glob("[0-9]*.wav")) if str(int(f.stem)) in T]
         with get_context("fork").Pool(min(len(os.sched_getaffinity(0)), 4)) as p: R = p.starmap(one, F, 2)

@@ -27,7 +27,7 @@ def trim():  # out/NAME_raw -> out/NAME_out: silence off both ends. With spare t
 
 
 def words():
-    n, k = map(int, sys.argv[3:5]); O.mkdir(parents=True, exist_ok=True); o = O / f"words-{n}.jsonl"; have = {json.loads(q)["f"] for p in O.glob("words-*.jsonl") for q in open(p)}; F = [str(f) for f in files() if f.name not in have][n::k]
+    n, k = map(int, sys.argv[3:5]); O.mkdir(parents=True, exist_ok=True); o = O / f"words-{n}.jsonl"; have = {json.loads(q)["f"] for p in O.glob("words-*.jsonl") for q in open(p)}; F = [str(f) for f in files()[n::k] if f.name not in have]
     if F: r = subprocess.run([sys.executable, "night_scene.py", "x", str(B), "words", *F], capture_output=True, text=True); print(r.stderr[-300:]); open(o, "a").write(r.stdout)
 
 

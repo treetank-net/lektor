@@ -158,6 +158,7 @@ def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; th
         t = rms(X[p[-1]][0]); r = X[p[-1]][1]; y = []
         for j in p: y += [X[j][0] * t / rms(X[j][0]), np.zeros(r // 4, "float32")]
         y = np.concatenate(y[:-1]); f = I / f"ref/match-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); out[k] = dict(ref=f"ref/{f.name}", ref_text=" ".join(en(j) for j in p), parts=p, seconds=round(len(y) / r, 1))
+    for q in out.values(): shift(I / q["ref"], 0)  # through Praat and back, nothing moved: broken takes 10 -> 6 of 14 on the worst lines, likeness the same (handled_try.py, 2026-12-31 21:35)
     if far: print("WARNING: too few clear Polish lines, spoken the full way:", sorted(far))
     print("voice match:", like, "| sample:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| ends borrowed from another line:", lent or "none", "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
 

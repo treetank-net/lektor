@@ -426,3 +426,7 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
   Queue on jmpc: `trz2` five other spellings of trzech (D), `trz3` a real Pole through X-Voice with trz words (does X-Voice know trz at all, his question), then `reg4` until 18:00.
 
 - 2026-12-31 11:30 **The owner: J is liked more than D (less choosing of clips, quality no worse); explore D and J and where they break.** F and H dropped, "trz" set aside. Running: `lektor-jj` (J on all eight lines, two takes -> `listen/ben-j-caly`), then `lektor-reg5` until 18:00: D and J, two very short lines more (0001, 0039; 39 now "Piwnica to pułapka."), four more takes everywhere. Cost: J takes about 3.4 min a take on the GTX 970, D 0.4-1.4 min.
+
+- 2026-12-31 11:35 **The owner: J costs too much time; keep it as a setting (faithfulness of the voice), iterate with the quicker ways.** Goal said again: one constant voice of the actor over all his lines; the English accent later. Kept: D and F (F = the short J: bass+tenor first, the film line last); H rejected, because it ends with the tenor and takes its tone from there. J is stopped after 8 takes of 16.
+  Running: `lektor-fast` = D, F, J with 16 steps instead of 32, same seeds, on lines 0013 and 0019 -> `listen/ben-szybciej`; then `lektor-six` until 18:00 = D and F on ten lines, six takes with the night's.
+  Low tones measured (share of energy 60-120 Hz, line 0003): film -26.7 dB, sample after Sidon -11.2, D before the last Sidon -12.4, after it -11.2: over the whole line the lows are there; what he hears is the timbre.

@@ -39,7 +39,9 @@ class Project:
         subprocess.run(["ssh", h, f"mkdir -p {g}/{w} {g}/code/bench"], check=True, stdin=subprocess.DEVNULL); subprocess.run(["rsync", "-a", *map(str, HERE.glob("*.py")), f"{h}:{g}/code/bench/"], check=True)
         for x in send: subprocess.run(["rsync", "-a", f"{s.d / x}/", f"{h}:{g}/{w}/{Path(x).name}/"], check=True)
         for x in get: (s.d / x).mkdir(parents=True, exist_ok=True); subprocess.run(["rsync", "-a", f"{s.d / x}/", f"{h}:{g}/{w}/{Path(x).name}/"], check=True)  # what is already here is not made twice
-        c = " ".join(what).replace("{w}", w); r = sh(f"cd {g} && END=$(date -d '+{minutes} min' +%H:%M) && python3 code/bench/night_guard.py {s.name}_{job} $END -- {c}; cat out/guard-{s.name}_{job}.json; tail -5 out/guard-{s.name}_{job}.out"); print(r.stdout, r.stderr, file=o, flush=True)
+        pause = f"CPU_PAUSE={int(os.environ['CPU_PAUSE'])} " if os.environ.get("CPU_PAUSE") else ""  # the guard freezes the job at this CPU temperature (76); 200 = never, its emergency stop at 88 stays
+        sh(f"for p in $(pgrep -f '^python3 code/bench/night_guard.py {s.name}_'); do kill $p; done; sleep 2")  # a run stopped here leaves its guard there, which would go on with the old orders (2026-12-31)
+        c = " ".join(what).replace("{w}", w); r = sh(f"cd {g} && END=$(date -d '+{minutes} min' +%H:%M) && {pause}python3 code/bench/night_guard.py {s.name}_{job} $END -- {c}; cat out/guard-{s.name}_{job}.json; tail -5 out/guard-{s.name}_{job}.out"); print(r.stdout, r.stderr, file=o, flush=True)
         for x in get: subprocess.run(["rsync", "-a", f"{h}:{g}/{w}/{Path(x).name}/", f"{s.d / x}/"], check=True)
         if '"done": "ok"' not in r.stdout: sys.exit(f"the job on {h} did not finish: {(r.stdout + r.stderr)[-600:]}")
 

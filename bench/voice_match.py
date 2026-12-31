@@ -8,6 +8,7 @@ voice_match.py cut PROJECT              -> out/match/raw/NNNN.wav, every recordi
 voice_match.py plan PROJECT LEVEL       -> which lines make the constant part of every speaker (script_goals.py manifest calls samples())
 voice_match.py measure PROJECT [LEVEL]  -> learn/run/match.json + a table: the chosen clips, per speaker and line
 voice_match.py takes PROJECT            -> learn/run/match-takes.json: every take against the takes of his OTHER lines, and its height against the actor's; the choice of takes reads it
+What counts most (the owner, 2026-12-31 13:56): the voice is the same over all lines and differs from the other characters; as long as both hold it MAY drift from the actor. So a low `himself` alone is no fault, only being nearer to another actor is.
 The numbers (checked by voice_same_check.py on 88 clips of Ben, Harry and Tom):
   one voice    mean cosine over pairs of different lines (voice_same.py), higher = steadier. Another draw moves it by .01 at most; a line of another man was told apart in every case. Two levels may be compared on the SAME lines only; under 5 lines it is a hint. It falls when a line is much higher or lower than the rest (r -.45), so a flat reading would win: read it with the next one
   height       middle distance of our median pitch from the actor's in the same line, semitones, lower = better; kept = how much of his rises and falls between lines is left (1 = all, 0 = every line at one height). Warns under .35: the owner rejected ways with -.05 to .3 and called Tom with .37 perfect; one actor each, so a rough limit
@@ -21,7 +22,7 @@ import numpy as np, soundfile as sf
 LEVELS = dict(fast=0, balanced=8, high=16)  # seconds of the constant part, at most
 STEPS = dict(fast=16, balanced=16, high=16)  # steps of X-Voice; the owner hears no difference: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
 CLEAR = .15  # share of letters which recognition hears otherwise in the actor's own line, at most, for the constant part
-HIM, ONE = .4, .4  # under HIM: perhaps somebody else's voice; under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)
+ONE = .4  # under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)
 st = lambda a, b: 12 * float(np.log2(a / b)); unit = lambda m: m / np.linalg.norm(m); load = lambda f: json.load(open(f)) if Path(f).exists() else {}
 
 
@@ -108,7 +109,7 @@ def table(F, clips):  # F = film(); clips = {k: dict(file, off?, heard?)} -> per
             if min(len(N), len(A), len(mine), len(L)) > 2: r["pairs"][o] = [round(float(m @ unit(np.mean(N, 0))), 2), round(float(unit(np.mean(mine, 0)) @ unit(np.mean(A, 0))), 2)]
         r["height"], r["kept"] = heights([q["hz"] for q in L.values()], [F.get(k, {}).get("hz") for k in L]); W = [q["off"] <= .12 for q in L.values() if q.get("off") is not None]; r["words"] = f"{sum(W)}/{len(W)}" if W else None
         r["each"] = {k: dict(one=round(float(q["v"] @ unit(np.mean([p["v"] for j, p in L.items() if j != k], 0))), 2) if len(L) > 2 else None, hz=q["hz"] and round(q["hz"]), actor=(h := F.get(k, {}).get("hz")) and round(h), higher=round(st(q["hz"], h), 1) if h and q["hz"] else None, heard=q.get("heard")) for k, q in L.items()}
-        r["warn"] = [t for t, bad in ((f"the voice wanders between lines ({r.get('one_voice')})", r.get("one_voice", 1) < ONE), (f"perhaps not his voice: {r['himself']}, nearest other actor {r['other']}", r["himself"] is not None and (r["himself"] < HIM or (r["other"] or 0) > r["himself"] - .1)), (f"flattened: only {r['kept']} of the actor's rises between lines is left, 'one voice' is then too good", r["kept"] is not None and r["kept"] < .35), *((f"sounds more like {o} ({a}) than the two actors do in the film ({b})", a > b + .1 and a > .4) for o, (a, b) in r["pairs"].items()), ("too few lines to trust 'one voice'", not r["sure"])) if bad]; R[w] = r
+        r["warn"] = [t for t, bad in ((f"the voice wanders between lines ({r.get('one_voice')})", r.get("one_voice", 1) < ONE), (f"nearer to another actor of the film: {r['himself']}, nearest other actor {r['other']}", r["himself"] is not None and (r["other"] or 0) > r["himself"] - .1), (f"flattened: only {r['kept']} of the actor's rises between lines is left, 'one voice' is then too good", r["kept"] is not None and r["kept"] < .35), *((f"sounds more like {o} ({a}) than the two actors do in the film ({b})", a > b + .1 and a > .4) for o, (a, b) in r["pairs"].items()), ("too few lines to trust 'one voice'", not r["sure"])) if bad]; R[w] = r
     ours, lost = apart([(q["who"], k, q["v"]) for k, q in Q.items()]); real, _ = apart([(f["who"], k, np.array(f["v"])) for k, f in F.items()])
     for w, r in R.items():
         r["apart"], r["apart_film"], r["lost"] = ours.get(w), real.get(w), [k for k in lost if Q[k]["who"] == w]

@@ -12,6 +12,7 @@ def lines(k):  # which lines of the scene one take speaks: as many as its text c
     while t.strip() != M[k].strip() and str(n) in C.T: o.append(str(n)); t += " " + C.T[str(n)][5]; n += 1; t = t.strip()
     return o if t.strip() == M[k].strip() else [str(int(k))]
 def put(src, dst, *cut): subprocess.run(["ffmpeg", "-y", "-v", "error", *cut, "-i", str(src), "-af", "loudnorm=I=-19:TP=-2", "-ac", "1", "-ar", "44100", "-b:a", "160k", str(dst)], check=True)
+PEOPLE = json.load(open(P / "project.json")).get("people", {}); who = lambda j: str(PEOPLE.get(C.T[j][1], "")).split(",")[0]  # who speaks (promised to the owner, 2026-12-31)
 R = {}; rows = ""; esc = html.escape
 for k in K:
     L = lines(k); b = f'<button data-f="{k}-aktor.mp3">Aktor</button> '; put(P / "out/laptop-demucs/htdemucs/dialogue-2m-8m/vocals.wav", O / f"{k}-aktor.mp3", "-ss", str(max(C.T[L[0]][2] - .1, 0)), "-to", str(C.T[L[-1]][3] + .15))
@@ -24,7 +25,7 @@ for k in K:
         for x in dict.fromkeys(n[0] for n, _, _ in V):
             f = Path(os.environ["REFS"]).expanduser() / f"{k}-{x}.wav"
             if f.exists(): put(f, O / f"{k}-probka-{x}.mp3"); b += f'<button data-f="{k}-probka-{x}.mp3">Próbka {x.upper()}</button> '
-    rows += f'<div class="k"><b>{K.index(k) + 1}.</b> {esc(M[k])}<p>{b}</p></div>'
+    rows += f'<div class="k"><b>{K.index(k) + 1}. {esc(who(L[0]))}</b> {esc(M[k])}<p>{b}</p></div>'
 json.dump(R, open(O / "report-clips.json", "w"), ensure_ascii=False, indent=1); top = ""; seen = set()
 both = [k for k in K if all(f"{k}-{n}" in R and "clip" in R[f"{k}-{n}"] for n, _, _ in V)]
 for n, label, s in V:

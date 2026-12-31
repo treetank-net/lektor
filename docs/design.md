@@ -207,7 +207,7 @@ Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed
 |---|---|---|---|
 | `fast` | the film line itself | 0.4-1.5 min at 32 steps, 0.35-0.75 at the 16 it uses | closest to the single line, the voice wanders between lines |
 | `balanced` | a low and a middle line of the actor + the film line | 1-2 min at 32 steps, 0.9-1.25 at the 16 it uses | steadier voice, height still followed |
-| `high` | the same + more calm lines, up to 16 s + the film line | about 3.5 min | on four lines as steady as balanced or a little better; not yet proven to be worth its time |
+| `high` | the same + more calm lines, up to 16 s + the film line | about 3.5 min at 32 steps, 1.3-4 at the 16 it uses | on four lines as steady as balanced or a little better; not yet proven to be worth its time |
 | `off` | one constant sample, then a voice changer | | the older way; the voice changer brought an English accent |
 
 The lines of the constant part are chosen by the program: 1.5-7 s long, the least typical quarter of the speaker's lines left out, then the most typical one of the low third and of the middle. A speaker with fewer than three usable lines gets the film line alone.

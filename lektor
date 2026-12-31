@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """lektor: film + subtitles -> the film dubbed in Polish with the actors' own voices.
 
-  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match fast|balanced|high]
+  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample fast|balanced|high]
   lektor run PROJECT [--until STAGE] [--again STAGE]     go on where it stopped; --again = this stage and all after it anew
   lektor status PROJECT                                  what is done, what is weak
-  lektor match PROJECT [LEVEL]                           how well the voices are matched, per actor and line; with a LEVEL: change it (`run` then records everything again, the old recordings go to PROJECT/old)
-                                                         fast = sample is the line itself; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
+  lektor match PROJECT [full|half|low] [--sample LEVEL]  how well the voices are matched, per actor and line; with a setting: change it (`run` then records everything again, the old recordings go to PROJECT/old). full = the actor as he is; half, low = moved off him by half a semitone, a semitone
+                                                         --sample: fast = the line itself; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
   lektor apart PROJECT [WHO=SEMITONES ... | off]         two characters too alike: move their voices, e.g. Harry=-1 Tom=1; a semitone at most, the same in all lines of a character; off unless asked for
 
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
@@ -27,12 +27,13 @@ CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="jmpc", gpu_d
 class Project:
     def __init__(s, d): s.d = Path(d).expanduser().resolve(); s.f = s.d / "state.json"; s.state = json.load(open(s.f)) if s.f.exists() else {}; s.log = s.d / "log.txt"; s.conf = json.load(open(s.d / "project.json")); s.script = s.d / "learn/script/script.json"; s.name = "p_" + "".join(c if c.isalnum() else "_" for c in s.d.name)
     def save(s): s.f.write_text(json.dumps(s.state, indent=1))
-    def env(s): return os.environ | dict(OMP_NUM_THREADS="1", DIRECT="learn/run", NIGHT="run") | (dict(MATCH=m, LIKE=s.like()) if (m := s.level()) else {}) | (dict(APART=json.dumps(q)) if (q := s.conf.get("voice_apart")) and not s.first else {}) | (dict(SCRIPT=str(s.script)) if s.script.exists() else {})
+    def env(s): return os.environ | dict(OMP_NUM_THREADS="1", DIRECT="learn/run", NIGHT="run") | (dict(MATCH=m, LIKE=s.made(), NEAR="full" if s.first else s.like()) if (m := s.level()) else {}) | (dict(APART=json.dumps(q)) if (q := s.conf.get("voice_apart")) and not s.first else {}) | (dict(SCRIPT=str(s.script)) if s.script.exists() else {})
     def level(s): m = s.conf.get("voice_sample") or (m if (m := s.conf.get("voice_match")) in LEVELS else None); return None if m in (None, "off") else m  # how much sample; before 2026-12-31 16:00 it was called voice_match
-    def like(s): return s.first or (m if (m := s.conf.get("voice_match")) in LIKES else "full")  # how alike to the actor: what the sample is made of
+    def like(s): return m if (m := s.conf.get("voice_match")) in LIKES else "full"  # how alike to the actor: every character's sample moved by 0, .5 or 1 semitone (voice_match.py: NEAR)
+    def made(s): return s.first or s.conf.get("sample_from", "full")  # what the sample is made of: full = the actor alone, half = the actor + a Polish line, low = Polish lines only; until 2026-12-31 19:10 this was the likeness setting, now only a hand-made entry of project.json for work on the accent
     first = None
     def bank(s):  # Polish lines of every character, spoken the full way and checked: they end the samples of half and low
-        if s.like() == "full" or not s.level() or (s.d / "out/match/bank.json").exists(): return
+        if s.made() == "full" or not s.level() or (s.d / "out/match/bank.json").exists(): return
         s.first = "full"; s.py("script_goals.py", "manifest", s.d, 1); s.py("voice_match.py", "bank", s.d); s.first = None
         s.gpu("bank", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/bank_in", "{w}/bank_raw"], ["out/bank_in"], ["out/bank_raw"], 90); s.gpu("bankclean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/bank_raw", "{w}/bank_clean", "cuda"], ["out/bank_raw"], ["out/bank_clean"], 40); s.py("voice_match.py", "bankcheck", s.d)
     def start(s, tool, *a, venv="od", script=True):
@@ -183,7 +184,7 @@ def change(p, where, pairs):
 
 def main():
     a = argparse.ArgumentParser(prog="lektor", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
-    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the sample is the actor alone, half = the actor + a Polish line, low = Polish lines only (new projects: full)"); c.add_argument("--voice-sample", choices=LEVELS, help="how much sample: time against steadiness (new projects: balanced)")
+    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the actor as he is, half / low = every character moved off his actor by half a semitone / a semitone, some down, some up, so that they also differ more from each other (new projects: full)"); c.add_argument("--voice-sample", choices=LEVELS, help="how much sample: time against steadiness (new projects: balanced)")
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="mix"); c.add_argument("--again", choices=STAGES)
     c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("report"); c.add_argument("project"); c.add_argument("line", nargs="?"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")

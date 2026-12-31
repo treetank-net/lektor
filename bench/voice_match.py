@@ -3,7 +3,8 @@ Every sample is cut from the film, cleaned by Sidon, brought to one loudness, an
   fast      the film line alone (way D)                                       closest to each line, the voice wanders most
   balanced  a low and a middle line of his, then the film line (way F)       steadier
   high      low, middle, more calm lines up to 16 s, then the film line (J)  dearest; as steady as balanced or a little better (4 lines only)
-Those three say HOW MUCH sample there is (time against steadiness). How ALIKE the voice is to the actor is steered by what the sample is made of (env LIKE, the program's --voice-match; second_repeat.py, 2026-12-31, six lines of three men, likeness .45 / .42 / .37):
+Those three say HOW MUCH sample there is (time against steadiness). How ALIKE the voice is to the actor (env NEAR, the program's --voice-match full | half | low): every sample of a character is moved by 0 / .5 / 1 semitone, pitch and formants together, always the same way (apart_try.py, 2026-12-31, two men, six lines each: likeness .48 / .43 / .31, each step proven, one voice kept).
+What the sample is made of (env LIKE, `sample_from` in project.json) was the first try at it and moves the likeness less (whole scene .43 / .39 / .37), but may help against the accent (second_repeat.py, 2026-12-31, six lines of three men, likeness .45 / .42 / .37):
   full  only the actor's film lines, the line itself last (the three ways above)
   half  the actor's film lines, then ONE other Polish line of the same character, ours: X-Voice goes on in Polish
   low   only Polish lines of ours
@@ -92,6 +93,20 @@ def shift(f, st):  # the whole voice of a sample moved by st semitones, pitch an
     s = parselmouth.Sound(str(f)); q = s.to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array["frequency"]; r = 2 ** (st / 12); y = call(s, "Change gender", 60, 500, r, float(np.median(q[q > 0])) * r, 1., 1.).values[0]; sf.write(f, y * min(1, .9 / abs(y).max()), int(s.sampling_frequency), subtype="FLOAT")
 
 
+NEAR = dict(full=0, half=.5, low=1)  # likeness to the actor = semitones his sample is moved by; a semitone is the most which still sounds natural (the owner, 2026-12-31)
+
+
+def ways(own, step, said):  # {who: height in st} -> {who: -step or +step}: up or down so that the nearest two characters end as far from each other as can be; said = numbers given by hand, kept
+    if not step: return {}
+    from itertools import product
+    W = sorted((w for w in own if w not in said), key=own.get); fix = [own[w] + v for w, v in said.items() if w in own]; best = None
+    if len(W) > 12: return {w: step * (1 if i % 2 else -1) for i, w in enumerate(W)}
+    for s in product((-1, 1), repeat=len(W)):
+        h = sorted([own[w] + step * q for w, q in zip(W, s)] + fix); g = sorted(b - a for a, b in zip(h, h[1:])); q = (g, -abs(sum(s)))
+        if best is None or q > best[0]: best = (q, {w: step * x for w, x in zip(W, s)})
+    return best[1]
+
+
 def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; the original line last
     F = film(B, G, row); en = lambda k: " ".join(row[j][4] for j in G[k]); X = {k: sf.read(B / f"out/match/clean_film/{k:04d}.wav", dtype="float32") for k in F}; rms = lambda x: np.sqrt(np.mean(x[abs(x) > .02 * abs(x).max()] ** 2)) + 1e-9; out = {}; (I / "ref").mkdir(parents=True, exist_ok=True)
     who = {row[ks[0]][1] for ks in G.values()}; C = {w: base(F, w, LEVELS[level]) for w in who}; short = {w: base(F, w, LEVELS["balanced"]) for w in who}
@@ -118,7 +133,11 @@ def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; th
         t = rms(X[p[-1]][0]); r = X[p[-1]][1]; y = []
         for j in p: y += [X[j][0] * t / rms(X[j][0]), np.zeros(r // 4, "float32")]
         y = np.concatenate(y[:-1]); f = I / f"ref/match-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); out[k] = dict(ref=f"ref/{f.name}", ref_text=" ".join(en(j) for j in p), parts=p, seconds=round(len(y) / r, 1))
-    move = json.loads(os.environ.get("APART") or "{}")  # telling characters apart: one constant shift per speaker, the same in all his lines, a semitone at most (the owner, 2026-12-31 18:22)
+    from voice_like import hz
+    refs = {}; [refs.setdefault(row[G[k][0]][1], []).append(hz(I / q["ref"])) for k, q in out.items()]; own = {w: 12 * float(np.log2(np.median(h) / 100)) for w, q in refs.items() if (h := [x for x in q if x])}; said = json.loads(os.environ.get("APART") or "{}")
+    step = NEAR[os.environ.get("NEAR", "full")]; kept = load(B / "out/match/ways.json") or {}  # up or down is settled once and kept: a line recorded again later must not turn the character round
+    if step and any(w not in kept for w in own): kept |= {w: v / step for w, v in ways(own, step, said | {w: q * step for w, q in kept.items() if w not in said}).items()} | {w: (1 if v > 0 else -1) for w, v in said.items() if v and w not in kept}; (B / "out/match/ways.json").write_text(json.dumps(kept))
+    move = {k: v for k, v in ({w: q * step for w, q in kept.items() if step} | said).items() if v}  # telling characters apart: one constant shift per speaker, the same in all his lines, a semitone at most (the owner, 2026-12-31 18:22)
     for k, q in out.items():
         if n := move.get(row[G[k][0]][1]): q["ref"] = q["ref"].replace("ref/", f"ref/moved{n:+g}-"); __import__("shutil").copy(I / q["ref"].replace(f"moved{n:+g}-", ""), I / q["ref"]); shift(I / q["ref"], n); q["moved"] = n
     if move: print("samples moved, semitones:", move)
@@ -197,7 +216,7 @@ def main():
     for k, v in C.items():
         f = D / f"clean/{v['clip']}.wav"
         if k in G and f.exists(): h = heard(f, direction.FULL[k]); clips[k] = dict(file=str(f), who=row[G[k][0]][1], off=h["off"], heard=h["heard"], broken=h["broken"])
-    R = table(F, clips); lv = a[3] if len(a) > 3 else None; json.dump(dict(level=lv, like=os.environ.get("LIKE", "full"), who=R), open(D / "match.json", "w"), ensure_ascii=False, indent=1); P = load(B / "project.json").get("people", {}); print(say(R, {w: str(p).split(",")[0] for w, p in P.items()}))
+    R = table(F, clips); lv = a[3] if len(a) > 3 else None; json.dump(dict(level=lv, like=os.environ.get("NEAR", "full"), made=os.environ.get("LIKE", "full"), who=R), open(D / "match.json", "w"), ensure_ascii=False, indent=1); P = load(B / "project.json").get("people", {}); print(say(R, {w: str(p).split(",")[0] for w, p in P.items()}))
 
 
 if __name__ == "__main__": main()

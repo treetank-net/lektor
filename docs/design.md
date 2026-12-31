@@ -203,7 +203,21 @@ Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed
 
 `lektor dub FILM -o OUT --voice-match full|half|low --voice-sample fast|balanced|high|off` (a new project: full, balanced); later `lektor match PROJECT [full|half|low] [--sample LEVEL]`, then `lektor run PROJECT`.
 
-**`--voice-match` = how alike the voice is to the actor**, steered by what the sample is made of. Trial on six lines of three men (cosine to the actor's other film lines, higher = closer): 
+**`--voice-match` = how alike the voice is to the actor**, steered by moving the character's sample, pitch and formants together, before the generator reads from it: `full` not at all, `half` by half a semitone, `low` by a semitone. A semitone is the most the owner's ear still takes for natural. Each character goes up or down as a whole, always the same way (`out/match/ways.json`, settled once), and the program picks the ways so that the two nearest characters end furthest from each other.
+
+Trial (`bench/apart_try.py`, Harry and Tom, six lines each, one take, the same draw; cosine to the actor's other film lines, higher = closer; ranges 95 %):
+
+| moved by | likeness Harry / Tom | Harry-Tom (lower = easier to tell apart) | each with himself Harry / Tom | recordings with a broken phrase |
+|---|---|---|---|---|
+| nothing | .53 / .44 | .43 | .72 / .66 | 2 of 12 |
+| 0, the same handling | .51 / .44 | .41 | .71 / .64 | 0 of 12 |
+| .5 st = `half` | .48 / .37 | .32 | .71 / .61 | 0 of 12 |
+| 1 st = `low` | .37 / .24 | .25 | .70 / .64 | 0 of 12 |
+| 2 st | .20 / .10 | .19 | .71 / .69 | 0 of 12 |
+
+The handling alone changes nothing that can be measured (.009, -.014 to .033). 0 over .5 st by .052 (.030 to .071), .5 over 1 st by .118 (.097 to .137), lower in 11 and 12 of 12 lines. The proof on the whole scene with Ben is `bench/like_scene.py`.
+
+**The first try: what the sample is made of** (now only `sample_from` in `project.json`, kept for work on the accent).
 
 | setting | sample | likeness | takes with broken words |
 |---|---|---|---|

@@ -1,11 +1,11 @@
-"""Does --voice-match steer the likeness on a whole scene? One take of every line at full, half and low, the same draw and length, made by the program itself. Usage (venv/od, from bench/): like_scene.py speak BENCH | like_scene.py measure BENCH -> out/likes/measure.json
+"""Does --voice-match steer the likeness on a whole scene? One take of every line at full, half and low, the same draw and length, made by the program itself. Usage (venv/od, from bench/): like_scene.py speak BENCH | like_scene.py measure BENCH -> out/likes-moved/measure.json (half, low = samples moved by .5 and 1 semitone; the first run, out/likes, had them made with Polish lines: projects cellar-half, cellar-low)
 Likeness is against the actor's other film lines (after Sidon, as ours); every pair of settings is compared on the same lines, with a 95 % range from drawing the lines anew."""
 import importlib.machinery, importlib.util, json, shutil, subprocess, sys
 from pathlib import Path
-C, B = sys.argv[1], Path(sys.argv[2]).expanduser().resolve(); O = B / "out/likes"; X = {"full": "cellar-match", "half": "cellar-half", "low": "cellar-low"}; Q = {l: B / "projects" / n for l, n in X.items()}
+C, B = sys.argv[1], Path(sys.argv[2]).expanduser().resolve(); O = B / "out/likes-moved"; X = {"full": "cellar-match", "half": "cellar-near", "low": "cellar-far"}; Q = {l: B / "projects" / n for l, n in X.items()}
 if C == "speak":
     L = importlib.machinery.SourceFileLoader("lek", str(Path(__file__).resolve().parent.parent / "lektor")); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("lek", L)); L.exec_module(m); (O / "raw").mkdir(parents=True, exist_ok=True)
-    m.Project(Q["half"]).speak(); shutil.copy(Q["half"] / "out/match/bank.json", Q["low"] / "out/match/bank.json"); m.Project(Q["low"]).speak()
+    m.Project(Q["half"]).speak(); m.Project(Q["low"]).speak()
     for l, q in Q.items(): [shutil.copy(f, O / f"raw/{f.name[:4]}-{l}.wav") for f in (q / "out/run_raw").glob("*-0.wav")]
     p = m.Project(Q["half"]); (p.d / "out/likes").exists() or (p.d / "out/likes").symlink_to(O / "raw"); p.gpu("likes", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/likes", "{w}/likes_clean", "cuda"], ["out/likes"], ["out/likes_clean"], 60)
 else:

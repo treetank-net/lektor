@@ -199,9 +199,21 @@ Every stage reads and writes one project folder, has a default which needs no LL
 
 Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed file with one command and no edit in between, and the owner finds it as good as this one. Until then no new melody research, except the played lines (own sample of the actor, `script_goals.py`).
 
-## Voice match: how close, how dear (built 2026-12-31)
+## Voice match: how alike, and how much sample (built 2026-12-31)
 
-`lektor dub FILM -o OUT --voice-match fast|balanced|high|off` (a new project: balanced); later `lektor match PROJECT LEVEL`, then `lektor run PROJECT`. `lektor match PROJECT` prints the numbers; they are in `learn/run/match.json`.
+`lektor dub FILM -o OUT --voice-match full|half|low --voice-sample fast|balanced|high|off` (a new project: full, balanced); later `lektor match PROJECT [full|half|low] [--sample LEVEL]`, then `lektor run PROJECT`.
+
+**`--voice-match` = how alike the voice is to the actor**, steered by what the sample is made of. Trial on six lines of three men (cosine to the actor's other film lines, higher = closer): 
+
+| setting | sample | likeness | takes with broken words |
+|---|---|---|---|
+| `full` | only the actor's film lines, the line itself last | .45 | 0 of 6 |
+| `half` | the actor's film lines + one other Polish line of ours | .42 | 0 of 12 |
+| `low` | only Polish lines of ours | .37 | 0 of 12 |
+
+`low` was below the other two in 6 of 6 lines; `half` below `full` in 3 of 6 only: not proven yet, `bench/like_scene.py` measures it on a whole scene. The Polish lines come from a bank: two to four clear lines of each character are spoken first the full way and kept only without one lost word. A sample must never hold the sentence to be spoken (lost words in 7 of 24 takes with it, 0 of 24 without). Tried and dropped as knobs: X-Voice's pull (cfg 1-6: .49-.51), more passes, a voice changer (it copies the sound of the old recording, raises the pitch by 2.7 semitones, and loses words from the second pass on).
+
+**`--voice-sample` = how much sample there is, time against steadiness** (called voice-match until 16:00 of 2026-12-31). `lektor match PROJECT` prints the numbers; they are in `learn/run/match.json`.
 
 | level | sample given to X-Voice (all cleaned by Sidon, the film line always last) | time of one take, GTX 970 with its heat pauses | what it gives |
 |---|---|---|---|

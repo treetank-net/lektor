@@ -86,6 +86,12 @@ def bankcheck(B, G, row):
     (B / "out/match/bank.json").write_text(json.dumps(list(best.values()), ensure_ascii=False, indent=1)); print("bank of Polish lines:", {w: [f"{q['k']} ({q['hz']:.0f} Hz, {q['s']} s)" for q in best.values() if q["who"] == w] for w in dict.fromkeys(q["who"] for q in F.values())})
 
 
+def shift(f, st):  # the whole voice of a sample moved by st semitones, pitch and formants together, the tempo kept (apart_try.py)
+    import parselmouth
+    from parselmouth.praat import call
+    s = parselmouth.Sound(str(f)); q = s.to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array["frequency"]; r = 2 ** (st / 12); y = call(s, "Change gender", 60, 500, r, float(np.median(q[q > 0])) * r, 1., 1.).values[0]; sf.write(f, y * min(1, .9 / abs(y).max()), int(s.sampling_frequency), subtype="FLOAT")
+
+
 def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; the original line last
     F = film(B, G, row); en = lambda k: " ".join(row[j][4] for j in G[k]); X = {k: sf.read(B / f"out/match/clean_film/{k:04d}.wav", dtype="float32") for k in F}; rms = lambda x: np.sqrt(np.mean(x[abs(x) > .02 * abs(x).max()] ** 2)) + 1e-9; out = {}; (I / "ref").mkdir(parents=True, exist_ok=True)
     who = {row[ks[0]][1] for ks in G.values()}; C = {w: base(F, w, LEVELS[level]) for w in who}; short = {w: base(F, w, LEVELS["balanced"]) for w in who}
@@ -112,6 +118,10 @@ def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; th
         t = rms(X[p[-1]][0]); r = X[p[-1]][1]; y = []
         for j in p: y += [X[j][0] * t / rms(X[j][0]), np.zeros(r // 4, "float32")]
         y = np.concatenate(y[:-1]); f = I / f"ref/match-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); out[k] = dict(ref=f"ref/{f.name}", ref_text=" ".join(en(j) for j in p), parts=p, seconds=round(len(y) / r, 1))
+    move = json.loads(os.environ.get("APART") or "{}")  # telling characters apart: one constant shift per speaker, the same in all his lines, a semitone at most (the owner, 2026-12-31 18:22)
+    for k, q in out.items():
+        if n := move.get(row[G[k][0]][1]): q["ref"] = q["ref"].replace("ref/", f"ref/moved{n:+g}-"); __import__("shutil").copy(I / q["ref"].replace(f"moved{n:+g}-", ""), I / q["ref"]); shift(I / q["ref"], n); q["moved"] = n
+    if move: print("samples moved, semitones:", move)
     if far: print("WARNING: too few clear Polish lines, spoken the full way:", sorted(far))
     print("voice match:", like, "| sample:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| ends borrowed from another line:", lent or "none", "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
 

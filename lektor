@@ -6,6 +6,7 @@
   lektor status PROJECT                                  what is done, what is weak
   lektor match PROJECT [LEVEL]                           how well the voices are matched, per actor and line; with a LEVEL: change it (`run` then records everything again, the old recordings go to PROJECT/old)
                                                          fast = sample is the line itself; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
+  lektor apart PROJECT [WHO=SEMITONES ... | off]         two characters too alike: move their voices, e.g. Harry=-1 Tom=1; a semitone at most, the same in all lines of a character; off unless asked for
 
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
   lektor show PROJECT [LINE]                             the script; one line: how the actor said it, notes, takes with marks
@@ -26,7 +27,7 @@ CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="jmpc", gpu_d
 class Project:
     def __init__(s, d): s.d = Path(d).expanduser().resolve(); s.f = s.d / "state.json"; s.state = json.load(open(s.f)) if s.f.exists() else {}; s.log = s.d / "log.txt"; s.conf = json.load(open(s.d / "project.json")); s.script = s.d / "learn/script/script.json"; s.name = "p_" + "".join(c if c.isalnum() else "_" for c in s.d.name)
     def save(s): s.f.write_text(json.dumps(s.state, indent=1))
-    def env(s): return os.environ | dict(OMP_NUM_THREADS="1", DIRECT="learn/run", NIGHT="run") | (dict(MATCH=m, LIKE=s.like()) if (m := s.level()) else {}) | (dict(SCRIPT=str(s.script)) if s.script.exists() else {})
+    def env(s): return os.environ | dict(OMP_NUM_THREADS="1", DIRECT="learn/run", NIGHT="run") | (dict(MATCH=m, LIKE=s.like()) if (m := s.level()) else {}) | (dict(APART=json.dumps(q)) if (q := s.conf.get("voice_apart")) and not s.first else {}) | (dict(SCRIPT=str(s.script)) if s.script.exists() else {})
     def level(s): m = s.conf.get("voice_sample") or (m if (m := s.conf.get("voice_match")) in LEVELS else None); return None if m in (None, "off") else m  # how much sample; before 2026-12-31 16:00 it was called voice_match
     def like(s): return s.first or (m if (m := s.conf.get("voice_match")) in LIKES else "full")  # how alike to the actor: what the sample is made of
     first = None
@@ -107,6 +108,19 @@ class Project:
         for x in ("learn/run", "out/run_in", "out/run_raw", "out/run_out", "out/run_scene", "picks.json"): (s.d / x).exists() and shutil.move(s.d / x, s.d / t / Path(x).name)
         if "speak" in s.state: subprocess.run(["ssh", CFG["gpu_host"], f"mkdir -p {w}/{t}; for d in run_in run_raw in clean vc_in vc_out; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"], check=True, stdin=subprocess.DEVNULL)
         s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("speak"); print(f"voice match: {now[0]}, sample: {now[1]}; `lektor run` will record everything again; the old recordings: {s.d / t}")
+    def apart(s, pairs):  # two characters too alike: one lower, one higher; one constant number per character, a semitone at most (more stops sounding natural: the owner, 2026-12-31); only their lines are recorded again
+        P = s.conf.get("people", {}); now = dict(s.conf.get("voice_apart", {})); new = {} if pairs == ["off"] else dict(now)
+        if not s.level(): sys.exit("works with a sample made of the actor's lines: `lektor match PROJECT --sample balanced` first")
+        for e in pairs if pairs != ["off"] else []:
+            n, v = e.rsplit("=", 1); w = [k for k, x in P.items() if n == k or str(x).lower().startswith(n.lower())]; v = float(v)
+            if len(w) != 1: sys.exit(f"who is {n}? There are: {', '.join(k + ' ' + str(x).split(',')[0] for k, x in P.items())}")
+            if abs(v) > 1: sys.exit("a semitone up or down at most: more does not sound natural")
+            new[w[0]] = v
+        new = {k: v for k, v in new.items() if v}; did = {k for k in {*now, *new} if now.get(k) != new.get(k)}
+        if not did: return print("nothing to change:", now or "off")
+        s.conf["voice_apart"] = new; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); who = {str(l[0]): l[1] for l in json.load(open(s.d / "lines.json"))}; K = [k for k in json.loads(s.groups()) if who[str(k)] in did] if "speak" in s.state else []
+        for k in K: s.drop(str(k), True)
+        s.stale("speak"); print("voices apart, semitones:", new or "off", f"| `lektor run` will record {len(K)} recordings again")
     def voice(s):  # the actor's own timbre on the finished clips; a clip whose words or melody would suffer stays as it was
         if s.level(): return print("    not needed: the generator read from the actor's own lines")  # the voice changer brought an English accent (the owner, 2026-12-30)
         s.py("revoice.py", "targets", s.d); s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["venv/cbx/bin/python", "code/bench/vc_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 60)
@@ -173,7 +187,7 @@ def main():
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="mix"); c.add_argument("--again", choices=STAGES)
     c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("report"); c.add_argument("project"); c.add_argument("line", nargs="?"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")
-    c = s.add_parser("match"); c.add_argument("project"); c.add_argument("like", nargs="?", choices=LIKES); c.add_argument("--sample", choices=LEVELS); c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); a = a.parse_args()
+    c = s.add_parser("match"); c.add_argument("project"); c.add_argument("like", nargs="?", choices=LIKES); c.add_argument("--sample", choices=LEVELS); c = s.add_parser("apart"); c.add_argument("project"); c.add_argument("pairs", nargs="*", metavar="WHO=SEMITONES"); c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); a = a.parse_args()
     if a.do == "melodies":
         from melodies import PACK
         for n, p in PACK.items(): print(f"{n:11} {p['when']}")
@@ -182,6 +196,7 @@ def main():
     p = Project(a.project)
     if a.do == "run": p.run(a.until, a.again)
     elif a.do == "show": show(p, a.line)
+    elif a.do == "apart": p.apart(a.pairs) if a.pairs else print("voices apart, semitones:", p.conf.get("voice_apart") or "off")
     elif a.do == "match":
         if a.like or a.sample: p.match(a.like, a.sample)
         elif (p.d / "learn/run/match.json").exists(): print(p.matched())

@@ -2,7 +2,7 @@
 ben_registers.py cut BENCH      cuts his lines of the scene (raw), for Sidon
 ben_registers.py jobs BENCH     after Sidon: samples and the manifest for xvoice_run
 D = the line's own original; E = a bass line of his, then the original; F = bass, tenor, then the original; G = bass only (what the template alone does)
-H = the original, then bass, tenor; I = the original, bass, tenor, then his other calm lines of the scene, about 20 s (the owner's bets: the order may matter, and a bass alone may spoil it). jobs2 writes H and I
+H = the original, then bass, tenor; I = the original, bass, tenor, then his other calm lines of the scene, about 20 s (the owner's bets: the order may matter, and a bass alone may spoil it). jobs2 writes H and I; jobs3 the other six lines, every way but G
 The pieces are brought to the loudness of the line itself; the original comes last, because the generator goes on from the end of the sample."""
 import json, sys
 from pathlib import Path
@@ -16,7 +16,7 @@ if sys.argv[1] == "cut":
     for k, g in GROUP.items():
         g = g.split(); x = sf.read(V, start=int((L[g[0]][2] - .1) * r), stop=int((L[g[-1]][3] + .15) * r), dtype="float32")[0].mean(1); sf.write(O / f"raw/{k}.wav", x, r); print(k, round(len(x) / r, 2), en(k))
 else:
-    (O / "ref").mkdir(exist_ok=True); (O / "two").mkdir(exist_ok=True); X = {k: sf.read(O / f"sidon/{k}.wav", dtype="float32")[0] for k in GROUP}; rms = lambda x: np.sqrt(np.mean(x[abs(x) > .02 * abs(x).max()] ** 2)); items = []
+    (O / "ref").mkdir(exist_ok=True); [(O / d).mkdir(exist_ok=True) for d in ("two", "three")]; X = {k: sf.read(O / f"sidon/{k}.wav", dtype="float32")[0] for k in GROUP}; rms = lambda x: np.sqrt(np.mean(x[abs(x) > .02 * abs(x).max()] ** 2)); items = []
     def sample(name, parts):
         t = rms(X[parts[-1] if name[-1] in "defg" else parts[0]]); y = []
         for p in parts: y += [X[p] * t / rms(X[p]), np.zeros(12000, "float32")]
@@ -24,9 +24,9 @@ else:
     def add(k, ways, seeds):
         t = TX[k]; syl = sum(c in "aeiouyąęó" for c in t.lower()) - sum(t.lower().count("i" + v) for v in "aeouąęó"); dur = round(max(len(X[k]) / 48000 + .29, syl / 6.2 + .3), 2)
         for w in ways:
-            p = {"d": [k], "e": [BASS, k], "f": [BASS, TENOR, k], "g": [BASS], "h": [k, BASS, TENOR], "i": [k, BASS, TENOR] + [q for q in ("0042", "0027", "0011", "0006") if q != k]}[w]; s = sample(f"{k}-{w}", p)
+            p = {"d": [k], "e": [BASS, k], "f": [BASS, TENOR, k], "g": [BASS], "h": [k, BASS, TENOR], "i": [k, BASS, TENOR] + [q for q in ("0042", "0027", "0011", "0006") if q != k]}[w]; p = list(dict.fromkeys(p[::-1]))[::-1] if w in "ef" else list(dict.fromkeys(p)); s = sample(f"{k}-{w}", p)
             items.extend(dict(s, text=t, dur=dur, seed=5000 + n, out=f"{k}-{w}{n}.wav") for n in seeds)
     for n in (0, 1):
-        for k in ("0013", "0019"): add(k, "hi" if sys.argv[1] == "jobs2" else "defg", [n])
+        for k in (("0013", "0019") if sys.argv[1] != "jobs3" else ("0003", "0027", "0042", "0006", "0011", "0022")): add(k, {"jobs": "defg", "jobs2": "hi", "jobs3": "defhi"}[sys.argv[1]], [n])
     a = len(items)
-    json.dump(dict(items=items), open(O / ("two/manifest.json" if sys.argv[1] == "jobs2" else "manifest.json"), "w"), ensure_ascii=False, indent=1); print(a, "takes;", {i["out"]: (round(sf.info(O / i["ref"]).duration, 1), i["dur"]) for i in items[:8]})
+    json.dump(dict(items=items), open(O / {"jobs": "manifest.json", "jobs2": "two/manifest.json", "jobs3": "three/manifest.json"}[sys.argv[1]], "w"), ensure_ascii=False, indent=1); print(a, "takes;", {i["out"]: (round(sf.info(O / i["ref"]).duration, 1), i["dur"]) for i in items[:8]})

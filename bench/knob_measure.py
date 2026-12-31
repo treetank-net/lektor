@@ -5,8 +5,9 @@ import numpy as np, soundfile as sf
 from heard import heard
 from voice_like import embed, hz
 B = Path(sys.argv[1]).expanduser(); P = B / "projects/cellar-match"; O = B / "out/ben2/takes"; R = B / "out/reg"; N = []
+before = lambda n: next(f for f in (B / "out/ben2/before" / n, P / "out/run_raw" / n) if f.exists())  # takes a later stage has replaced
 for i in json.load(open(P / "out/ben2_in/manifest.json"))["items"]:
-    if (O / i["out"]).exists(): a, b = heard(P / "out/run_raw" / i["out"], i["text"]), heard(O / i["out"], i["text"]); print(i["out"][:6], i["text"][:40], "| mumbled base", a["off"], a["heard"][:50], "| clear base", b["off"], b["heard"][:60]); N.append((a["off"] > .12, b["off"] > .12))
+    if (O / i["out"]).exists(): a, b = heard(before(i["out"]), i["text"]), heard(O / i["out"], i["text"]); print(i["out"][:6], i["text"][:40], "| mumbled base", a["off"], a["heard"][:50], "| clear base", b["off"], b["heard"][:60]); N.append((a["off"] > .12, b["off"] > .12))
 print("broken: mumbled base", sum(a for a, _ in N), "clear base", sum(b for _, b in N), "of", len(N)); T = {i["out"][:4]: i["text"] for i in json.load(open(B / "out/knob/manifest.json"))["items"]}; u = lambda m: m / np.linalg.norm(m); e = lambda f: embed(*sf.read(f, dtype="float32")); film = {f.stem: e(f) for f in sorted((R / "sidon").glob("*.wav"))}; m = u(np.mean(list(film.values()), 0))
 for c in ("10", "20", "30", "45", "60"):
     F = {k: (R / f"clean/{k}-f0.wav" if c == "30" else B / f"out/knob/clean/{k}-c{c}.wav") for k in T}; F = {k: f for k, f in F.items() if f.exists()}

@@ -223,3 +223,4 @@ The lines of the constant part are chosen by the program: 1.5-7 s long, the leas
 
 A warning is printed when a number is bad or cannot be trusted. The choice of takes uses `one voice` (against the best take of the same line) and the height; it cannot reject a line, only prefer.
 
+**Later: telling similar characters apart** (the owner's idea, 2026-12-31). When two characters of one scene sound alike, lower one voice and raise the other a little. Threshold and size of the shift are not known yet: by ear, or from `pairs` and the distance of their usual heights. It works against the voice match, so it has to be a setting of its own.

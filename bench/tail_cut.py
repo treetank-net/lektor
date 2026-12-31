@@ -23,4 +23,4 @@ def cut(x, r, text):
 if __name__ == "__main__":
     I, O = Path(sys.argv[1]).expanduser(), Path(sys.argv[2]).expanduser(); T = json.load(open(Path(sys.argv[3]).expanduser())); P = sys.argv[4] if len(sys.argv) > 4 else ""; O.mkdir(parents=True, exist_ok=True)
     for f in sorted(I.glob(f"[0-9]*{P}.wav")):
-        x, r = sf.read(f, dtype="float32"); x = x if x.ndim == 1 else x.mean(1); y, d = cut(x, r, T[f.stem.split("-")[0]]); sf.write(O / f.name, y, r); print(f.stem, d, flush=True)
+        x, r = sf.read(f, dtype="float32"); x = x if x.ndim == 1 else x.mean(1); y, d = cut(x, r, T.get(f.stem) or T[f.stem.split("-")[0]]); sf.write(O / f.name, y, r); print(f.stem, d, flush=True)

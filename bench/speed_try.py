@@ -1,10 +1,10 @@
 """How far can one take be made cheaper without hearing it? The work of X-Voice = steps x passes a step; now 16 x 3 = 48. Ways: a 16 x 3 = 48 (now, made anew: the time under the same heat), b 10 x 3 = 30, c 7 x 3 = 21, d 7 x 2 = 14 (one pull instead of two). 10 and 7 are step tables the generator brings with it (EPSS).
-The same samples, draws and lengths. Eight lines which come out whole at 16.
+The same samples, draws and lengths. Four lines (the owner, 2026-12-31 21:18: no ideal measuring, fewer samples) which come out whole at 16.
 Usage (venv/od, from bench/): speed_try.py make|speak|measure BENCH -> projects/cellar-match/out/speed_*, out/speed/measure.json. likeness = cosine to way a of the same line (two draws of the usual way differ by .01-.05 in likeness to the actor)."""
 import importlib.machinery, importlib.util, json, re, shutil, sys
 from pathlib import Path
 import numpy as np
-C, B = sys.argv[1], Path(sys.argv[2]).expanduser().resolve(); P = B / "projects/cellar-match"; I, O = P / "out/speed_in", B / "out/speed"; LINES = [3, 5, 12, 21, 27, 28, 36, 37]; W = dict(a=dict(steps=16), b=dict(steps=10), c=dict(steps=7), d=dict(steps=7, layered=False, cfg=2.0))
+C, B = sys.argv[1], Path(sys.argv[2]).expanduser().resolve(); P = B / "projects/cellar-match"; I, O = P / "out/speed_in", B / "out/speed"; LINES = [5, 12, 27, 36]; W = dict(a=dict(steps=16), b=dict(steps=10), c=dict(steps=7), d=dict(steps=7, layered=False, cfg=2.0))
 if C == "make":
     items = {i["out"][:-4]: i for i in json.load(open(P / "out/run_in/manifest.json"))["items"]}; (I / "ref").mkdir(parents=True, exist_ok=True); M = []
     for k in LINES: i = items[f"{k:04d}-0"]; shutil.copy(P / "out/run_in" / i["ref"], I / i["ref"]); M += [i | w | dict(out=f"{k:04d}-{n}.wav") for n, w in W.items()]

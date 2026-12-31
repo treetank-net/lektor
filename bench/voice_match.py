@@ -22,6 +22,7 @@ import numpy as np, soundfile as sf
 LEVELS = dict(fast=0, balanced=8, high=16)  # seconds of the constant part, at most
 STEPS = dict(fast=16, balanced=16, high=16)  # steps of X-Voice; the owner hears no difference: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
 CLEAR = .15  # share of letters which recognition hears otherwise in the actor's own line, at most, for the constant part
+LOST = .9  # the actor's own line is mumbled whole: it cannot end the sample, another clear line of his at the nearest height does ("They can't get in here", 1.0: all takes broken with a clear base too; .81 still worked). Lines listed in PROJECT/borrow.json (no usable take came out) are treated the same
 HIM, ONE = .4, .4  # under HIM: far from the actor; under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)
 st = lambda a, b: 12 * float(np.log2(a / b)); unit = lambda m: m / np.linalg.norm(m); load = lambda f: json.load(open(f)) if Path(f).exists() else {}
 
@@ -62,17 +63,21 @@ def base(F, who, most):  # the lines of the constant part: low, middle, then his
 def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; the original line last
     F = film(B, G, row); en = lambda k: " ".join(row[j][4] for j in G[k]); X = {k: sf.read(B / f"out/match/clean_film/{k:04d}.wav", dtype="float32") for k in F}; rms = lambda x: np.sqrt(np.mean(x[abs(x) > .02 * abs(x).max()] ** 2)) + 1e-9; out = {}; (I / "ref").mkdir(parents=True, exist_ok=True)
     who = {row[ks[0]][1] for ks in G.values()}; C = {w: base(F, w, LEVELS[level]) for w in who}; short = {w: base(F, w, LEVELS["balanced"]) for w in who}
+    ask, lent = set(load(B / "borrow.json") or []), {}
     for k, ks in G.items():
-        w = row[ks[0]][1]; c = C[w]
+        w = row[ks[0]][1]; c = C[w]; end = k
+        if k in F and (k in ask or F[k]["off"] > LOST):
+            near = [j for j, q in F.items() if j != k and q["who"] == w and q["hz"] and q["off"] <= CLEAR and 1.2 <= q["s"] <= 7]; end = min(near, key=lambda j: abs(np.log2(F[j]["hz"] / (F[k]["hz"] or np.median([F[i]["hz"] for i in near])))), default=k)
+            if end != k: lent[k] = end
         if k in F and F[k]["s"] < 1.6 and not c: c = short[w][:1]  # "Nie." alone is no sample of a voice
-        p = [j for j in c if j != k]
-        while p and k in F and sum(F[j]["s"] for j in p) + F[k]["s"] > 21: p.pop()  # the generator holds about 30 s, sample and speech together
-        p += [k] * (k in F)
+        p = [j for j in c if j not in (k, end)]
+        while p and k in F and sum(F[j]["s"] for j in p) + F[end]["s"] > 21: p.pop()  # the generator holds about 30 s, sample and speech together
+        p += [end] * (k in F)
         if not p: continue
         t = rms(X[p[-1]][0]); r = X[p[-1]][1]; y = []
         for j in p: y += [X[j][0] * t / rms(X[j][0]), np.zeros(r // 4, "float32")]
         y = np.concatenate(y[:-1]); f = I / f"ref/match-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); out[k] = dict(ref=f"ref/{f.name}", ref_text=" ".join(en(j) for j in p), parts=p, seconds=round(len(y) / r, 1))
-    print("voice match:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
+    print("voice match:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| ends borrowed from another line:", lent or "none", "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
 
 
 def heights(ours, his):  # [(our Hz, his Hz)] -> middle distance in st, how much of the actor's differences between lines is kept

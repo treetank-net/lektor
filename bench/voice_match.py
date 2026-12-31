@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np, soundfile as sf
 LEVELS = dict(fast=0, balanced=8, high=16)  # seconds of the constant part, at most
 STEPS = dict(fast=16, balanced=16, high=16)  # steps of X-Voice; the owner hears no difference: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
+CLEAR = .15  # share of letters which recognition hears otherwise in the actor's own line, at most, for the constant part
 HIM, ONE = .4, .4  # under HIM: perhaps somebody else's voice; under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)
 st = lambda a, b: 12 * float(np.log2(a / b)); unit = lambda m: m / np.linalg.norm(m); load = lambda f: json.load(open(f)) if Path(f).exists() else {}
 
@@ -41,7 +42,7 @@ def film(B, G, row):  # what we know of the actors' own cleaned lines -> {k: who
         p = B / f"out/match/clean_film/{k:04d}.wav"
         if not p.exists(): continue
         m = [p.stat().st_mtime, *ks]
-        if C.get(str(k), {}).get("m") != m: x, r = sf.read(p, dtype="float32"); C[str(k)] = dict(m=m, s=round(len(x) / r, 2), hz=hz(p), v=[round(float(q), 5) for q in embed(x, r)]); new = True
+        if C.get(str(k), {}).get("m") != m or "off" not in C[str(k)]: from heard import heard; h = heard(p, " ".join(row[j][4] for j in ks), load(B / "project.json").get("lang") or "en"); x, r = sf.read(p, dtype="float32"); C[str(k)] = dict(m=m, s=round(len(x) / r, 2), hz=hz(p), off=h["off"], heard=h["heard"], v=[round(float(q), 5) for q in embed(x, r)]); new = True
     if new: f.write_text(json.dumps(C))
     return {k: dict(C[str(k)], who=row[ks[0]][1]) for k, ks in G.items() if str(k) in C and (B / f"out/match/clean_film/{k:04d}.wav").exists()}
 
@@ -49,6 +50,7 @@ def film(B, G, row):  # what we know of the actors' own cleaned lines -> {k: who
 def base(F, who, most):  # the lines of the constant part: low, middle, then his most typical calm ones -> [k]
     L = {k: q for k, q in F.items() if q["who"] == who and q["hz"] and 1.5 <= q["s"] <= 7}
     if len(L) < 3 or not most: return []
+    clear = {k: q for k, q in L.items() if q["off"] <= CLEAR}; L = clear if len(clear) >= 3 else L  # a mumbled line does not match its text, and the generator then loses the start of ours: 12 of Ben's 20 takes broken with "six or seven" in the sample (2026-12-31)
     own = {k: float(np.array(q["v"]) @ unit(np.mean([p["v"] for j, p in L.items() if j != k], 0))) for k, q in L.items()}; good = sorted(L, key=own.get, reverse=True)[:max(3, round(.75 * len(L)))]; by = sorted(good, key=lambda k: L[k]["hz"]); n = len(by)  # the least typical quarter is left out: another speaker underneath, a scream, a wrong name
     low = max(by[:max(1, n // 3)], key=own.get); mid = max((k for k in by[n // 3:max(n // 3 + 1, -(-3 * n // 4))] if k != low), key=own.get, default=None); out, s = [], 0
     for k in [low, mid] + [k for k in sorted(by[:-(-2 * n // 3)], key=own.get, reverse=True) if most > 10]:

@@ -25,13 +25,13 @@ def digits(m):  # numbers must come out as words: "ze sześciu, siedmiu" written
     return m.digits
 
 
-def heard(f, text):
+def heard(f, text, language="pl"):
     from scipy.signal import resample_poly
     if not M:
         from faster_whisper import WhisperModel
         M.append(WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True))
     x, r = sf.read(f, dtype="float32"); x = x if x.ndim == 1 else x.mean(1); x = resample_poly(x, 16000, r).astype("float32"); pad = 4000
-    s, _ = M[0].transcribe(np.pad(x, pad), language="pl", beam_size=1, condition_on_previous_text=False, temperature=0., word_timestamps=True, suppress_tokens=[-1] + digits(M[0])); s = list(s); W = [w for q in s for w in q.words]
+    s, _ = M[0].transcribe(np.pad(x, pad), language=language, beam_size=1, condition_on_previous_text=False, temperature=0., word_timestamps=True, suppress_tokens=[-1] + digits(M[0])); s = list(s); W = [w for q in s for w in q.words]
     h = " ".join(q.text.strip() for q in s); a, b = norm(text), norm(h); k = 160; e = 10 * np.log10((x[:len(x) // k * k].reshape(-1, k) ** 2).mean(1) + 1e-12); on = np.flatnonzero(e > e.max() - 30) / 100
     out = 0. if not W else max(W[0].start - pad / 16000 - on[0], on[-1] - (W[-1].end - pad / 16000), 0.)
     return dict(heard=h, off=round(dist(a, b) / max(len(a), 1), 2), unclear=[w.word.strip() for w in W if w.probability < .5], extra=round(float(out), 2))

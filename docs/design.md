@@ -211,7 +211,15 @@ Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed
 | `half` | the actor's film lines + one other Polish line of ours | .42 | 0 of 12 |
 | `low` | only Polish lines of ours | .37 | 0 of 12 |
 
-`low` was below the other two in 6 of 6 lines; `half` below `full` in 3 of 6 only: not proven yet, `bench/like_scene.py` measures it on a whole scene. The Polish lines come from a bank: two to four clear lines of each character are spoken first the full way and kept only without one lost word. A sample must never hold the sentence to be spoken (lost words in 7 of 24 takes with it, 0 of 24 without). Tried and dropped as knobs: X-Voice's pull (cfg 1-6: .49-.51), more passes, a voice changer (it copies the sound of the old recording, raises the pitch by 2.7 semitones, and loses words from the second pass on).
+On the whole scene (`bench/like_scene.py`, 27 recordings of three men, one take each, the same draw and length; ranges = 95 %, drawn over the lines):
+
+| setting | likeness to the actor (nearest other man) | one voice Harry / Ben / Tom | height off the actor | recordings with letters off > 12 % |
+|---|---|---|---|---|
+| `full` | .43 (.20) | .73 / .52 / .67 | 1.5 st | 4 of 27 |
+| `half` | .39 (.18) | .76 / .57 / .70 | 2.9 st | 4 of 27 |
+| `low` | .37 (.17) | .74 / .64 / .73 | 3.5 st | 6 of 27 |
+
+`full` over `low` by .060 (.034 to .085) and over `half` by .043 (.019 to .066): proven here. `half` over `low` by .017 (-.006 to .037): NOT proven, so there are two proven steps, not three. The whole way down is short (.43 to .37, another man is at .20): at `low` every line was still nearest to its own actor. Price of `low`: the height follows the actor less. Not known: whether an ear hears the difference. The Polish lines come from a bank: two to four clear lines of each character are spoken first the full way and kept only without one lost word. A sample must never hold the sentence to be spoken (lost words in 7 of 24 takes with it, 0 of 24 without). Tried and dropped as knobs: X-Voice's pull (cfg 1-6: .49-.51), more passes, a voice changer (it copies the sound of the old recording, raises the pitch by 2.7 semitones, and loses words from the second pass on).
 
 **`--voice-sample` = how much sample there is, time against steadiness** (called voice-match until 16:00 of 2026-12-31). `lektor match PROJECT` prints the numbers; they are in `learn/run/match.json`.
 
@@ -231,7 +239,7 @@ The lines of the constant part are chosen by the program: 1.5-7 s long, the leas
 | one voice: cosine between different lines, Polish against Polish | higher | another random draw moves it by .01 at most; a line of another man told apart in every case; balanced above fast in 99 % of drawn sets of lines | different sets of lines; fewer than 5 lines; without `kept` |
 | kept / height off: the actor's rises between lines left in ours; distance from his pitch | kept near 1, off near 0 | ways H and I, rejected for speaking calmly, get kept -.05 to .3; the accepted ones .9 to 1.1 | |
 | himself (nearest other actor) | higher | Ben .48-.56, other men .18-.19 | small differences: it compares Polish with English |
-| words: speech recognition hears the text | more | found the broken clips the owner found | proof of good pronunciation or accent |
+| words: no broken phrase (speech recognition; the worst 10 letters in a row, broken from 40 % off, short lines from 10 % of all) | more | names the lost phrases of the cellar scene which the mean over a recording hid; 1 false alarm in 29 clips the owner had judged | proof of good pronunciation or accent |
 
 A warning is printed when a number is bad or cannot be trusted. The choice of takes uses `one voice` (against the best take of the same line) and the height; it cannot reject a line, only prefer.
 

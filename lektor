@@ -79,10 +79,12 @@ class Project:
         s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.wait(s.start("voice_style.py", "takes", s.d), *[s.start("clip_report.py", "takes", s.d, i, 3) for i in range(3)]); s.level() and s.py("voice_match.py", "takes", s.d); s.py("scene_script.py", "choose", s.d); s.py("dossier.py", "request", s.d)
     def lost(s):  # recordings without one usable take: their sample gets another clear line of the same actor at its end, and they are spoken again
         got = json.load(open(s.d / "learn/run/choice.json")); f = s.d / "borrow.json"; had = json.load(open(f)) if f.exists() else []; return [int(k) for k in json.loads(s.groups()) if k not in got], f, had
+    def torn(s):  # recordings with a broken phrase in every take which was listened to
+        R = {}; [R.setdefault(int(t[:4]), []).append(bool(((q.get("clip") or {}).get("words") or {}).get("broken"))) for i in range(3) if (f := s.d / f"learn/run/clips-{i}.json").exists() for t, q in json.load(open(f)).items()]; return [k for k, b in R.items() if all(b)]
     def second(s):
         miss, f, had = s.lost()
-        if s.level() and (new := [k for k in miss if k not in had]):
-            print("    no usable take, spoken again from another line of the actor:", new, flush=True); f.write_text(json.dumps(sorted({*had, *new}))); [s.drop(str(k), True) for k in new]; s.speak(); s.direct(); miss = s.lost()[0]
+        if s.level() and (new := sorted({k for k in [*miss, *s.torn()] if k not in had})):
+            print("    no usable take or a broken phrase in every take, spoken again from another line of the actor:", new, flush=True); f.write_text(json.dumps(sorted({*had, *new}))); [s.drop(str(k), True) for k in new]; s.speak(); s.direct(); miss = s.lost()[0]
         if miss: sys.exit(f"no usable take of {miss}: shorten or change the text of these lines (`lektor set`), or give them more rounds")
         if s.conf.get("script") and not s.conf.get("llm"): return  # a script by hand and no LLM named: the program's choice stands
         G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *(["--llm", s.conf["llm"]] if s.conf.get("llm") else []), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))

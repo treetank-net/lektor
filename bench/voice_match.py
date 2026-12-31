@@ -22,7 +22,7 @@ The numbers (checked by voice_same_check.py on 88 clips of Ben, Harry and Tom):
   himself      the mean of our clips against the mean of his film lines (both after Sidon): Ben .48-.56 by every way (voice_match_check.py), other men of the film .18-.19. Says only WHOSE voice it is; English against Polish, so its fine steps mean nothing
   apart        [his lines among themselves, against the nearest other character]: the DISTANCE of the two tells whether he can be told apart; read it beside the same distance in the film, because one generator lifts all the numbers
   pairs        [our two voices, the two actors in the film]: warns only when ours grew more alike. Harry and Tom .54 against .61: the owner cannot tell them apart in English either
-  words        lines in which speech recognition hears the text (heard.py)"""
+  words        lines without a broken phrase, as speech recognition hears them (heard.py: the worst 10 letters in a row, not the mean: a mean hid one lost phrase in a long recording)"""
 import json, os, sys
 from pathlib import Path
 import numpy as np, soundfile as sf
@@ -148,7 +148,7 @@ def table(F, clips):  # F = film(); clips = {k: dict(file, off?, heard?)} -> per
         for o in sorted({c["who"] for c in clips.values()} - {w}):  # two of our voices: closer to each other than the two actors are in the film?
             N = [q["v"] for q in Q.values() if q["who"] == o]; A = [f["v"] for f in F.values() if f["who"] == o]
             if min(len(N), len(A), len(mine), len(L)) > 2: r["pairs"][o] = [round(float(m @ unit(np.mean(N, 0))), 2), round(float(unit(np.mean(mine, 0)) @ unit(np.mean(A, 0))), 2)]
-        r["height"], r["kept"] = heights([q["hz"] for q in L.values()], [F.get(k, {}).get("hz") for k in L]); W = [q["off"] <= .12 for q in L.values() if q.get("off") is not None]; r["words"] = f"{sum(W)}/{len(W)}" if W else None
+        r["height"], r["kept"] = heights([q["hz"] for q in L.values()], [F.get(k, {}).get("hz") for k in L]); W = [not q.get("broken", q["off"] > .12) for q in L.values() if q.get("off") is not None]; r["broken"] = [k for k, q in L.items() if q.get("broken")]; r["words"] = f"{sum(W)}/{len(W)}" if W else None
         r["each"] = {k: dict(one=round(float(q["v"] @ unit(np.mean([p["v"] for j, p in L.items() if j != k], 0))), 2) if len(L) > 2 else None, hz=q["hz"] and round(q["hz"]), actor=(h := F.get(k, {}).get("hz")) and round(h), higher=round(st(q["hz"], h), 1) if h and q["hz"] else None, heard=q.get("heard")) for k, q in L.items()}
         r["warn"] = [t for t, bad in ((f"the voice wanders between lines ({r.get('one_voice')})", r.get("one_voice", 1) < ONE), (f"nearer to another actor of the film: {r['himself']}, nearest other actor {r['other']}", r["himself"] is not None and (r["other"] or 0) > r["himself"] - .1), (f"far from the actor ({r['himself']})", r["himself"] is not None and r["himself"] < HIM), (f"flattened: only {r['kept']} of the actor's rises between lines is left, 'one voice' is then too good", r["kept"] is not None and r["kept"] < .35), *((f"sounds more like {o} ({a}) than the two actors do in the film ({b})", a > b + .1 and a > .4) for o, (a, b) in r["pairs"].items()), ("too few lines to trust 'one voice'", not r["sure"])) if bad]; R[w] = r
     ours, lost = apart([(q["who"], k, q["v"]) for k, q in Q.items()]); real, _ = apart([(f["who"], k, np.array(f["v"])) for k, f in F.items()])
@@ -186,7 +186,7 @@ def main():
     from heard import heard
     for k, v in C.items():
         f = D / f"clean/{v['clip']}.wav"
-        if k in G and f.exists(): h = heard(f, direction.FULL[k]); clips[k] = dict(file=str(f), who=row[G[k][0]][1], off=h["off"], heard=h["heard"])
+        if k in G and f.exists(): h = heard(f, direction.FULL[k]); clips[k] = dict(file=str(f), who=row[G[k][0]][1], off=h["off"], heard=h["heard"], broken=h["broken"])
     R = table(F, clips); lv = a[3] if len(a) > 3 else None; json.dump(dict(level=lv, like=os.environ.get("LIKE", "full"), who=R), open(D / "match.json", "w"), ensure_ascii=False, indent=1); P = load(B / "project.json").get("people", {}); print(say(R, {w: str(p).split(",")[0] for w, p in P.items()}))
 
 

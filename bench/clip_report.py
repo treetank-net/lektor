@@ -46,7 +46,7 @@ def compare(c, a, want=(), syllables=9):  # -> list of plain sentences, the wors
     if a["pauses"] and not c["pauses"] and a["seconds"] > 1.5: out.append((.5, "PAUSES: the actor pauses after " + ", ".join(f"\"{w}\" ({p} s)" for w, p in a["pauses"]) + ", ours does not"))
     if a["end"] is not None and abs(c["end"]) > 2 and abs(a["end"]) > 2 and a["end"] * c["end"] < 0: out.append((.4, f"ENDING: goes {'up' if c['end'] > 0 else 'down'}, the actor's {'up' if a['end'] > 0 else 'down'} (may be right in Polish)"))
     h = c.get("words")
-    if h and h["off"] > .12: out.append((3 if h["off"] > .3 else 1.6, f"WORDS: speech recognition hears \"{h['heard']}\" ({h['off']:.0%} of the letters differ from the text)"))
+    if h and h.get("broken", h["off"] > .12): out.append((3, f"WORDS: a broken phrase{' near ' + repr(h['phrase']) if h.get('phrase') else ''}: speech recognition hears \"{h['heard']}\" ({h['off']:.0%} of the letters differ from the text)"))
     elif h and h["off"] > 0: out.append((.6, f"WORDS?: speech recognition hears \"{h['heard']}\" (a small difference: a word said unclearly, or its spelling)"))
     if h and h["extra"] > .35: out.append((.8, f"EXTRA: {h['extra']} s of sound before the first or after the last word (a scrap of the sample or a tail)"))
     v = c.get("voice")
@@ -79,7 +79,7 @@ def listen(V, lines, n=4):  # the n best versions of every line are measured as 
     from multiprocessing import get_context
     F = [(v, k) for k, c in V.items() for v in sorted(c, key=lambda q: -q["score"])[:n]]
     with get_context("fork").Pool(3) as p: R = p.starmap(one, [(Path(v["file"]), lines[k]) for v, k in F], 2)
-    for (v, _), r in zip(F, R): w = r["wrong"]; v.update(heard_wrong=w, score=round(v["score"] * (.75 if any(q.startswith("STRESS") for q in w) else 1) * (.8 if any(q.startswith(("TEMPO", "HOLE", "WORDS", "could")) for q in w) else 1), 3))
+    for (v, _), r in zip(F, R): w = r["wrong"]; v.update(heard_wrong=w, score=round(v["score"] * (.75 if any(q.startswith("STRESS") for q in w) else 1) * (.8 if any(q.startswith(("TEMPO", "HOLE", "could")) for q in w) else 1) * (.5 if any(q.startswith("WORDS:") for q in w) else 1), 3))
     for (v, _), r in zip(F, R): v["voice_like"] = ((r.get("clip") or {}).get("voice") or {}).get("like")
     for c in V.values():  # the same actor: a version clearly less like him than the best of the line pays for it
         top = max([v["voice_like"] for v in c if v.get("voice_like") is not None], default=None)

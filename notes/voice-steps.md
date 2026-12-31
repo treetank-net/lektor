@@ -14,7 +14,7 @@ Asked by the owner after `listen/podobienstwo`: the steps of the likeness knob w
 - `half` (.5 and .5 semitone) = .39, `low` (1 and 1) = .77: both UNDER the threshold.
 - Measured (`bench/moved_heard.py`), and the generator does not carry the pitch of the sample over: at `low` the pitch of the recordings moved by -2.0 (Harry), -.3 (Ben), -.1 (Tom) semitones instead of -1, -1, +1; the formants did move about as much as in the samples (-.7 of -.8, -.4 of -.5, +.7 of +.4; a rough measure which reads less than the true 1).
 
-## Moving the finished recording instead of the sample (`bench/moved_after.py`, six lines, two a man, 21:25)
+## Moving the finished recording instead of the sample (`bench/moved_after.py`, six lines, two a man, 21:20)
 
 Steps: pitch 1 + formants .5 semitone (.59 of the threshold), pitch 2 + formants 1 (1.18: over it). Each man always one way (Harry, Ben down, Tom up).
 

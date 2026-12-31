@@ -144,3 +144,8 @@ Authors' moral rights in Poland have no time limit (art. 16 and 78 should be rea
 2. Watch the scene: who speaks, any music, any other voice.
 3. Cut from the 2011 copy of The Pay-Off, not from the Blu-ray copies.
 4. Do not publish the downloaded SRT; make your own transcript.
+
+## The Pay-Off: opening titles read, scene seen (2026-12-31 21:40)
+
+Titles of the archive.org copy: by Samuel Shipman and John Hymer; directed by Lowell Sherman; screen play by Jane Murfin; pictorial director Lynn Shores; photographed by J. Roy Hunt; recording Bailey Fesler. **No composer and no separate author of dialogue is named**, as hoped. The page carries the Public Domain Mark. (C & C Television Corp. presents: a television print.)
+Scene 25:33-26:51 (`clips/payoff-1930/love.mp4`): one still shot of two men, the old servant standing, the boss in a chair; no cut, faces partly from the side, no music heard of by speech recognition (not listened to by a person). At about 27:40 it ends and a dance hall with music begins: do not go that far.

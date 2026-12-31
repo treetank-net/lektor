@@ -416,3 +416,7 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 
 - 2026-12-31 10:50 **The owner chose D, F and H for further research** and asked for the very samples beside every line (now `sample_page.py` with REFS). Page `listen/ben-ciche`: three lines he had not heard (0006, 0011, 0042), quiet and low. Report: D 83/94 Hz, F 96/86, H 129/126 (median of 3 lines); too fast in 15 of 18 clips.
   **The accent in "trzech"**: espeak gives X-Voice tʃˈɛx, the same as "Czech", and tʃ is also English "church". `xvoice_run.py` takes now `ipa` = {word: how to say it}. Test `lektor-trz`: t+ʃ (D, F, H) and t+ʂ (D), same seeds -> `listen/ben-trzech`.
+
+- 2026-12-31 11:05 **Speech recognition is in the clip report** (the owner's order; `bench/heard.py`: WORDS, EXTRA, unclear words). It confirmed his ear: H breaks "Na górze lepiej" in both takes; F swallows "Łatwo" in line 0003 in both takes. It can repair small words by sense, so it is a net for broken clips, not proof.
+  Correction: the first fix of "trzech" changed nothing (X-Voice already got t|ʃ; the clips are identical). Only t|ʂ differs -> `listen/ben-trzech`, D only, two takes. The espeak theory is therefore NOT confirmed.
+  Line 11 translated more fully (old script kept as `script-before-line11.json`). Running `lektor-reg4` until 18:00: J = as I but the original last (amount or end of the sample?), the new line 11, then four more takes of D, F, H on all eight lines.

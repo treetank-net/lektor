@@ -1,5 +1,6 @@
 """What a clip SOUNDS like, in plain words, beside the actor's own line: tempo, where the stress falls, melody, pauses, ending, way of speaking, and what is wrong. For whoever chooses clips or builds a page: an LLM or a person who cannot hear (the owner, 2026-12-30 14:21: if you with all my remarks missed the tempo, how is another LLM to look for it).
 Usage (venv/od, from bench/): clip_report.py set BENCH OUT.json PART OF FILE=LINE[+LINE..] ... | takes BENCH PART OF -> $DIRECT/clips-PART.json (every take of the script's recordings) | again BENCH CLIPS_DIR = judge once more without measuring | page BENCH CLIPS_DIR = the check every listening page of a scene must pass: NNNN.wav against the lines, worst first
+`heard` = what speech recognition hears without being told the text (heard.py).
 Text: with SCRIPT= the script's own, else scene_full.T. RULE: nobody puts a clip before the owner without having read its report.
 Numbers: tempo in syllables a second (Polish ones for ours, English for the actor) and seconds from first to last sound. `stress` = the word which stands out by height, length and loudness (detect.describe; it named the owner's wanted word in most but not all golden clips, so a hint). The limits (1.25 x too fast or slow, under 5 st where the actor moves over more than 7; the actor's range is read through music and often comes out too big) are set by hand."""
 import json, os, re, sys
@@ -44,6 +45,9 @@ def compare(c, a, want=(), syllables=9):  # -> list of plain sentences, the wors
     if a["range"] and syllables > 3 and a["range"] > 7 and c["range"] < 5: out.append((.3, f"FLAT? moves over {c['range']} st, the actor over {a['range']} (weak hint: the owner liked two clips marked so)"))
     if a["pauses"] and not c["pauses"] and a["seconds"] > 1.5: out.append((.5, "PAUSES: the actor pauses after " + ", ".join(f"\"{w}\" ({p} s)" for w, p in a["pauses"]) + ", ours does not"))
     if a["end"] is not None and abs(c["end"]) > 2 and abs(a["end"]) > 2 and a["end"] * c["end"] < 0: out.append((.4, f"ENDING: goes {'up' if c['end'] > 0 else 'down'}, the actor's {'up' if a['end'] > 0 else 'down'} (may be right in Polish)"))
+    h = c.get("words")
+    if h and h["off"] > .12: out.append((3 if h["off"] > .3 else 1.6, f"WORDS: speech recognition hears \"{h['heard']}\" ({h['off']:.0%} of the letters differ from the text)"))
+    if h and h["extra"] > .35: out.append((.8, f"EXTRA: {h['extra']} s of sound before the first or after the last word (a scrap of the sample or a tail)"))
     v = c.get("voice")
     low = .07 if c.get("cleaned") else 0.  # Sidon lowers the number (ours by .04-.07, the real actor by .13) without making it somebody else
     if v and v["like"] < .38 - low: far = v["like"] < .24 - low; out.append((1.5 if far and c["seconds"] >= 1.2 else .5, f"VOICE{'' if far else '?'}: {'sounds like somebody else' if far else 'doubtful, between the actor and somebody else'}, likeness {v['like']} (himself .56-.65, another man .19-.23{', short clip: unsure' if c['seconds'] < 1.2 else ''})"))
@@ -65,6 +69,8 @@ def one(f, ks):
     c["cleaned"] = "pick-" in str(f) or "/clean/" in str(f)
     try: c["voice"] = like(B, S.get(ks[0], {}).get("who") or T[ks[0]][1], f)
     except Exception as e: c["voice"] = None; print("voice not compared:", repr(e)[:80])
+    try: from heard import heard; c["words"] = heard(f, text)
+    except Exception as e: c["words"] = None; print("words not checked:", repr(e)[:80])
     w, n = compare(c, a, want, syl(text)); return dict(file=str(f), lines=ks, text=text, wanted_stress=want, clip=c, actor=a, wrong=w, weight=n)
 
 
@@ -72,7 +78,7 @@ def listen(V, lines, n=4):  # the n best versions of every line are measured as 
     from multiprocessing import get_context
     F = [(v, k) for k, c in V.items() for v in sorted(c, key=lambda q: -q["score"])[:n]]
     with get_context("fork").Pool(3) as p: R = p.starmap(one, [(Path(v["file"]), lines[k]) for v, k in F], 2)
-    for (v, _), r in zip(F, R): w = r["wrong"]; v.update(heard_wrong=w, score=round(v["score"] * (.75 if any(q.startswith("STRESS") for q in w) else 1) * (.8 if any(q.startswith(("TEMPO", "HOLE", "could")) for q in w) else 1), 3))
+    for (v, _), r in zip(F, R): w = r["wrong"]; v.update(heard_wrong=w, score=round(v["score"] * (.75 if any(q.startswith("STRESS") for q in w) else 1) * (.8 if any(q.startswith(("TEMPO", "HOLE", "WORDS", "could")) for q in w) else 1), 3))
     for (v, _), r in zip(F, R): v["voice_like"] = ((r.get("clip") or {}).get("voice") or {}).get("like")
     for c in V.values():  # the same actor: a version clearly less like him than the best of the line pays for it
         top = max([v["voice_like"] for v in c if v.get("voice_like") is not None], default=None)
@@ -85,7 +91,7 @@ def listen(V, lines, n=4):  # the n best versions of every line are measured as 
 
 def say(r):  # one clip in a few lines, for a prompt or a terminal
     if "clip" not in r: return f"{'+'.join(r['lines'])} {r['text']}: {r['wrong'][0]}"
-    c, a = r["clip"], r["actor"]; return f"{'+'.join(r['lines'])} \"{r['text']}\"\n   ours : {c['seconds']} s, {c['tempo']} syl/s, stands out: {', '.join(c['stress'])}" + (f" (wanted: {', '.join(r['wanted_stress'])})" if r["wanted_stress"] else "") + f", moves over {c['range']} st, ends {c['end']:+} st, pauses {c['pauses']}, voice like the actor's {(c.get('voice') or {}).get('like')} at {(c.get('voice') or {}).get('hz')} Hz | {c['melody']}\n   actor: {a['seconds']} s, {a['tempo']} syl/s, stands out: {', '.join(a['stress'])}, drawn out: {a['longest'] or '-'}, moves over {a['range']} st, ends {a['end']}, pauses {a['pauses']}, {'; '.join(a['way']) or 'usual voice'}\n   " + ("WRONG? " + " | ".join(r["wrong"]) if r["wrong"] else "nothing stands out")
+    c, a = r["clip"], r["actor"]; return f"{'+'.join(r['lines'])} \"{r['text']}\"\n   ours : {c['seconds']} s, {c['tempo']} syl/s, stands out: {', '.join(c['stress'])}" + (f" (wanted: {', '.join(r['wanted_stress'])})" if r["wanted_stress"] else "") + f", moves over {c['range']} st, ends {c['end']:+} st, pauses {c['pauses']}, voice like the actor's {(c.get('voice') or {}).get('like')} at {(c.get('voice') or {}).get('hz')} Hz | {c['melody']}" + (f"\n   heard: {c['words']['heard']}" + (f" (unclear: {', '.join(c['words']['unclear'])})" if c["words"]["unclear"] else "") if c.get("words") else "") + f"\n   actor: {a['seconds']} s, {a['tempo']} syl/s, stands out: {', '.join(a['stress'])}, drawn out: {a['longest'] or '-'}, moves over {a['range']} st, ends {a['end']}, pauses {a['pauses']}, {'; '.join(a['way']) or 'usual voice'}\n   " + ("WRONG? " + " | ".join(r["wrong"]) if r["wrong"] else "nothing stands out")
 
 
 def main(do, A):

@@ -12,6 +12,7 @@ The numbers (checked by voice_same_check.py on 88 clips of Ben, Harry and Tom):
   one voice    mean cosine over pairs of different lines (voice_same.py), higher = steadier. Another draw moves it by .01 at most; a line of another man was told apart in every case. Two levels may be compared on the SAME lines only; under 5 lines it is a hint. It falls when a line is much higher or lower than the rest (r -.45), so a flat reading would win: read it with the next one
   height       middle distance of our median pitch from the actor's in the same line, semitones, lower = better; kept = how much of his rises and falls between lines is left (1 = all, 0 = every line at one height). Warns under .35: the owner rejected ways with -.05 to .3 and called Tom with .37 perfect; one actor each, so a rough limit
   himself      the mean of our clips against the mean of his film lines (both after Sidon): Ben .48-.56 by every way (voice_match_check.py), other men of the film .18-.19. Says only WHOSE voice it is; English against Polish, so its fine steps mean nothing
+  apart        [his lines among themselves, against the nearest other character]: the DISTANCE of the two tells whether he can be told apart; read it beside the same distance in the film, because one generator lifts all the numbers
   pairs        [our two voices, the two actors in the film]: warns only when ours grew more alike. Harry and Tom .54 against .61: the owner cannot tell them apart in English either
   words        lines in which speech recognition hears the text (heard.py)"""
 import json, os, sys
@@ -81,6 +82,17 @@ def margin(q):  # 1.96 x jackknife error over the lines
     K = list(q); M = np.array([[a @ b for b in q.values()] for a in q.values()]); n = len(K); full = lambda m: float(M[np.ix_(m, m)][~np.eye(len(m), dtype=bool)].mean()); a = np.array([full([i for i in range(n) if i != j]) for j in range(n)]); return full(list(range(n))), 1.96 * float(np.sqrt((n - 1) / n * ((a - a.mean()) ** 2).sum()))
 
 
+def apart(X):  # X = [(who, line, vector)] -> {who: [likeness of his lines to each other, to the nearest other character, who that is]}, and the lines nearer to somebody else
+    W = sorted({w for w, _, _ in X}); R, lost = {}, []
+    for a in W:
+        m = {b: float(np.mean(q)) for b in W if (q := [x @ y for w, i, x in X if w == a for v, j, y in X if v == b and i != j])}; o = max((b for b in m if b != a), key=m.get, default=None)
+        if a in m and o: R[a] = [round(m[a], 2), round(m[o], 2), o]
+    for w, i, x in X:
+        s = {b: float(x @ unit(np.mean(q, 0))) for b in W if len(q := [y for v, j, y in X if v == b and j != i]) > 1}
+        if w in s and max(s, key=s.get) != w: lost.append(i)
+    return R, lost
+
+
 def table(F, clips):  # F = film(); clips = {k: dict(file, off?, heard?)} -> per speaker, per line
     from voice_like import embed, hz
     R = {}; Q = {k: dict(v=embed(*sf.read(c["file"], dtype="float32")), hz=hz(c["file"]), **c) for k, c in clips.items()}
@@ -95,6 +107,10 @@ def table(F, clips):  # F = film(); clips = {k: dict(file, off?, heard?)} -> per
         r["height"], r["kept"] = heights([q["hz"] for q in L.values()], [F.get(k, {}).get("hz") for k in L]); W = [q["off"] <= .12 for q in L.values() if q.get("off") is not None]; r["words"] = f"{sum(W)}/{len(W)}" if W else None
         r["each"] = {k: dict(one=round(float(q["v"] @ unit(np.mean([p["v"] for j, p in L.items() if j != k], 0))), 2) if len(L) > 2 else None, hz=q["hz"] and round(q["hz"]), actor=(h := F.get(k, {}).get("hz")) and round(h), higher=round(st(q["hz"], h), 1) if h and q["hz"] else None, heard=q.get("heard")) for k, q in L.items()}
         r["warn"] = [t for t, bad in ((f"the voice wanders between lines ({r.get('one_voice')})", r.get("one_voice", 1) < ONE), (f"perhaps not his voice: {r['himself']}, nearest other actor {r['other']}", r["himself"] is not None and (r["himself"] < HIM or (r["other"] or 0) > r["himself"] - .1)), (f"flattened: only {r['kept']} of the actor's rises between lines is left, 'one voice' is then too good", r["kept"] is not None and r["kept"] < .35), *((f"sounds more like {o} ({a}) than the two actors do in the film ({b})", a > b + .1 and a > .4) for o, (a, b) in r["pairs"].items()), ("too few lines to trust 'one voice'", not r["sure"])) if bad]; R[w] = r
+    ours, lost = apart([(q["who"], k, q["v"]) for k, q in Q.items()]); real, _ = apart([(f["who"], k, np.array(f["v"])) for k, f in F.items()])
+    for w, r in R.items():
+        r["apart"], r["apart_film"], r["lost"] = ours.get(w), real.get(w), [k for k in lost if Q[k]["who"] == w]
+        if r["lost"]: r["warn"].append("nearer to another character than to himself: lines " + ", ".join(map(str, r["lost"])))
     return R
 
 
@@ -102,7 +118,7 @@ def say(R, names={}):
     o = [f"{'who':22}{'one voice':>14}{'himself (other)':>18}{'height off':>12}{'kept':>7}{'words':>8}{'lines':>7}"]
     for w, r in R.items():
         o.append(f"{names.get(w, w)[:21]:22}{(str(r['one_voice']) + ' ±' + str(r['margin'])) if 'one_voice' in r else '-':>14}{f'{r['himself']} ({r['other']})':>18}{f'{r['height']} st':>12}{str(r['kept'] if r['kept'] is not None else '-'):>7}{r['words'] or '-':>8}{r['lines']:>7}"); o += ["   ! " + x for x in r["warn"]]
-        weak = sorted((k for k, e in r["each"].items() if e["one"] is not None), key=lambda k: r["each"][k]["one"])[:3]; far = [k for k, e in r["each"].items() if e["higher"] is not None and abs(e["higher"]) > 4]; weak and o.append("   least like his other lines: " + ", ".join(f"{k} ({r['each'][k]['one']})" for k in weak) + (" | height off by over 4 st: " + ", ".join(f"{k} ({r['each'][k]['higher']:+})" for k in far) if far else ""))
+        weak = sorted((k for k, e in r["each"].items() if e["one"] is not None), key=lambda k: r["each"][k]["one"])[:3]; far = [k for k, e in r["each"].items() if e["higher"] is not None and abs(e["higher"]) > 4]; r.get("apart") and o.append(f"   his lines among themselves {r['apart'][0]}, against {names.get(r['apart'][2], r['apart'][2])} {r['apart'][1]}" + (f" | in the film {r['apart_film'][0]} and {r['apart_film'][1]}" if r.get("apart_film") else "")); weak and o.append("   least like his other lines: " + ", ".join(f"{k} ({r['each'][k]['one']})" for k in weak) + (" | height off by over 4 st: " + ", ".join(f"{k} ({r['each'][k]['higher']:+})" for k in far) if far else ""))
     return "\n".join(o + ["one voice, himself, kept: higher is better; height off: lower. How far each may be trusted: bench/voice_match.py"])
 
 

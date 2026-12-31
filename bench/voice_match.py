@@ -17,6 +17,7 @@ import json, os, sys
 from pathlib import Path
 import numpy as np, soundfile as sf
 LEVELS = dict(fast=0, balanced=8, high=16)  # seconds of the constant part, at most
+STEPS = dict(fast=16, balanced=16, high=32)  # steps of X-Voice: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
 HIM, ONE = .4, .4  # under HIM: perhaps somebody else's voice; under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)
 st = lambda a, b: 12 * float(np.log2(a / b)); unit = lambda m: m / np.linalg.norm(m); load = lambda f: json.load(open(f)) if Path(f).exists() else {}
 

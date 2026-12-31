@@ -205,8 +205,8 @@ Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed
 
 | level | sample given to X-Voice (all cleaned by Sidon, the film line always last) | time of one take, GTX 970 with its heat pauses | what it gives |
 |---|---|---|---|
-| `fast` | the film line itself | 0.4-1.5 min | closest to the single line, the voice wanders between lines |
-| `balanced` | a low and a middle line of the actor + the film line | 1-2 min | steadier voice, height still followed |
+| `fast` | the film line itself | 0.4-1.5 min at 32 steps, 0.35-0.75 at the 16 it uses | closest to the single line, the voice wanders between lines |
+| `balanced` | a low and a middle line of the actor + the film line | 1-2 min at 32 steps, 0.9-1.25 at the 16 it uses | steadier voice, height still followed |
 | `high` | the same + more calm lines, up to 16 s + the film line | about 3.5 min | on four lines as steady as balanced or a little better; not yet proven to be worth its time |
 | `off` | one constant sample, then a voice changer | | the older way; the voice changer brought an English accent |
 

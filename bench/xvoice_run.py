@@ -76,6 +76,11 @@ plain_tok, now = U.get_ipa_tokenizer_cache("ipa_v6", True), {}
 def tok(lang):  # item field stress = [words], how = low | none | long: the generator reads stress marks (espeak writes a full one on nearly every word), so the ordered words keep theirs and the others lose it BEFORE anything is said
     from ipa_stress import mark
     T = plain_tok(lang)
+    if now.get("ipa") and lang == "pl":  # item field ipa = {word as espeak writes it, without marks: how to say it}: espeak writes "trzech" like "Czech"
+        from ipa_stress import bare
+        plain, seen = T, now["ipa"]
+        def T(text, **k):
+            r = " ".join(seen.get(bare(w), w) for w in plain(text, **k).split(" ")); print("ipa:", r, flush=True); return r
     return T if lang != "pl" or not now.get("stress") else lambda text, **k: mark(T(text, **k), [T([w]) for w in now["stress"]], now.get("how") or "none")
 
 
@@ -111,7 +116,7 @@ for it in json.load(open(src / "manifest.json"))["items"]:
     rl = it.get("ref_lang", "en")
     n = sf.info(str(src / it["ref"])).duration
     now.update(sketch=torch.tensor(sf.read(str(src / it["sketch"]), dtype="float32")[0]) if it.get("sketch") else None,
-               ref=torch.tensor(sf.read(str(src / it["ref"]), dtype="float32")[0]), keep=it.get("keep"), stress=it.get("stress"), how=it.get("how"))
+               ref=torch.tensor(sf.read(str(src / it["ref"]), dtype="float32")[0]), keep=it.get("keep"), stress=it.get("stress"), ipa=it.get("ipa"), how=it.get("how"))
     t = time.time()
     for again in range(3):  # a silent take is redone at once with another seed and more time (too little time gives silence: "Nie." at 1.2 s, found 2026-12-30)
         torch.manual_seed(it["seed"] + 100 * again)

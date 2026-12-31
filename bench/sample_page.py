@@ -6,7 +6,7 @@ import html, json, os, subprocess, sys
 from pathlib import Path
 _a = sys.argv[:]; P, D, O = (Path(x).expanduser() for x in _a[1:4]); TITLE = _a[4]; V = [x.split("=", 2) for x in _a[5:]]; O.mkdir(parents=True, exist_ok=True); sys.argv = ["x", "x", str(P)]
 import numpy as np, clip_report as C
-S = json.load(open(P / "learn/script/script.json"))["lines"]; K = sorted({f.name[:4] for f in D.glob("[0-9]*-*.wav")}); M = {i["out"][:4]: i["text"] for i in json.load(open(P / "out/run_in/manifest.json"))["items"]}
+S = json.load(open(P / "learn/script/script.json"))["lines"]; K = sorted({f.name[:4] for f in D.glob("[0-9]*-*.wav")}); M = {i["out"][:4]: i["text"] for i in json.load(open(P / "out/run_in/manifest.json"))["items"]}; M.update(json.load(open(Path(os.environ["TEXTS"]).expanduser())) if os.environ.get("TEXTS") else {})  # TEXTS = newer texts than those of the first run
 def lines(k):  # which lines of the scene one take speaks: as many as its text covers
     n, o = int(k), []; t = ""
     while t.strip() != M[k].strip() and str(n) in C.T: o.append(str(n)); t += " " + C.T[str(n)][5]; n += 1; t = t.strip()

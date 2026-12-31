@@ -5,7 +5,11 @@ import json, re, sys
 from pathlib import Path
 import numpy as np, soundfile as sf
 M = []
-norm = lambda s: re.sub(r"[^\wąćęłńóśźż]", "", s.lower())
+def norm(s):  # by sound, not spelling: "na górze" = "nagóże"; trz stays apart from cz ("Czech" for "trzech" is a real mistake)
+    s = re.sub(r"[^\wąćęłńóśźż]", "", s.lower())
+    for x, y in (("rz", "ż"), ("ch", "h"), ("ó", "u")): s = s.replace(x, y)
+    return re.sub("ę$", "e", s)
+
 
 
 def dist(a, b):

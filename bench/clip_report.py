@@ -47,6 +47,7 @@ def compare(c, a, want=(), syllables=9):  # -> list of plain sentences, the wors
     if a["end"] is not None and abs(c["end"]) > 2 and abs(a["end"]) > 2 and a["end"] * c["end"] < 0: out.append((.4, f"ENDING: goes {'up' if c['end'] > 0 else 'down'}, the actor's {'up' if a['end'] > 0 else 'down'} (may be right in Polish)"))
     h = c.get("words")
     if h and h["off"] > .12: out.append((3 if h["off"] > .3 else 1.6, f"WORDS: speech recognition hears \"{h['heard']}\" ({h['off']:.0%} of the letters differ from the text)"))
+    elif h and h["off"] > 0: out.append((.6, f"WORDS?: speech recognition hears \"{h['heard']}\" (a small difference: a word said unclearly, or its spelling)"))
     if h and h["extra"] > .35: out.append((.8, f"EXTRA: {h['extra']} s of sound before the first or after the last word (a scrap of the sample or a tail)"))
     v = c.get("voice")
     low = .07 if c.get("cleaned") else 0.  # Sidon lowers the number (ours by .04-.07, the real actor by .13) without making it somebody else

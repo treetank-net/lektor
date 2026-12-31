@@ -420,3 +420,7 @@ accented; context padding implemented (bench/context_pad.py), effect for the own
 - 2026-12-31 11:05 **Speech recognition is in the clip report** (the owner's order; `bench/heard.py`: WORDS, EXTRA, unclear words). It confirmed his ear: H breaks "Na górze lepiej" in both takes; F swallows "Łatwo" in line 0003 in both takes. It can repair small words by sense, so it is a net for broken clips, not proof.
   Correction: the first fix of "trzech" changed nothing (X-Voice already got t|ʃ; the clips are identical). Only t|ʂ differs -> `listen/ben-trzech`, D only, two takes. The espeak theory is therefore NOT confirmed.
   Line 11 translated more fully (old script kept as `script-before-line11.json`). Running `lektor-reg4` until 18:00: J = as I but the original last (amount or end of the sample?), the new line 11, then four more takes of D, F, H on all eight lines.
+
+- 2026-12-31 11:15 **The end of the sample, not its amount, sets the tone**: J (the recordings of I, the original last) speaks at 172/167 and 164 Hz where I spoke at 112/113 and 96/119 (D 178/163, 159/172; the actor 183, 172). The owner is glad of J; his ear has not heard it yet.
+  Speech recognition on the night's 84 clips, by sound: see `out/reg/clean/heard.json`. It hears "Czech" for "trzech" in E, F, G, H and I takes, "w sześciu" where he heard it too. Compared by sound now (na górze = nagóże).
+  Queue on jmpc: `trz2` five other spellings of trzech (D), `trz3` a real Pole through X-Voice with trz words (does X-Voice know trz at all, his question), then `reg4` until 18:00.

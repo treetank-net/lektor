@@ -1,6 +1,6 @@
 """X-Voice (Polish text spoken directly in the actor's cloned voice, no voice conversion) from a manifest, on jmpc.
 (venv/xv) xvoice_run.py IN_DIR OUT_DIR
-IN_DIR/manifest.json: {"items": [{ref, ref_text, ref_lang, text, dur (s, speech length or null), seed, out, cfg?, cfg2?}]}  cfg = pull towards the sample, cfg2 = towards the text, steps (32), post (true) = its limiter on loud high tones, sketch + keep = say it anew from a rough clip (24 kHz, starts where the speech starts): the work starts at time keep (0-1) from noise mixed with the sketch, so melody and timing come from it and the fine detail from the model
+IN_DIR/manifest.json: {"items": [{ref, ref_text, ref_lang, text, dur (s, speech length or null), seed, out, cfg?, cfg2?}]}  cfg = pull towards the sample, cfg2 = towards the text, steps (32), layered (true) = three passes a step, false = two and one pull, cfg; post (true) = its limiter on loud high tones, sketch + keep = say it anew from a rough clip (24 kHz, starts where the speech starts): the work starts at time keep (0-1) from noise mixed with the sketch, so melody and timing come from it and the fine detail from the model
 Libraries used only for training or for Asian languages are replaced with stubs. espeak-ng is a private build of the
 commit X-Voice pins (ext/espeak); its own prepare_ipa.sh is not used: it needs root and deletes the system copy."""
 import json, os, sys, time, types
@@ -127,7 +127,7 @@ for it in json.load(open(src / "manifest.json"))["items"]:
         torch.manual_seed(it["seed"] + 100 * again)
         w, sr, _ = U.infer_xvoice_process(
             str(src / it["ref"]), it["ref_text"].strip() + " ", [it["text"]], rl, [[("pl", it["text"])]], "ipa_v6", tok,
-            model, voc, ids, nfe_step_value=it.get("steps", 32), cfg_strength_value=it.get("cfg", 3.0), layered=True, cfg_strength2_value=it.get("cfg2", 4.0),
+            model, voc, ids, nfe_step_value=it.get("steps", 32), cfg_strength_value=it.get("cfg", 3.0), layered=it.get("layered", True), cfg_strength2_value=it.get("cfg2", 4.0),
             fix_duration_value=n + it["dur"] * (1 + .3 * again) if it.get("dur") else None, post_processing=it.get("post", True), device_name=dev)
         w = w[0] if isinstance(w, list) else w
         if abs(w).max() > .02: break

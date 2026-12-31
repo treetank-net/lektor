@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+_trash/
+*.wav
+*.mp3
+*.mp4
+*.mkv

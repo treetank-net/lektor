@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """lektor: film + subtitles -> the film dubbed in Polish with the actors' own voices.
 
-  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample fast|balanced|high]
+  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample fastest|fast|balanced|high]
   lektor run PROJECT [--until STAGE] [--again STAGE]     go on where it stopped; --again = this stage and all after it anew
   lektor status PROJECT                                  what is done, what is weak
   lektor match PROJECT [full|half|low] [--sample LEVEL]  how well the voices are matched, per actor and line; with a setting: change it (`run` then moves the finished recordings, nothing is recorded again; another --sample records everything again, the old ones go to PROJECT/old). full = the actor as he is; half, low = moved off him by 1 and 2 semitones, less where the voice would sound too high
-                                                         --sample: fast = the line itself; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
+                                                         --sample: fastest = the line itself, 4 times less work than high: words whole, but a slightly metallic gleam now and then; fast = the line itself, nearly without it; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
   lektor apart PROJECT [WHO=SEMITONES ... | off]         two characters too alike: move their voices, e.g. Harry=-1 Tom=1; 1 up or 2 down at most, the same in all lines of a character; off unless asked for
 
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
@@ -20,7 +20,7 @@ Without --subs the program writes the transcript itself. Stages: separate read l
 Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name, "gpu_dir": .., "cores": "8-11"}"""
 import argparse, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
-LEVELS = ("off", "fast", "balanced", "high"); LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
+LEVELS = ("off", "fastest", "fast", "balanced", "high"); LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
 CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="jmpc", gpu_dir=".cache/lektor-bench", cores="8-11") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
 
 

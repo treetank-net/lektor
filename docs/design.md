@@ -251,6 +251,7 @@ On the whole scene (`bench/like_scene.py`, 27 recordings of three men, one take 
 
 | level | sample given to X-Voice (all cleaned by Sidon, the film line always last) | time of one take, GTX 970 with its heat pauses | what it gives |
 |---|---|---|---|
+| `fastest` | the film line itself; 7 steps of 2 passes | 4 times less than 16 steps of 3 passes, same sample (15 s against 64) | words whole on four lines; **known fault: a slightly metallic gleam now and then** (the owner heard it in one of three lines) and the wandering voice of `fast` |
 | `fast` | the film line itself | 0.4-1.5 min at 32 steps, 0.35-0.75 at 16; it uses 7, about 2.6 times less | closest to the single line, the voice wanders between lines |
 | `balanced` | a low and a middle line of the actor + the film line | 1-2 min at 32 steps, 0.9-1.25 at 16; it uses 10, about 1.7 times less | steadier voice, height still followed |
 | `high` | the same + more calm lines, up to 16 s + the film line | about 3.5 min at 32 steps, 1.3-4 at the 16 it uses | on four lines as steady as balanced or a little better; not yet proven to be worth its time |

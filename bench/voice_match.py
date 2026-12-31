@@ -3,9 +3,16 @@ Every sample is cut from the film, cleaned by Sidon, brought to one loudness, an
   fast      the film line alone (way D)                                       closest to each line, the voice wanders most
   balanced  a low and a middle line of his, then the film line (way F)       steadier
   high      low, middle, more calm lines up to 16 s, then the film line (J)  dearest; as steady as balanced or a little better (4 lines only)
+Those three say HOW MUCH sample there is (time against steadiness). How ALIKE the voice is to the actor is steered by what the sample is made of (env LIKE, the program's --voice-match; second_repeat.py, 2026-12-31, six lines of three men, likeness .45 / .42 / .37):
+  full  only the actor's film lines, the line itself last (the three ways above)
+  half  the actor's film lines, then ONE other Polish line of the same character, ours: X-Voice goes on in Polish
+  low   only Polish lines of ours
+The Polish lines are the character's bank: two or three clear lines spoken first the full way and kept only if every word is heard. A sample never holds the sentence which is to be spoken: with it at the end of a longer sample the generator lost words in 7 of 24 takes, without it in 0 of 24.
 Usage (venv/od, from bench/, SCRIPT DIRECT NIGHT set as for the other steps):
 voice_match.py cut PROJECT              -> out/match/raw/NNNN.wav, every recording of the script as the actor said it (for Sidon -> out/match/clean_film)
 voice_match.py plan PROJECT LEVEL       -> which lines make the constant part of every speaker (script_goals.py manifest calls samples())
+voice_match.py bank PROJECT             -> out/bank_in: the bank lines of every speaker, taken from the full way's out/run_in (spoken to out/bank_raw, Sidon -> out/bank_clean)
+voice_match.py bankcheck PROJECT        -> out/match/bank.json: the clearest take of each
 voice_match.py measure PROJECT [LEVEL]  -> learn/run/match.json + a table: the chosen clips, per speaker and line
 voice_match.py takes PROJECT            -> learn/run/match-takes.json: every take against the takes of his OTHER lines, and its height against the actor's; the choice of takes reads it
 Likeness to the actor (`himself`) is what the levels aim at (the owner, 2026-12-31 13:58). But where a sample spoils the recording (a mumbled film line, lost words) it has to be repaired, and the repaired voice may move off the actor, as long as it stays one voice and apart from the other characters.
@@ -60,12 +67,40 @@ def base(F, who, most):  # the lines of the constant part: low, middle, then his
     return out
 
 
+def bank(B, G, row):  # which lines of ours are spoken first: clear, typical, low and middle and one more
+    F = film(B, G, row); I = B / "out/run_in"; O = B / "out/bank_in"; (O / "ref").mkdir(parents=True, exist_ok=True); M = {i["out"]: i for i in load(I / "manifest.json")["items"]}; items = []
+    for w in dict.fromkeys(q["who"] for q in F.values()):
+        for k in base(F, w, 16)[:4]:
+            for n in (0, 1): i = M[f"{k:04d}-0.wav"]; items.append(dict(i, seed=9000 + n, out=f"{k:04d}-{n}.wav")); (O / i["ref"]).write_bytes((I / i["ref"]).read_bytes())
+    items.sort(key=lambda i: i["seed"]); (O / "manifest.json").write_text(json.dumps(dict(items=items), ensure_ascii=False)); print(len(items), "takes for the bank of Polish lines")
+
+
+def bankcheck(B, G, row):
+    from heard import heard; from voice_like import embed, hz
+    F = film(B, G, row); T = {i["out"]: i["text"] for i in load(B / "out/bank_in/manifest.json")["items"]}; best = {}
+    for n, t in T.items():
+        f = B / "out/bank_clean" / n; k = int(n[:4])
+        if not f.exists(): continue
+        h = heard(f, t); x, r = sf.read(f, dtype="float32"); like = float(unit(np.array(embed(x, r))) @ unit(np.mean([q["v"] for j, q in F.items() if q["who"] == F[k]["who"] and j != k], 0))); q = dict(k=k, who=F[k]["who"], text=t, file=str(f), off=h["off"], heard=h["heard"], hz=hz(f), s=round(len(x) / r, 2), like=round(like, 3))
+        if q["hz"] and q["off"] <= .05 and (k not in best or like > best[k]["like"]): best[k] = q  # not one lost word: every line made from it would inherit the fault (the owner, 2026-12-31)
+    (B / "out/match/bank.json").write_text(json.dumps(list(best.values()), ensure_ascii=False, indent=1)); print("bank of Polish lines:", {w: [f"{q['k']} ({q['hz']:.0f} Hz, {q['s']} s)" for q in best.values() if q["who"] == w] for w in dict.fromkeys(q["who"] for q in F.values())})
+
+
 def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; the original line last
     F = film(B, G, row); en = lambda k: " ".join(row[j][4] for j in G[k]); X = {k: sf.read(B / f"out/match/clean_film/{k:04d}.wav", dtype="float32") for k in F}; rms = lambda x: np.sqrt(np.mean(x[abs(x) > .02 * abs(x).max()] ** 2)) + 1e-9; out = {}; (I / "ref").mkdir(parents=True, exist_ok=True)
     who = {row[ks[0]][1] for ks in G.values()}; C = {w: base(F, w, LEVELS[level]) for w in who}; short = {w: base(F, w, LEVELS["balanced"]) for w in who}
     ask, lent = set(load(B / "borrow.json") or []), {}
+    like = os.environ.get("LIKE", "full"); lang = load(B / "project.json").get("lang") or "en"; K = {} if like == "full" else {q["k"]: q for q in load(B / "out/match/bank.json") or []}; pl = {k: sf.read(q["file"], dtype="float32") for k, q in K.items()}; far = set()
     for k, ks in G.items():
         w = row[ks[0]][1]; c = C[w]; end = k
+        ours = sorted((j for j, q in K.items() if q["who"] == w and j != k), key=lambda j: abs(np.log2(K[j]["hz"] / ((F.get(k) or {}).get("hz") or K[j]["hz"]))))  # the nearest to the actor's height in this line goes last: the end of the sample gives height and feeling
+        if like != "full" and ours:
+            last = ours[k in ask and len(ours) > 1]; eng = [] if like == "low" else [j for j in (c or short[w]) if j != k]; more = [] if eng else [j for j in ours if j != last]; r = 48000
+            y = []; t = rms(pl[last][0])
+            for x, q in [X[j] for j in eng] + [pl[j] for j in more + [last]]: assert q == r, q; y += [x * t / rms(x), np.zeros(r // 4, "float32")]
+            y = np.concatenate(y[:-1]); f = I / f"ref/{like}-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); said = " ".join(K[j]["text"] for j in more + [last])
+            out[k] = dict(ref=f"ref/{f.name}", ref_text=(" ".join(en(j) for j in eng) + " ‖ " if eng else "") + said, ref_lang="pl", parts=eng + [-j for j in more + [last]], seconds=round(len(y) / r, 1), **({"base_lang": lang} if eng else {})); continue
+        if like != "full": far.add(w)
         if k in F and (k in ask or F[k]["off"] > LOST):
             near = [j for j, q in F.items() if j != k and q["who"] == w and q["hz"] and q["off"] <= CLEAR and 1.2 <= q["s"] <= 7]; end = min(near, key=lambda j: abs(np.log2(F[j]["hz"] / (F[k]["hz"] or np.median([F[i]["hz"] for i in near])))), default=k)
             if end != k: lent[k] = end
@@ -77,7 +112,8 @@ def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; th
         t = rms(X[p[-1]][0]); r = X[p[-1]][1]; y = []
         for j in p: y += [X[j][0] * t / rms(X[j][0]), np.zeros(r // 4, "float32")]
         y = np.concatenate(y[:-1]); f = I / f"ref/match-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); out[k] = dict(ref=f"ref/{f.name}", ref_text=" ".join(en(j) for j in p), parts=p, seconds=round(len(y) / r, 1))
-    print("voice match:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| ends borrowed from another line:", lent or "none", "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
+    if far: print("WARNING: too few clear Polish lines, spoken the full way:", sorted(far))
+    print("voice match:", like, "| sample:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| ends borrowed from another line:", lent or "none", "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
 
 
 def heights(ours, his):  # [(our Hz, his Hz)] -> middle distance in st, how much of the actor's differences between lines is kept
@@ -134,6 +170,8 @@ def main():
     a = sys.argv[:]; B = Path(a[2]).expanduser().resolve(); sys.argv = ["x", "x", str(B)]; import scene_full, direction; row = {t[0]: t for t in scene_full.T}; G = direction.GROUPS; D = B / os.environ.get("DIRECT", "learn/run")
     if a[1] == "cut": return cut(B, G, row)
     if a[1] == "plan": return samples(B, G, row, a[3], B / "out/match")
+    if a[1] == "bank": return bank(B, G, row)
+    if a[1] == "bankcheck": return bankcheck(B, G, row)
     F = film(B, G, row)
     if a[1] == "takes":
         from voice_like import embed, hz
@@ -149,7 +187,7 @@ def main():
     for k, v in C.items():
         f = D / f"clean/{v['clip']}.wav"
         if k in G and f.exists(): h = heard(f, direction.FULL[k]); clips[k] = dict(file=str(f), who=row[G[k][0]][1], off=h["off"], heard=h["heard"])
-    R = table(F, clips); lv = a[3] if len(a) > 3 else None; json.dump(dict(level=lv, who=R), open(D / "match.json", "w"), ensure_ascii=False, indent=1); P = load(B / "project.json").get("people", {}); print(say(R, {w: str(p).split(",")[0] for w, p in P.items()}))
+    R = table(F, clips); lv = a[3] if len(a) > 3 else None; json.dump(dict(level=lv, like=os.environ.get("LIKE", "full"), who=R), open(D / "match.json", "w"), ensure_ascii=False, indent=1); P = load(B / "project.json").get("people", {}); print(say(R, {w: str(p).split(",")[0] for w, p in P.items()}))
 
 
 if __name__ == "__main__": main()

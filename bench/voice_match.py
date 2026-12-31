@@ -28,7 +28,7 @@ import json, os, sys
 from pathlib import Path
 import numpy as np, soundfile as sf
 LEVELS = dict(fast=0, balanced=8, high=16)  # seconds of the constant part, at most
-STEPS = dict(fast=16, balanced=16, high=16)  # steps of X-Voice; the owner hears no difference: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
+STEPS = dict(fast=7, balanced=10, high=16)  # steps of X-Voice (three passes each). 10: no metal at all, 1.7 times faster than 16; 7: almost imperceptible, 2.6 times; 7 with two passes: a slightly metallic gleam, 4 times, not used (the owner on Harry's line, 2026-12-31 22:03; speed_try.py). Before that: he hears no difference: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
 CLEAR = .15  # share of letters which recognition hears otherwise in the actor's own line, at most, for the constant part
 LOST = .9  # the actor's own line is mumbled whole: it cannot end the sample, another clear line of his at the nearest height does ("They can't get in here", 1.0: all takes broken with a clear base too; .81 still worked). Lines listed in PROJECT/borrow.json (no usable take came out) are treated the same
 HIM, ONE = .4, .4  # under HIM: far from the actor; under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)

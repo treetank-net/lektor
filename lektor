@@ -4,9 +4,9 @@
   lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample fast|balanced|high]
   lektor run PROJECT [--until STAGE] [--again STAGE]     go on where it stopped; --again = this stage and all after it anew
   lektor status PROJECT                                  what is done, what is weak
-  lektor match PROJECT [full|half|low] [--sample LEVEL]  how well the voices are matched, per actor and line; with a setting: change it (`run` then records everything again, the old recordings go to PROJECT/old). full = the actor as he is; half, low = moved off him by half a semitone, a semitone
+  lektor match PROJECT [full|half|low] [--sample LEVEL]  how well the voices are matched, per actor and line; with a setting: change it (`run` then moves the finished recordings, nothing is recorded again; another --sample records everything again, the old ones go to PROJECT/old). full = the actor as he is; half, low = moved off him by 1 and 2 semitones, less where the voice would sound too high
                                                          --sample: fast = the line itself; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
-  lektor apart PROJECT [WHO=SEMITONES ... | off]         two characters too alike: move their voices, e.g. Harry=-1 Tom=1; a semitone at most, the same in all lines of a character; off unless asked for
+  lektor apart PROJECT [WHO=SEMITONES ... | off]         two characters too alike: move their voices, e.g. Harry=-1 Tom=1; 1 up or 2 down at most, the same in all lines of a character; off unless asked for
 
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
   lektor show PROJECT [LINE]                             the script; one line: how the actor said it, notes, takes with marks
@@ -29,7 +29,7 @@ class Project:
     def save(s): s.f.write_text(json.dumps(s.state, indent=1))
     def env(s): return os.environ | dict(OMP_NUM_THREADS="1", DIRECT="learn/run", NIGHT="run") | (dict(MATCH=m, LIKE=s.made(), NEAR="full" if s.first else s.like()) if (m := s.level()) else {}) | (dict(APART=json.dumps(q)) if (q := s.conf.get("voice_apart")) and not s.first else {}) | (dict(SCRIPT=str(s.script)) if s.script.exists() else {})
     def level(s): m = s.conf.get("voice_sample") or (m if (m := s.conf.get("voice_match")) in LEVELS else None); return None if m in (None, "off") else m  # how much sample; before 2026-12-31 16:00 it was called voice_match
-    def like(s): return m if (m := s.conf.get("voice_match")) in LIKES else "full"  # how alike to the actor: every character's sample moved by 0, .5 or 1 semitone (voice_match.py: NEAR)
+    def like(s): return m if (m := s.conf.get("voice_match")) in LIKES else "full"  # how alike to the actor: every character's finished recordings moved by 0, 1 or 2 semitones of pitch and half as much timbre, less where it would sound too high (voice_match.py: NEAR); nothing is spoken again
     def made(s): return s.first or s.conf.get("sample_from", "full")  # what the sample is made of: full = the actor alone, half = the actor + a Polish line, low = Polish lines only; until 2026-12-31 19:10 this was the likeness setting, now only a hand-made entry of project.json for work on the accent
     first = None
     def bank(s):  # Polish lines of every character, spoken the full way and checked: they end the samples of half and low
@@ -102,30 +102,30 @@ class Project:
         f.write_text(json.dumps(P)); s.state |= {x: s.state.get(x, 0) for x in STAGES[:STAGES.index("direct") + 1]}
         if new: s.speak()
         if did: s.direct()
-    def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40); s.level() and (s.py("voice_match.py", "measure", s.d, s.level()), print(s.matched()))
+    def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
     def matched(s): r = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import sys, json; sys.path.insert(0, '.'); import voice_match as m; p, c = sys.argv[1:]; r = json.load(open(p)); print('likeness:', r.get('like', 'full'), '| sample:', r['level']); print(m.say(r['who'], {w: str(x).split(',')[0] for w, x in json.load(open(c)).get('people', {}).items()}))", str(s.d / "learn/run/match.json"), str(s.d / "project.json")], cwd=HERE, capture_output=True, text=True); return r.stdout or r.stderr
     def match(s, like=None, level=None):  # another setting = other recordings; the old ones are put away whole, on both machines
         was = (s.like(), s.level() or "off"); now = (like or was[0], level or was[1])
         if now == was: return print("already", *now)
+        if now[1] == was[1] and now[1] != "off": s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("voice"); return print(f"voice match: {now[0]}; `lektor run` moves the finished recordings, nothing is recorded again")
         t = f"old/{time.strftime('%m%d-%H%M%S')}-{'-'.join(was)}"; (s.d / t).mkdir(parents=True); w = f"{CFG['gpu_dir']}/out/{s.name}"
         for x in ("learn/run", "out/run_in", "out/run_raw", "out/run_out", "out/run_scene", "picks.json"): (s.d / x).exists() and shutil.move(s.d / x, s.d / t / Path(x).name)
         if "speak" in s.state: subprocess.run(["ssh", CFG["gpu_host"], f"mkdir -p {w}/{t}; for d in run_in run_raw in clean vc_in vc_out; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"], check=True, stdin=subprocess.DEVNULL)
         s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("speak"); print(f"voice match: {now[0]}, sample: {now[1]}; `lektor run` will record everything again; the old recordings: {s.d / t}")
-    def apart(s, pairs):  # two characters too alike: one lower, one higher; one constant number per character, a semitone at most (more stops sounding natural: the owner, 2026-12-31); only their lines are recorded again
+    def apart(s, pairs):  # two characters too alike: one lower, one higher; one constant number per character, a semitone up or two down at most (more up sounds too high: the owner, 2026-12-31); the finished recordings are moved, nothing is recorded again
         P = s.conf.get("people", {}); now = dict(s.conf.get("voice_apart", {})); new = {} if pairs == ["off"] else dict(now)
         if not s.level(): sys.exit("works with a sample made of the actor's lines: `lektor match PROJECT --sample balanced` first")
         for e in pairs if pairs != ["off"] else []:
             n, v = e.rsplit("=", 1); w = [k for k, x in P.items() if n == k or str(x).lower().startswith(n.lower())]; v = float(v)
             if len(w) != 1: sys.exit(f"who is {n}? There are: {', '.join(k + ' ' + str(x).split(',')[0] for k, x in P.items())}")
-            if abs(v) > 1: sys.exit("a semitone up or down at most: more does not sound natural")
+            if not -2 <= v <= 1: sys.exit("a semitone up or two down at most: more does not sound natural")
             new[w[0]] = v
         new = {k: v for k, v in new.items() if v}; did = {k for k in {*now, *new} if now.get(k) != new.get(k)}
         if not did: return print("nothing to change:", now or "off")
-        s.conf["voice_apart"] = new; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); who = {str(l[0]): l[1] for l in json.load(open(s.d / "lines.json"))}; K = [k for k in json.loads(s.groups()) if who[str(k)] in did] if "speak" in s.state else []
-        for k in K: s.drop(str(k), True)
-        s.stale("speak"); print("voices apart, semitones:", new or "off", f"| `lektor run` will record {len(K)} recordings again")
+        s.conf["voice_apart"] = new; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1))
+        s.stale("voice"); print("voices apart, semitones:", new or "off", "| `lektor run` moves the finished recordings, nothing is recorded again")
     def voice(s):  # the actor's own timbre on the finished clips; a clip whose words or melody would suffer stays as it was
-        if s.level(): return print("    not needed: the generator read from the actor's own lines")  # the voice changer brought an English accent (the owner, 2026-12-30)
+        if s.level(): s.py("voice_match.py", "move", s.d); s.py("voice_match.py", "measure", s.d, s.level()); return print(s.matched())  # likeness: the finished recordings of a character moved, the untouched ones kept in learn/run/clean_whole; the voice changer brought an English accent (the owner, 2026-12-30)
         s.py("revoice.py", "targets", s.d); s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["venv/cbx/bin/python", "code/bench/vc_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 60)
         s.wait(*[s.start("revoice.py", "judge", s.d, i, 2) for i in (0, 1)]); s.py("revoice.py", "choose", s.d); print("   ", next((l.strip() for l in reversed(open(s.log).readlines()) if l.startswith("exchanged")), ""))
     def fit(s):
@@ -204,7 +204,7 @@ def main():
         if a.like or a.sample: p.match(a.like, a.sample)
         elif (p.d / "learn/run/match.json").exists(): print(p.matched())
         elif (p.d / "learn/run/clean").exists() and p.level(): p.py("voice_match.py", "measure", p.d, p.level()); print(p.matched())
-        else: print("likeness:", p.like(), "| sample:", p.level() or "off", "- nothing measured yet, `lektor run` does it after the stage clean")
+        else: print("likeness:", p.like(), "| sample:", p.level() or "off", "- nothing measured yet, `lektor run` does it in the stage voice")
     elif a.do == "report":
         p.py("dossier.py", "request", p.d); X = json.load(open(p.d / "dossier.json"))["lines"]
         for k, o in X.items():

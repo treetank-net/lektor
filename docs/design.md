@@ -203,7 +203,9 @@ Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed
 
 `lektor dub FILM -o OUT --voice-match full|half|low --voice-sample fast|balanced|high|off` (a new project: full, balanced); later `lektor match PROJECT [full|half|low] [--sample LEVEL]`, then `lektor run PROJECT`.
 
-**`--voice-match` = how alike the voice is to the actor**, steered by moving the character's sample, pitch and formants together, before the generator reads from it: `full` not at all, `half` by half a semitone, `low` by a semitone. A semitone is the most the owner's ear still takes for natural. Each character goes up or down as a whole, always the same way (`out/match/ways.json`, settled once), and the program picks the ways so that the two nearest characters end furthest from each other.
+**`--voice-match` = how alike the voice is to the actor**, steered by moving the character's FINISHED recordings (stage `voice`; untouched copies in `learn/run/clean_whole`), so another setting needs no new recording: `full` not at all, `half` by 1 semitone of pitch and .5 of formants, `low` by 2 and 1. Sizes come from what an ear tells apart (`notes/voice-steps.md`: about 1.95 of pitch, 1.73 of formants). Each character always goes one way (`out/match/ways.json`), chosen so that the nearest two end furthest apart. A move which would put a man above about 162 Hz, or a woman below 205, is the careful one: .5 and .5, 1 and 1 (the owner: Tom, 185 Hz, two up is a touch too high). On six lines, before that limit: likeness .44 / .35 / .24, each step lower in 6 of 6. `lektor apart` gives a character a number by hand (1 up, 2 down at most) in the same way. The metrics are in `learn/run/match.json`.
+
+**Until 21:30 of 2026-12-31 the SAMPLE was moved instead** (.5 and 1 semitone). Dropped: the steps were under the ear's threshold and the generator did not carry the pitch over. The two tables below are from that way.
 
 Trial (`bench/apart_try.py`, Harry and Tom, six lines each, one take, the same draw; cosine to the actor's other film lines, higher = closer; ranges 95 %):
 

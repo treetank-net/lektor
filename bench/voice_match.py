@@ -3,7 +3,7 @@ Every sample is cut from the film, cleaned by Sidon, brought to one loudness, an
   fast      the film line alone (way D)                                       closest to each line, the voice wanders most
   balanced  a low and a middle line of his, then the film line (way F)       steadier
   high      low, middle, more calm lines up to 16 s, then the film line (J)  dearest; as steady as balanced or a little better (4 lines only)
-Those three say HOW MUCH sample there is (time against steadiness). How ALIKE the voice is to the actor (env NEAR, the program's --voice-match full | half | low): every sample of a character is moved by 0 / .5 / 1 semitone, pitch and formants together, always the same way (apart_try.py, 2026-12-31, two men, six lines each: likeness .48 / .43 / .31, each step proven, one voice kept).
+Those three say HOW MUCH sample there is (time against steadiness). How ALIKE the voice is to the actor (env NEAR, the program's --voice-match full | half | low): the FINISHED recordings of a character are moved, always the same way and by the same amount: pitch 0 / 1 / 2 semitones, formants 0 / .5 / 1, less where a man would sound too high (moved_after.py, 2026-12-31, six lines: likeness .44 / .35 / .24). Moving the sample instead did not carry the pitch over.
 What the sample is made of (env LIKE, `sample_from` in project.json) was the first try at it and moves the likeness less (whole scene .43 / .39 / .37), but may help against the accent (second_repeat.py, 2026-12-31, six lines of three men, likeness .45 / .42 / .37):
   full  only the actor's film lines, the line itself last (the three ways above)
   half  the actor's film lines, then ONE other Polish line of the same character, ours: X-Voice goes on in Polish
@@ -87,13 +87,38 @@ def bankcheck(B, G, row):
     (B / "out/match/bank.json").write_text(json.dumps(list(best.values()), ensure_ascii=False, indent=1)); print("bank of Polish lines:", {w: [f"{q['k']} ({q['hz']:.0f} Hz, {q['s']} s)" for q in best.values() if q["who"] == w] for w in dict.fromkeys(q["who"] for q in F.values())})
 
 
-def shift(f, st):  # the whole voice of a sample moved by st semitones, pitch and formants together, the tempo kept (apart_try.py)
+def shift(f, st, formants=None, to=None):  # a voice moved by st semitones of pitch and `formants` of timbre (none given = the same), the tempo kept; written to `to` or over f
     import parselmouth
     from parselmouth.praat import call
-    s = parselmouth.Sound(str(f)); q = s.to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array["frequency"]; r = 2 ** (st / 12); y = call(s, "Change gender", 60, 500, r, float(np.median(q[q > 0])) * r, 1., 1.).values[0]; sf.write(f, y * min(1, .9 / abs(y).max()), int(s.sampling_frequency), subtype="FLOAT")
+    s = parselmouth.Sound(str(f)); q = s.to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array["frequency"]; q = q[q > 0]
+    if not len(q): return to and __import__("shutil").copy(f, to)
+    y = call(s, "Change gender", 60, 500, 2 ** ((st if formants is None else formants) / 12), float(np.median(q)) * 2 ** (st / 12), 1., 1.).values[0]; sf.write(to or f, y * min(1, .95 / abs(y).max()), int(s.sampling_frequency), subtype="FLOAT")
 
 
-NEAR = dict(full=0, half=.5, low=1)  # likeness to the actor = semitones his sample is moved by; a semitone is the most which still sounds natural (the owner, 2026-12-31)
+NEAR = dict(full=(0, 0), half=(1, .5), low=(2, 1)); CAREFUL = dict(full=(0, 0), half=(.5, .5), low=(1, 1))  # likeness to the actor = semitones (pitch, formants) his FINISHED recordings are moved by. An ear tells apart about 1.95 of pitch and 1.73 of formants (notes/voice-steps.md)
+MAN, WOMAN = 162, 205  # Hz: below a voice is heard as a man's, above as a woman's (Poon 2011, made-up vowels). A move which ends between them or crosses them is the careful one: a man at 185 Hz two semitones up was "a touch too high" (the owner, 2026-12-31 21:23)
+
+
+def size(near, hz, way):  # (pitch, formants) in semitones for a voice of this height going up (1) or down (-1)
+    p, q = NEAR[near]; to = hz * 2 ** (way * p / 12); risky = to > MAN and hz < WOMAN if way > 0 else hz >= WOMAN and to < WOMAN
+    p, q = CAREFUL[near] if risky else (p, q); return way * p, way * q
+
+
+def move(B, G, row, near, said):  # the finished recordings of every character moved from their untouched copies: another setting needs no new recording. said = {who: semitones} given by hand
+    import shutil
+    from voice_like import hz
+    D = B / os.environ.get("DIRECT", "learn/run"); C, W = D / "clean", D / "clean_whole"; W.mkdir(exist_ok=True); note = D / "moved.json"; old = load(note) or {}; done = {}
+    for f in sorted(C.glob("*.wav")):
+        if old.get("files", {}).get(f.name) != f.stat().st_mtime_ns: shutil.copy2(f, W / f.name)  # newly cleaned: this is the untouched one
+    F = {f.name: int(f.name[:4]) for f in sorted(C.glob("*.wav")) if int(f.name[:4]) in G}; who = {n: row[G[k][0]][1] for n, k in F.items()}; picked = {v["clip"] + ".wav" for v in (load(D / "choice.json") or {}).values()}; H = {}
+    for n, w in who.items():
+        if (not picked or n in picked) and (h := hz(W / n)): H.setdefault(w, []).append(h)
+    own = {w: float(np.median(h)) for w, h in H.items()}; kept = load(B / "out/match/ways.json") or {}  # up or down is settled once and kept
+    if near != "full" and any(w not in kept for w in own): st = {w: 12 * float(np.log2(h / 100)) for w, h in own.items()}; kept |= {w: (1 if v > 0 else -1) for w, v in ways(st, 1, said | {w: q for w, q in kept.items() if w not in said}).items()} | {w: (1 if v > 0 else -1) for w, v in said.items() if v}; (B / "out/match").mkdir(parents=True, exist_ok=True); (B / "out/match/ways.json").write_text(json.dumps(kept))
+    by = {w: (said[w], said[w] / 2) if w in said else size(near, own[w], kept[w]) if near != "full" else (0, 0) for w in own}
+    for n, w in who.items():
+        p, q = by.get(w, (0, 0)); shift(W / n, p, q, C / n) if p or q else shutil.copy2(W / n, C / n); done[n] = (C / n).stat().st_mtime_ns
+    json.dump(dict(near=near, by=by, hz={w: round(h) for w, h in own.items()}, files=done), open(note, "w"), indent=1); print("voices moved, semitones (pitch, formants):", {w: v for w, v in by.items() if any(v)} or "none")
 
 
 def ways(own, step, said):  # {who: height in st} -> {who: -step or +step}: up or down so that the nearest two characters end as far from each other as can be; said = numbers given by hand, kept
@@ -133,14 +158,6 @@ def samples(B, G, row, level, I):  # -> {k: ref, ref_text}: written to I/ref; th
         t = rms(X[p[-1]][0]); r = X[p[-1]][1]; y = []
         for j in p: y += [X[j][0] * t / rms(X[j][0]), np.zeros(r // 4, "float32")]
         y = np.concatenate(y[:-1]); f = I / f"ref/match-{k:04d}.wav"; sf.write(f, y * min(1, .9 / abs(y).max()), r, subtype="FLOAT"); out[k] = dict(ref=f"ref/{f.name}", ref_text=" ".join(en(j) for j in p), parts=p, seconds=round(len(y) / r, 1))
-    from voice_like import hz
-    refs = {}; [refs.setdefault(row[G[k][0]][1], []).append(hz(I / q["ref"])) for k, q in out.items()]; own = {w: 12 * float(np.log2(np.median(h) / 100)) for w, q in refs.items() if (h := [x for x in q if x])}; said = json.loads(os.environ.get("APART") or "{}")
-    step = NEAR[os.environ.get("NEAR", "full")]; kept = load(B / "out/match/ways.json") or {}  # up or down is settled once and kept: a line recorded again later must not turn the character round
-    if step and any(w not in kept for w in own): kept |= {w: v / step for w, v in ways(own, step, said | {w: q * step for w, q in kept.items() if w not in said}).items()} | {w: (1 if v > 0 else -1) for w, v in said.items() if v and w not in kept}; (B / "out/match/ways.json").write_text(json.dumps(kept))
-    move = {k: v for k, v in ({w: q * step for w, q in kept.items() if step} | said).items() if v}  # telling characters apart: one constant shift per speaker, the same in all his lines, a semitone at most (the owner, 2026-12-31 18:22)
-    for k, q in out.items():
-        if n := move.get(row[G[k][0]][1]): q["ref"] = q["ref"].replace("ref/", f"ref/moved{n:+g}-"); __import__("shutil").copy(I / q["ref"].replace(f"moved{n:+g}-", ""), I / q["ref"]); shift(I / q["ref"], n); q["moved"] = n
-    if move: print("samples moved, semitones:", move)
     if far: print("WARNING: too few clear Polish lines, spoken the full way:", sorted(far))
     print("voice match:", like, "| sample:", level, "| constant part:", {w: [f"{k} ({F[k]['hz']:.0f} Hz, {F[k]['s']} s)" for k in c] or "none" for w, c in C.items()}, "| ends borrowed from another line:", lent or "none", "| sample %.1f s in the middle" % np.median([q["seconds"] for q in out.values()])); return out
 
@@ -201,6 +218,7 @@ def main():
     if a[1] == "plan": return samples(B, G, row, a[3], B / "out/match")
     if a[1] == "bank": return bank(B, G, row)
     if a[1] == "bankcheck": return bankcheck(B, G, row)
+    if a[1] == "move": return move(B, G, row, os.environ.get("NEAR", "full"), json.loads(os.environ.get("APART") or "{}"))
     F = film(B, G, row)
     if a[1] == "takes":
         from voice_like import embed, hz

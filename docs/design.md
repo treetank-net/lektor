@@ -198,3 +198,28 @@ Every stage reads and writes one project folder, has a default which needs no LL
 | fit | out.mkv | `fit_scene.py` + mix | automatic, but the list of leftover English scraps in `scene_full.mix` is typed by hand |
 
 Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed file with one command and no edit in between, and the owner finds it as good as this one. Until then no new melody research, except the played lines (own sample of the actor, `script_goals.py`).
+
+## Voice match: how close, how dear (built 2026-12-31)
+
+`lektor dub FILM -o OUT --voice-match fast|balanced|high|off` (a new project: balanced); later `lektor match PROJECT LEVEL`, then `lektor run PROJECT`. `lektor match PROJECT` prints the numbers; they are in `learn/run/match.json`.
+
+| level | sample given to X-Voice (all cleaned by Sidon, the film line always last) | time of one take, GTX 970 with its heat pauses | what it gives |
+|---|---|---|---|
+| `fast` | the film line itself | 0.4-1.5 min | closest to the single line, the voice wanders between lines |
+| `balanced` | a low and a middle line of the actor + the film line | 1-2 min | steadier voice, height still followed |
+| `high` | the same + more calm lines, up to 16 s + the film line | about 3.5 min | on four lines as steady as balanced or a little better; not yet proven to be worth its time |
+| `off` | one constant sample, then a voice changer | | the older way; the voice changer brought an English accent |
+
+The lines of the constant part are chosen by the program: 1.5-7 s long, the least typical quarter of the speaker's lines left out, then the most typical one of the low third and of the middle. A speaker with fewer than three usable lines gets the film line alone.
+
+**The numbers and how far to trust them** (`bench/voice_same_check.py`, `bench/voice_match_check.py`; 88 clips, one actor, so other films are still to be checked):
+
+| number | better | checked | do not use it for |
+|---|---|---|---|
+| one voice: cosine between different lines, Polish against Polish | higher | another random draw moves it by .01 at most; a line of another man told apart in every case; balanced above fast in 99 % of drawn sets of lines | different sets of lines; fewer than 5 lines; without `kept` |
+| kept / height off: the actor's rises between lines left in ours; distance from his pitch | kept near 1, off near 0 | ways H and I, rejected for speaking calmly, get kept -.05 to .3; the accepted ones .9 to 1.1 | |
+| himself (nearest other actor) | higher | Ben .48-.56, other men .18-.19 | small differences: it compares Polish with English |
+| words: speech recognition hears the text | more | found the broken clips the owner found | proof of good pronunciation or accent |
+
+A warning is printed when a number is bad or cannot be trusted. The choice of takes uses `one voice` (against the best take of the same line) and the height; it cannot reject a line, only prefer.
+

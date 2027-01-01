@@ -147,7 +147,9 @@ class Project:
         w = f"{CFG['gpu_dir']}/out/{s.name}"; o = f"{w}/old/{t.name}"; dirs = "in clean" + (" run_raw" if takes else "")  # the same on the other machine, or it would come back
         subprocess.run(["ssh", CFG["gpu_host"], f"for d in {dirs}; do mkdir -p {o}/$d; find {w}/$d -maxdepth 1 -name '{k:04d}-*' -exec mv -t {o}/$d {{}} + 2>/dev/null; done; true"], check=True, stdin=subprocess.DEVNULL)
         if takes:
-            for w in (s.d / "out/run_scene").glob("words-*.jsonl"): w.write_text("".join(q for q in open(w) if f'"f": "{k:04d}-' not in q))
+            for w in (s.d / "out/run_scene").glob("words-*.jsonl"): w.write_text("".join(q for q in open(w).readlines() if f'"f": "{k:04d}-' not in q))
+            for c in (s.d / "learn/run").glob("clips-*.json"): R = json.load(open(c)); c.write_text(json.dumps({t: q for t, q in R.items() if not t.startswith(f"{k:04d}-")}, ensure_ascii=False, indent=1))  # new takes bear the old names: with these left the first verdict stood for every later try (2027-01-01)
+            if (f := s.d / "picks.json").exists(): P = json.load(open(f)); P.pop(str(k), None); f.write_text(json.dumps(P))
 
 
 def make(a):

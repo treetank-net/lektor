@@ -77,7 +77,9 @@ def choose():
             top = max([Q[v["take"]]["one"] for v in c if Q.get(v["take"], {}).get("one") is not None], default=None)
             for v in c: q = Q.get(v["take"], {}); v.update(one=q.get("one"), higher=q.get("higher"), score=round(v["score"] * (.7 + .3 * soft(q["one"] - top, -.2, -.03) if top is not None and q.get("one") is not None else 1) * (.75 + .25 * soft(-abs(q["higher"]), -6, -2) if q.get("higher") is not None else 1), 3))
     listen(V, {k: [str(j) for j in direction.GROUPS[k]] for k in V})
+    R = {n: q for f in D.glob("clips-*.json") for n, q in json.load(open(f)).items()}; torn = lambda q: any(w.startswith("WORDS:") for w in q.get("heard_wrong") or []) or bool((((R.get(q["take"]) or {}).get("clip") or {}).get("words") or {}).get("broken"))
     for k, c in V.items():
+        if (whole := [q for q in c if not torn(q)]) and len(whole) < len(c): (n := str(picks.get(str(k), "")).split(":")[0]) and all(q["take"] != n for q in whole) and print(k, "the pick", picks[str(k)], "has a broken phrase, a whole take goes instead"); c = whole  # whole words come before every other merit, also before the director's pick
         v = max([q for q in c if (p := (str(picks.get(str(k), "")) + "::").split(":"))[0] == q["take"] and p[1] in ("", q["who"]) and p[2] in ("", str(q["g"]))] or c, key=lambda q: q["score"]); own = max((q for q in c if q["g"] == 0), key=lambda q: q["score"]); v |= dict(clip=f"{v['take']}-{'raw' if v['g'] == 0 else v['who'] + '-' + str(v['g'])}", takes=len({q["take"] for q in c}), best_raw=own["score"]); C[k] = v
         f = I / f"{v['clip']}.wav"; f.exists() or __import__("shutil").copy(v["file"], f)
     json.dump(C, open(D / "choice.json", "w"), ensure_ascii=False, indent=1); miss = [k for k in direction.GROUPS if k not in C]; a = [x for v in C.values() for m, x in v["marks"].items() if "akcent" in m]

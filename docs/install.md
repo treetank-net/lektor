@@ -27,7 +27,7 @@ git clone REPOSITORY lektor && cd lektor
 | `emotion` | 0.7 GB | no, off unless you say `--emotion on` | CC-BY-NC-SA, research |
 
 - **One generator is enough.** Chatterbox alone takes the way of speaking from the film, so a foreign accent is likelier; with X-Voice there too, X-Voice first speaks a few Polish lines of every character for it to follow.
-- **Without `sidon`** nothing cleans the film's lines before they become samples, nor the finished recordings. Noise, music and echo can pass into the new voices, more so in an old or noisy film. The program works and warns about it at the start; how much worse it sounds has not been judged.
+- **Without `sidon`** nothing cleans the film's lines before they become samples, nor the finished recordings. Noise, music and echo can pass into the new voices, more so in an old or noisy film. The program warns about it at the start. The author heard four lines of an old, noisy film this way and found them acceptable.
 - **Another cleaner:** `--cleaner "CMD"`. It is called as `CMD IN_DIR OUT_DIR` and must leave `.wav` files of the same names; any rate will do. None but Sidon has been tried.
 - **`emotion`** is an extra: a guess of the actor's mood for the LLM, which has his melody, loudness and tempo anyway. On our scenes about half of the lines came out "neutral"; whether it makes a better script was not checked.
 - `dub` and `run` look first which parts the remaining stages use and ask before they install; `--yes`, or `"auto_install": true` in the settings, installs without asking. Without a terminal they stop and print the command.

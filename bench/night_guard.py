@@ -15,7 +15,11 @@ def log(*a):
 
 
 def temps():
-    g = int(subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"], capture_output=True, text=True, timeout=10).stdout.split()[0]); h = next(p for p in Path("/sys/class/hwmon").glob("hwmon*") if (p / "name").read_text().strip() == "coretemp"); return dict(gpu=g, cpu=max(int(t.read_text()) // 1000 for t in h.glob("temp*_input")))
+    T = {}  # no card: the processor alone is watched; no known sensor: neither (the computer then looks after itself)
+    if shutil.which("nvidia-smi"): T["gpu"] = int(subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"], capture_output=True, text=True, timeout=10).stdout.split()[0])
+    h = next((p for p in Path("/sys/class/hwmon").glob("hwmon*") if (p / "name").read_text().strip() in ("coretemp", "k10temp", "zenpower")), None)
+    if h: T["cpu"] = max(int(t.read_text()) // 1000 for t in h.glob("temp*_input"))
+    return T
 
 
 def busy():
@@ -39,7 +43,7 @@ try: fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except BlockingIOError: log("waits for another job on the card"); fcntl.flock(turn, fcntl.LOCK_EX); log("its turn")
 now = datetime.datetime.now(); e = now.replace(hour=int(END[:2]), minute=int(END[3:]), second=0); e += datetime.timedelta(days=e <= now); stop_at = e.timestamp()
 for attempt in range(4):
-    out = open(B / f"out/guard-{NAME}.out", "a"); p = subprocess.Popen(["nice", "-n", "19", *CMD], cwd=B, stdout=out, stderr=out, preexec_fn=child, env=os.environ | {"OMP_NUM_THREADS": "2", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}); signal.signal(signal.SIGTERM, lambda *_: finish(p, "stopped by hand")); log("START", attempt, CMD, "until", e); frozen, blind, tick, film, top, cold = False, 0, 0, None, dict(gpu=0, cpu=0), 0
+    out = open(B / f"out/guard-{NAME}.out", "a"); p = subprocess.Popen(["nice", "-n", "19", *CMD], cwd=B, stdout=out, stderr=out, preexec_fn=child, env=os.environ | {"OMP_NUM_THREADS": os.environ.get("THREADS", "2"), "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}); signal.signal(signal.SIGTERM, lambda *_: finish(p, "stopped by hand")); log("START", attempt, CMD, "until", e); frozen, blind, tick, film, top, cold = False, 0, 0, None, dict(gpu=0, cpu=0), 0
     while p.poll() is None:
         try: T = temps(); blind = 0
         except Exception as x: blind += 1; log("no reading", repr(x)[:100]); T = None
@@ -49,7 +53,7 @@ for attempt in range(4):
             if shutil.disk_usage(B).free < 12e9: finish(p, "KILLED: disk nearly full")
         if time.time() > stop_at: finish(p, "time is up")
         if T:
-            top = {k: max(top[k], T[k]) for k in T}
+            top = {k: max(top.get(k, 0), T[k]) for k in T}
             if any(T[k] >= KILL[k] for k in T): finish(p, f"KILLED: too hot {T}")
             if not frozen and (film or any(T[k] >= PAUSE[k] for k in T)): os.killpg(p.pid, signal.SIGSTOP); frozen = True; cold += 1; (cold < 6 or film) and log("frozen", T, film)
             elif frozen and not film and all(T[k] <= GO[k] for k in T): os.killpg(p.pid, signal.SIGCONT); frozen = False

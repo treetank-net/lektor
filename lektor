@@ -32,9 +32,9 @@ PARTS = dict(base=(1.3, "recognition, separation, measuring, mixing"), chatterbo
 def installed(card=True):  # install.sh leaves a mark when a part is whole
     got = {"base"} & {x.name for x in (BASE / "installed").glob("*")}
     if card:
-        r = subprocess.run(far(f"ls {CFG['gpu_dir']}/installed 2>/dev/null; echo reached"), stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.split()
+        r = subprocess.run(far(f"ls {CFG['gpu_dir']}/installed 2>/dev/null; echo reached; nvidia-smi >/dev/null 2>&1 || echo nocard"), stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.split()
         if "reached" not in r: sys.exit(f"no connection with {CFG['gpu_host']}")
-        got |= {*r} & {*PARTS, "torch"} - {"base"}
+        got |= {*r} & {*PARTS, "torch", "nocard"} - {"base"}
     return got
 
 
@@ -73,9 +73,10 @@ class Project:
         subprocess.run(far(f"mkdir -p {g}/{w} {g}/code/bench"), check=True, stdin=subprocess.DEVNULL); subprocess.run(["rsync", "-a", *map(str, HERE.glob("*.py")), there(f"{g}/code/bench/") + "/"], check=True)
         for x in send: subprocess.run(["rsync", "-a", f"{s.d / x}/", there(f"{g}/{w}/{Path(x).name}") + "/"], check=True)
         for x in get: (s.d / x).mkdir(parents=True, exist_ok=True); subprocess.run(["rsync", "-a", f"{s.d / x}/", there(f"{g}/{w}/{Path(x).name}") + "/"], check=True)  # what is already here is not made twice
+        pin = "" if CFG["gpu_host"] else f"taskset -c {CFG['cores']} "; threads = "$(( $(nproc) / 2 ))" if CFG["gpu_host"] else sum(int(b or a) - int(a) + 1 for a, _, b in (x.partition("-") for x in CFG["cores"].split(",")))  # without a card the same work goes to the processor: more threads, nearly a day of time
         pause = f"CPU_PAUSE={int(os.environ['CPU_PAUSE'])} " if os.environ.get("CPU_PAUSE") else ""  # the guard freezes the job at this CPU temperature (76); 200 = never, its emergency stop at 88 stays
         sh(f"for p in $(pgrep -f '^python3 code/bench/night_guard.py {s.name}_'); do kill $p; done; sleep 2")  # a run stopped here leaves its guard there, which would go on with the old orders (2026-12-31)
-        c = " ".join(what).replace("{w}", w); r = sh(f"cd {g} && END=$(date -d '+{minutes} min' +%H:%M) && {pause}python3 code/bench/night_guard.py {s.name}_{job} $END -- {c}; cat out/guard-{s.name}_{job}.json; tail -5 out/guard-{s.name}_{job}.out"); print(r.stdout, r.stderr, file=o, flush=True)
+        c = " ".join(what).replace("{w}", w); r = sh(f"cd {g} && M={minutes} && {{ nvidia-smi >/dev/null 2>&1 || {{ M=1400; export THREADS={threads}; }}; }} && END=$(date -d '+'$M' min' +%H:%M) && {pause}{pin}python3 code/bench/night_guard.py {s.name}_{job} $END -- {c}; cat out/guard-{s.name}_{job}.json; tail -5 out/guard-{s.name}_{job}.out"); print(r.stdout, r.stderr, file=o, flush=True)
         for x in get: subprocess.run(["rsync", "-a", there(f"{g}/{w}/{Path(x).name}") + "/", f"{s.d / x}/"], check=True)
         if '"done": "ok"' not in r.stdout: sys.exit(f"the job on {CFG['gpu_host'] or 'the card'} did not finish: {(r.stdout + r.stderr)[-600:]}")
 
@@ -99,6 +100,7 @@ class Project:
         w = []
         if not s.uses("cleaner") and {"speak", "clean"} & {*stages}: w.append("no cleaning: noise, music and echo left in the film's lines go into the samples, so the new voices may take them over, and the finished recordings keep the generator's own faults. Less harm with a clean modern film, more with an old or noisy one. To clean: --cleaner sidon")
         if s.level() == "chatterbox" and "speak" in stages and "xvoice" not in got: w.append("Chatterbox without X-Voice: no Polish lines show it how to speak, so a foreign accent is likelier. Better: lektor install xvoice")
+        if "nocard" in got and {"speak", "second"} & {*stages}: w.append("no NVIDIA card: the voices are made by the processor, which takes hours for a scene of two minutes" + ("" if s.level() == "chatterbox" else "; Chatterbox is the quicker one: --voice-sample chatterbox"))
         for x in w: print("WARNING,", x, flush=True)
     def ready(s, stages, yes=False):  # before anything is counted: what is missing is offered
         n = s.need(stages); got = installed(bool(n - {"base"})); miss = [p for p in PARTS if p in n - got]
@@ -260,8 +262,8 @@ def check():  # what is missing, on this machine and on the one with the card
     for x in ("ffmpeg", "rsync", "taskset", "nice"): say(shutil.which(x), x)
     say(shutil.which("claude"), "claude (the usual LLM)", "- not needed if you give --llm CMD: a command which reads the prompt from its input and writes the answer")
     if CFG["gpu_host"] and subprocess.run(["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CFG["gpu_host"], "true"], stdin=subprocess.DEVNULL, capture_output=True).returncode: say(False, f"ssh to {where}"); sys.exit(1)
-    far_ok = lambda c: not subprocess.run(far(f"cd {g} && {c}"), stdin=subprocess.DEVNULL, capture_output=True).returncode; say(far_ok("nvidia-smi"), f"NVIDIA card on {where}", "- the jobs for the card run only on NVIDIA"); got = installed()
-    tests = dict(base=None, chatterbox="venv/cbx/bin/python -c 'import chatterbox.mtl_tts'", xvoice="venv/xv/bin/python -c 'import torch, transformers, x_transformers, vocos, phonemizer' && test -e models/xvoice/model_600000.safetensors && test -e models/xvoice/vocos/pytorch_model.bin && test -d ext/xvoice/src/x_voice && test -d ext/espeak/share/espeak-ng-data", sidon="venv/gpu/bin/python -c 'import torch, torchaudio, transformers' && test -e models/sidon/decoder_cuda.pt && test -e models/sidon/feature_extractor_cuda.pt", emotion="venv/gpu/bin/python -c 'import torch, transformers'")
+    far_ok = lambda c: not subprocess.run(far(f"cd {g} && {c}"), stdin=subprocess.DEVNULL, capture_output=True).returncode; print("ok     " if far_ok("nvidia-smi") else "-      ", f"NVIDIA card on {where}", "" if far_ok("nvidia-smi") else "- none: the processor does its work, slowly"); got = installed()
+    tests = dict(base=None, chatterbox="venv/cbx/bin/python -c 'import chatterbox.mtl_tts'", xvoice="venv/xv/bin/python -c 'import torch, transformers, x_transformers, vocos, phonemizer' && test -e models/xvoice/model_600000.safetensors && test -e models/xvoice/vocos/pytorch_model.bin && test -d ext/xvoice/src/x_voice && test -d ext/espeak/share/espeak-ng-data", sidon="venv/gpu/bin/python -c 'import torch, torchaudio, transformers' && ls models/sidon/decoder_*.pt models/sidon/feature_extractor_*.pt", emotion="venv/gpu/bin/python -c 'import torch, transformers'")
     for p, (gb, what) in PARTS.items():
         if p not in got: print("-      " if p != "base" else "MISSING", f"{p}: not installed, about {gb} GB ({what})"); bad += p == "base"; continue
         ok = all((BASE / x).exists() for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "src/sherpa/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx")) and not subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, sherpa_onnx, transformers, scipy, soundfile"], capture_output=True).returncode if p == "base" else far_ok(tests[p]); say(ok, p, f"in part: lektor install {p}")

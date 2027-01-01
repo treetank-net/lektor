@@ -14,7 +14,7 @@ lektor check                               what is installed
 
 `./lektor --help` lists the rest.
 
-- **Install:** [docs/install.md](docs/install.md). Linux and an NVIDIA card with 4 GB. In parts: one voice generator is enough, the cleaner and the mood model are optional, your own PyTorch can be used.
+- **Install:** [docs/install.md](docs/install.md). Linux and an NVIDIA card with 4 GB; without a card it works too, in hours instead of minutes. In parts: one voice generator is enough, the cleaner and the mood model are optional, your own PyTorch can be used.
 - **How it works:** [docs/design.md](docs/design.md). In short: separate the voices, write down who says what and how, let an LLM translate and direct, record every line in the actor's voice more than once, listen to the recordings (speech recognition, stress, pace, likeness), take the best, repeat the broken ones, mix.
 - **What was tried and measured:** [notes/](notes/).
 

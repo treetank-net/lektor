@@ -4,7 +4,7 @@ Linux only. Tested on two machines of the author: a laptop (no card) and a deskt
 
 ## What is needed
 
-- an NVIDIA card with 4 GB of memory or more; tried only on a GTX 970. Newer cards get their own build of PyTorch by rule, untried
+- an NVIDIA card with 4 GB of memory or more; tried only on a GTX 970. Newer cards get their own build of PyTorch by rule, untried. **Without a card** the processor does the work: see below
 - 5 to 13 GB of disk, by the parts you choose, and 16 GB of memory
 - `ffmpeg`, `rsync`, `curl`, [uv](https://docs.astral.sh/uv/); for X-Voice also `git` and a C compiler
 - an LLM for the translation and the directing: [Claude Code](https://claude.com/claude-code) (`claude` on the path, signed in), or any command given with `--llm CMD` which reads the prompt from its input and writes the answer
@@ -40,6 +40,10 @@ Everything goes into `~/.cache/lektor-bench` and nothing else is changed (but fo
 The build is chosen by the card: CUDA 12.8 for the RTX 50 series, 12.4 for the others, 11.8 for drivers older than 525. Another one: `"torch": "2.7.1 cu128"` in the settings (version, build).
 
 You have PyTorch already? Put `"python": "/path/to/python"` of its environment (with `torch` and `torchaudio`) into the settings before the first part is installed: that one is used, nothing of it is changed or downloaded again. Tried with 2.6 only.
+
+### Without a card
+
+Everything runs on the processor; nothing has to be set. Use `--voice-sample chatterbox`: on a laptop (i7-1265U, four slow cores, busy with other work) it needed 24 to 80 seconds for a second of sound, so about 3 to 4 hours for a scene of two minutes (estimate), and the cleaner about an hour more. X-Voice needed 14 minutes for one short line: too slow to be of use. The parts were tried one by one this way, a whole film not yet.
 
 ## Settings
 

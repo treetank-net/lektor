@@ -44,7 +44,7 @@ part_torch() {
     "$LEKTOR_PYTHON" -c 'import os, torch; print(os.path.dirname(os.path.dirname(torch.__file__)))' > "$(site venv/gpu)/own.pth"
   else
     [ -x venv/gpu/bin/python ] || uv venv -q --python 3.10 venv/gpu
-    read -r v b <<< "$(card)"; echo "torch $v, build $b"; [ "$b" != cpu ] || echo "NO NVIDIA CARD FOUND: torch for the processor; the program's jobs for the card will not run"
+    read -r v b <<< "$(card)"; echo "torch $v, build $b"; [ "$b" != cpu ] || echo "no NVIDIA card: torch for the processor, recording will take hours"
     uv pip install -q -p venv/gpu --index-url "https://download.pytorch.org/whl/$b" "torch==$v" "torchaudio==$v"
   fi
   uv pip install -q -p venv/gpu -r "$HERE/gpu.txt"; venv/gpu/bin/python -c 'import torch, torchaudio, transformers'; }
@@ -69,7 +69,8 @@ part_xvoice() {
 part_sidon() {
   [ -x venv/gpu/bin/python ] || part_torch
   hf facebook/w2v-bert-2.0/resolve/main/preprocessor_config.json models/sidon/preprocessor_config.json
-  for f in feature_extractor_cuda.pt decoder_cuda.pt; do hf "sarulab-speech/sidon-v0.1/resolve/main/$f" "models/sidon/$f"; done; }
+  local d; d=$(venv/gpu/bin/python -c 'import torch; print("cuda" if torch.cuda.is_available() else "cpu")')
+  for f in "feature_extractor_$d.pt" "decoder_$d.pt"; do hf "sarulab-speech/sidon-v0.1/resolve/main/$f" "models/sidon/$f"; done; }
 part_emotion() {
   [ -x venv/gpu/bin/python ] || part_torch
   venv/gpu/bin/python -c 'from huggingface_hub import snapshot_download as d; d("audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim", allow_patterns=["*.json", "*.safetensors"])'; }

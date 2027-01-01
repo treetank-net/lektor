@@ -1,4 +1,4 @@
-# X-Voice, installed without dependencies: the rest comes from the environment cbx
+# X-Voice, without its dependencies: torch and the common libraries come from the environment gpu
 assoc-scan==0.1.0
 attrs==26.1.0
 boto3==1.45.7
@@ -38,3 +38,10 @@ torchdiffeq==0.2.5
 Unidecode==1.4.0
 vocos==0.1.0
 x-transformers==2.35.18
+opentelemetry-api==1.46.2
+pillow==12.3.0
+protobuf==7.37.1
+python-dateutil==3.0.0
+six==1.17.0
+tzdata==2026.6
+pydub==0.25.1

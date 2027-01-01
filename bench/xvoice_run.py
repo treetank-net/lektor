@@ -6,7 +6,7 @@ commit X-Voice pins (ext/espeak); its own prepare_ipa.sh is not used: it needs r
 import json, os, sys, time, types
 from pathlib import Path
 from unittest.mock import MagicMock
-B = Path.home() / ".cache/lektor-bench"
+B = Path.cwd() if (Path.cwd() / "ext/espeak").exists() else Path.home() / ".cache/lektor-bench"  # the program starts it in its own folder
 lib = next((B / "ext/espeak").rglob("libespeak-ng.so"))
 os.environ["PHONEMIZER_ESPEAK_LIBRARY"] = str(lib)
 os.environ["ESPEAK_DATA_PATH"] = str(B / "ext/espeak/share/espeak-ng-data")

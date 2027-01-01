@@ -8,12 +8,13 @@ A command-line tool that turns a film into the same film dubbed in Polish, with 
 lektor dub FILM -o OUT.mkv                 the whole way: transcript, script, voices, final sound
 lektor match PROJECT full|half|low         how much the voices should resemble the actors, with metrics
 lektor report PROJECT                      what was found and what was done about it, line by line
-lektor check                               is everything installed
+lektor install PART ...                    base, chatterbox, xvoice, sidon, emotion: only what you want
+lektor check                               what is installed
 ```
 
 `./lektor --help` lists the rest.
 
-- **Install:** [docs/install.md](docs/install.md). Linux and an NVIDIA card with 4 GB.
+- **Install:** [docs/install.md](docs/install.md). Linux and an NVIDIA card with 4 GB. In parts: one voice generator is enough, the cleaner and the mood model are optional, your own PyTorch can be used.
 - **How it works:** [docs/design.md](docs/design.md). In short: separate the voices, write down who says what and how, let an LLM translate and direct, record every line in the actor's voice more than once, listen to the recordings (speech recognition, stress, pace, likeness), take the best, repeat the broken ones, mix.
 - **What was tried and measured:** [notes/](notes/).
 
@@ -24,7 +25,7 @@ lektor check                               is everything installed
 | `chatterbox` | Chatterbox Multilingual | MIT | about 17 min |
 | `balanced` (usual), `fastest`, `fast`, `high` | X-Voice | CC-BY-NC, non-commercial | about 63 min (`balanced`) |
 
-On that scene both did about equally well by the program's own measures; no wider comparison was made. `chatterbox` uses X-Voice too, once per character, for a few Polish lines which show it how to speak.
+On that scene both did about equally well by the program's own measures; no wider comparison was made. If X-Voice is installed, `chatterbox` uses it once per character, for a few Polish lines which show it how to speak; that is how the scene above was made. Alone it works too, with a foreign accent likelier.
 
 ## Before you use it
 

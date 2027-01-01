@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lektor: film + subtitles -> the film dubbed in Polish with the actors' own voices.
 
-  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample chatterbox|fastest|fast|balanced|high]
+  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample chatterbox|fastest|fast|balanced|high] [--cleaner sidon|off|CMD] [--emotion on|off] [--yes]
   lektor run PROJECT [--until STAGE] [--again STAGE]     go on where it stopped; --again = this stage and all after it anew
   lektor status PROJECT                                  what is done, what is weak
   lektor match PROJECT [full|half|low] [--sample LEVEL]  how well the voices are matched, per actor and line; with a setting: change it (`run` then moves the finished recordings, nothing is recorded again; another --sample records everything again, the old ones go to PROJECT/old). full = the actor as he is; half, low = moved off him by 1 and 2 semitones, less where the voice would sound too high
@@ -15,16 +15,37 @@ A toolbox for an LLM (or a person). Nothing here is needed for a result; everyth
   lektor pick PROJECT LINE TAKE                          use this take, whatever the marks say
   lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high= dirt= rough= (0-.25: static with the voice, for a radio) clean=false (without Sidon) pauses=false (as recorded); LINE "*" = all lines, back= hiss= (dB)
   lektor melodies                                        the pack of melodies and when to use them
-  lektor check                                           is everything installed (docs/install.md)
+  lektor install PART ...                                base, chatterbox, xvoice, sidon, emotion: each apart, on the right machine; PyTorch comes by itself, for the card found there. `dub` and `run` offer what they miss (--yes = without asking)
+  lektor check                                           what is installed and what is not (docs/install.md)
 
 Without --subs the program writes the transcript itself. Stages: separate read listen act write speak direct second clean fit mix (listen = the LLM corrects the transcript: who, when, what; mix = the LLM corrects the final sound; second = the LLM sees every take with its marks and decides again). Each reads and writes files of the project folder only (docs/design.md).
-Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name of the machine with the card, "" (usual) = this one, "gpu_dir": .., "cores": "8-11"}"""
+Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name of the machine with the card, "" (usual) = this one, "gpu_dir": .., "cores": "8-11", "cleaner": "off" = do without, "emotion": "on", "python": your own Python with torch, "torch": "2.7.1 cu128" = this build, "auto_install": true}"""
 import argparse, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
 LEVELS = ("off", "chatterbox", "fastest", "fast", "balanced", "high"); LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
 CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="", gpu_dir=".cache/lektor-bench", cores=f"0-{max(os.cpu_count() // 2, 1) - 1}") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
 def far(c): return ["ssh", CFG["gpu_host"], c] if CFG["gpu_host"] else ["bash", "-c", f"cd ~ && {c}"]  # a command on the machine with the card; no gpu_host = this one
 def there(p): return f"{CFG['gpu_host']}:{p}" if CFG["gpu_host"] else str(Path.home() / p)  # a folder on it, for rsync
+PARTS = dict(base=(1.3, "recognition, separation, measuring, mixing"), chatterbox=(3.5, "voice generator, MIT, quick"), xvoice=(1.6, "voice generator, CC-BY-NC, follows the length and the actor closer"), sidon=(1, "cleans the recordings; without it: --cleaner off"), emotion=(.7, "extra, used only with --emotion on: a guess of the actor's mood for the LLM; non-commercial"))  # GB (measured 2027-01-01, rounded), what for; all but base live on the machine with the card, over a shared PyTorch (3-5 GB)
+
+
+def installed(card=True):  # install.sh leaves a mark when a part is whole
+    got = {"base"} & {x.name for x in (BASE / "installed").glob("*")}
+    if card:
+        r = subprocess.run(far(f"ls {CFG['gpu_dir']}/installed 2>/dev/null; echo reached"), stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.split()
+        if "reached" not in r: sys.exit(f"no connection with {CFG['gpu_host']}")
+        got |= {*r} & {*PARTS, "torch"} - {"base"}
+    return got
+
+
+def install(parts):
+    for where, names in (("here", [p for p in parts if p == "base"]), ("card", [p for p in parts if p != "base"])):
+        if not names: continue
+        e = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in (("LEKTOR_PYTHON", CFG.get("python") or os.environ.get("LEKTOR_PYTHON")), ("LEKTOR_TORCH", CFG.get("torch") or os.environ.get("LEKTOR_TORCH"))) if v); src = HERE.parent / "install"
+        if where == "here": c = ["env", f"BASE={BASE}", "bash", str(src / "install.sh"), *names]
+        else: g = CFG["gpu_dir"]; subprocess.run(far(f"mkdir -p {g}/code/install"), check=True, stdin=subprocess.DEVNULL); subprocess.run(["rsync", "-a", f"{src}/", there(f"{g}/code/install") + "/"], check=True); c = far(f"cd {g} && BASE=$PWD {e} bash code/install/install.sh {' '.join(names)}")
+        print("installing", *names, "on", (CFG["gpu_host"] if where == "card" else "") or "this machine", flush=True)
+        if subprocess.run(c, stdin=subprocess.DEVNULL).returncode: sys.exit("the installation did not finish; the same command goes on from where it stopped")
 
 
 class Project:
@@ -37,8 +58,9 @@ class Project:
     first = None
     def bank(s):  # Polish lines of every character, spoken the full way and checked: they end the samples of half and low
         if s.made() == "full" and s.level() != "chatterbox" or not s.level() or (s.d / "out/match/bank.json").exists(): return
+        if "xvoice" not in installed(): return print("    without X-Voice: the way of speaking comes from the film, an accent is likelier", flush=True)
         s.first = "full"; s.py("script_goals.py", "manifest", s.d, 1); s.py("voice_match.py", "bank", s.d); s.first = None
-        s.gpu("bank", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/bank_in", "{w}/bank_raw"], ["out/bank_in"], ["out/bank_raw"], 90); s.gpu("bankclean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/bank_raw", "{w}/bank_clean", "cuda"], ["out/bank_raw"], ["out/bank_clean"], 40); s.py("voice_match.py", "bankcheck", s.d)
+        s.gpu("bank", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/bank_in", "{w}/bank_raw"], ["out/bank_in"], ["out/bank_raw"], 90); s.sidon("bankclean", "out/bank_raw", "out/bank_clean"); s.py("voice_match.py", "bankcheck", s.d)
     def start(s, tool, *a, venv="od", script=True):
         e = s.env(); script or e.pop("SCRIPT", None); o = open(s.log, "a"); c = ["nice", "-n", "19", "taskset", "-c", CFG["cores"], str(BASE / f"venv/{venv}/bin/python"), *([str(HERE / tool)] if tool.endswith(".py") else ["-m", tool]), *map(str, a)]; print("$", shlex.join(c[5:]), file=o, flush=True); return subprocess.Popen(c, cwd=HERE, env=e, stdout=o, stderr=o)
     def wait(s, *p):
@@ -57,6 +79,41 @@ class Project:
         for x in get: subprocess.run(["rsync", "-a", there(f"{g}/{w}/{Path(x).name}") + "/", f"{s.d / x}/"], check=True)
         if '"done": "ok"' not in r.stdout: sys.exit(f"the job on {CFG['gpu_host'] or 'the card'} did not finish: {(r.stdout + r.stderr)[-600:]}")
 
+    def uses(s, what): return (s.conf.get(what) or CFG.get(what) or dict(cleaner="sidon", emotion="off")[what]) != "off"  # emotion: off since 2027-01-01 (the owner): about half of the lines came out "neutral" and whether it helps the script was never checked
+    def sidon(s, job, a, b):  # the cleaner, or the same files in the same form with nothing done
+        c = s.conf.get("cleaner") or CFG.get("cleaner") or "sidon"
+        if c == "off": return s.py("no_clean.py", s.d / a, s.d / b)
+        if c not in ("sidon", "on"):  # somebody else's cleaner: a command which gets the two folders and leaves files of the same names
+            t = s.d / b; t = t.with_name(t.name + "_own"); t.mkdir(parents=True, exist_ok=True); r = subprocess.run([*shlex.split(c), str(s.d / a), str(t)], stdin=subprocess.DEVNULL, stdout=open(s.log, "a"), stderr=subprocess.STDOUT); lost = {x.name for x in (s.d / a).glob("*.wav")} - {x.name for x in t.glob("*.wav")}
+            if r.returncode or lost: sys.exit(f"the cleaner `{c}` failed or left out {len(lost)} files; log: {s.log}")
+            return s.py("no_clean.py", t, s.d / b)
+        s.gpu(job, ["venv/gpu/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/" + Path(a).name, "{w}/" + Path(b).name, "cuda"], [a], [b], 40)
+    def need(s, stages):  # the parts which these stages use
+        m = s.level(); gen = {"chatterbox"} if m == "chatterbox" else {"xvoice"} if m else {"xvoice", "chatterbox"}; n = {"base"}
+        if "act" in stages and s.uses("emotion"): n.add("emotion")
+        if {"speak", "second"} & {*stages}: n |= gen
+        if "voice" in stages and not m: n.add("chatterbox")
+        if {"speak", "second", "clean"} & {*stages} and (s.conf.get("cleaner") or CFG.get("cleaner") or "sidon") in ("sidon", "on"): n.add("sidon")
+        return n
+    def warn(s, stages, got):  # what this project does without, and what it costs: told before the work, not after
+        w = []
+        if not s.uses("cleaner") and {"speak", "clean"} & {*stages}: w.append("no cleaning: noise, music and echo left in the film's lines go into the samples, so the new voices may take them over, and the finished recordings keep the generator's own faults. Less harm with a clean modern film, more with an old or noisy one. To clean: --cleaner sidon")
+        if s.level() == "chatterbox" and "speak" in stages and "xvoice" not in got: w.append("Chatterbox without X-Voice: no Polish lines show it how to speak, so a foreign accent is likelier. Better: lektor install xvoice")
+        for x in w: print("WARNING,", x, flush=True)
+    def ready(s, stages, yes=False):  # before anything is counted: what is missing is offered
+        n = s.need(stages); got = installed(bool(n - {"base"})); miss = [p for p in PARTS if p in n - got]
+        s.warn(stages, got)
+        if not miss: return
+        print("not installed yet:"); [print(f"  {p:10} about {PARTS[p][0]} GB  {PARTS[p][1]}") for p in miss]; print("  (and PyTorch, 3-5 GB, if it is not there)" if miss != ["base"] and "torch" not in got else "", flush=True)
+        if "xvoice" in miss and s.level(): print("  the other generator is enough by itself: --voice-sample chatterbox")
+        if not (yes or CFG.get("auto_install") or sys.stdin.isatty() and input("install now? [y/N] ").strip().lower() in ("y", "yes", "t", "tak")): sys.exit(f"to install: lektor install {' '.join(miss)}")
+        install(miss)
+    def settle(s, **new):  # cleaner=, emotion= for this project
+        for k, v in new.items():
+            if not v or v == (s.conf.get(k) or CFG.get(k) or dict(cleaner="sidon", emotion="off")[k]): continue
+            s.conf[k] = v; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1))
+            if k == "cleaner" and (s.d / "learn/run/clean").exists(): t = s.d / "old" / f"{time.strftime('%m%d-%H%M%S')}-cleaner"; t.mkdir(parents=True); shutil.move(s.d / "learn/run/clean", t / "clean"); "clean" in s.state and s.stale("clean")
+
     # ---------- stages
     def separate(s):
         a = s.d / "out/audio.wav"; o = s.d / SEP; o.mkdir(parents=True, exist_ok=True); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-vn", "-ac", "2", "-ar", "44100", str(a)], check=True)
@@ -69,15 +126,16 @@ class Project:
         s.py("screenwriter.py", "mix", s.d, *s.llm(), script=False); s.fit()
     def act(s):
         s.py("actor_read.py", "x", s.d, "read", script=False); s.py("voice_style.py", "actor", s.d, script=False); o = s.d / "learn/actor"; g = s.d / "gpu/emo"; [(g / x).mkdir(parents=True, exist_ok=True) for x in ("learn/actor", SEP)]
+        if not s.uses("emotion"): return
         shutil.copy(s.d / "lines.json", g / "lines.json"); shutil.copy(s.d / "project.json", g / "project.json"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / SEP / "vocals.wav"), "-ac", "1", "-ar", "16000", str(g / "learn/actor/vocals.wav")], check=True)
-        (g / "models").is_symlink() or (g / "models").symlink_to("../../../models"); s.gpu("emo", ["env", "HF_HUB_OFFLINE=1", "$PWD/venv/xv/bin/python", "$PWD/code/bench/actor_read.py", "x", "$PWD/{w}/emo", "hear"], ["gpu/emo"], []); subprocess.run(["rsync", "-a", there(f"{CFG['gpu_dir']}/out/{s.name}/emo/learn/actor/emotion.json"), str(o)], check=True); s.py("actor_read.py", "x", s.d, "feel", script=False)
+        (g / "models").is_symlink() or (g / "models").symlink_to("../../../models"); s.gpu("emo", ["env", "HF_HUB_OFFLINE=1", "$PWD/venv/gpu/bin/python", "$PWD/code/bench/actor_read.py", "x", "$PWD/{w}/emo", "hear"], ["gpu/emo"], []); subprocess.run(["rsync", "-a", there(f"{CFG['gpu_dir']}/out/{s.name}/emo/learn/actor/emotion.json"), str(o)], check=True); s.py("actor_read.py", "x", s.d, "feel", script=False)
     def write(s):
         given = s.conf.get("script"); llm = ["--llm", s.conf["llm"]] if s.conf.get("llm") else []; s.py("screenwriter.py", "brief", s.d, script=False)
         if given: s.script.parent.mkdir(parents=True, exist_ok=True); shutil.copy(given, s.script); s.py("screenwriter.py", "check", s.d, script=False)
         else: s.py("screenwriter.py", "write", s.d, *llm, script=False); s.py("screenwriter.py", "review", s.d, *llm, script=False)
     def speak(s):
         s.py("revoice.py", "targets", s.d)
-        if s.level(): s.py("voice_match.py", "cut", s.d); s.gpu("match", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/raw", "{w}/clean_film", "cuda"], ["out/match/raw"], ["out/match/clean_film"], 40); s.bank()
+        if s.level(): s.py("voice_match.py", "cut", s.d); s.sidon("match", "out/match/raw", "out/match/clean_film"); s.bank()
         s.py("script_goals.py", "manifest", s.d, s.conf.get("rounds", 2 if s.level() == "chatterbox" else 4))
         if s.level() == "chatterbox":  # the quick generator: its raw takes stay in cbx_raw, without the sound after the last word they go where the others would
             s.py("cbx_goals.py", "orders", s.d); s.gpu("speak", ["venv/cbx/bin/python", "code/bench/cbx_run.py", "{w}/cbx_in", "{w}/cbx_raw"], ["out/cbx_in"], ["out/cbx_raw"]); return s.py("tail_cut.py", s.d / "out/cbx_raw", s.d / "out/run_raw", s.d / "out/cbx_in/texts.json")
@@ -109,7 +167,7 @@ class Project:
         f.write_text(json.dumps(P)); s.state |= {x: s.state.get(x, 0) for x in STAGES[:STAGES.index("direct") + 1]}
         if new: s.speak()
         if did: s.direct()
-    def clean(s): s.gpu("clean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/in", "{w}/clean", "cuda"], ["learn/run/in"], ["learn/run/clean"], 40)
+    def clean(s): s.sidon("clean", "learn/run/in", "learn/run/clean")
     def matched(s): r = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import sys, json; sys.path.insert(0, '.'); import voice_match as m; p, c = sys.argv[1:]; r = json.load(open(p)); print('likeness:', r.get('like', 'full'), '| sample:', r['level']); print(m.say(r['who'], {w: str(x).split(',')[0] for w, x in json.load(open(c)).get('people', {}).items()}))", str(s.d / "learn/run/match.json"), str(s.d / "project.json")], cwd=HERE, capture_output=True, text=True); return r.stdout or r.stderr
     def match(s, like=None, level=None):  # another setting = other recordings; the old ones are put away whole, on both machines
         was = (s.like(), s.level() or "off"); now = (like or was[0], level or was[1])
@@ -138,8 +196,9 @@ class Project:
     def fit(s):
         s.py("scene_script.py", "place", s.d); s.py("clip_report.py", "page", s.d, "learn/run/pick-llm"); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-i", str(s.d / "learn/fit/mix.wav"), "-map", "0:v", "-map", "1:a", "-map", "0:a", "-c:v", "copy", "-c:a:0", "aac", "-b:a:0", "192k", "-c:a:1", "copy", "-metadata:s:a:0", "language=pol", "-metadata:s:a:0", "title=Dubbing (lektor)", "-metadata:s:a:1", "language=eng", "-disposition:a:0", "default", "-disposition:a:1", "0", out], check=True); print("ready:", out)
-    def run(s, until="mix", again=None):
+    def run(s, until="mix", again=None, yes=False):
         if again: [s.state.pop(x, None) for x in STAGES[STAGES.index(again):]]
+        s.ready([x for x in STAGES[:STAGES.index(until) + 1] if x not in s.state], yes)
         for i, x in enumerate(STAGES[:STAGES.index(until) + 1]):
             if x in s.state: continue
             t = time.time(); print(f"[{i + 1}/{len(STAGES)}] {x} ...", flush=True); getattr(s, x)(); s.state[x] = round(time.time() - t); s.save(); print(f"    {s.state[x]} s", flush=True)
@@ -164,8 +223,8 @@ def make(a):
     for x in ("venv", "models", "src", "ext"): (d / x).is_symlink() or (d / x).symlink_to(BASE / x)
     (d / "film.mp4").exists() or (d / "film.mp4").symlink_to(Path(a.film).expanduser().resolve()); a.subs and shutil.copy(Path(a.subs).expanduser(), d / "subs.srt"); old = json.load(open(d / "project.json")) if (d / "project.json").exists() else {}
     if old and (a.voice_match or a.voice_sample): Project(d).match(a.voice_match, a.voice_sample); old = json.load(open(d / "project.json"))
-    if not old: old = dict(voice_match=a.voice_match or "full", voice_sample=a.voice_sample or "balanced")
-    (d / "project.json").write_text(json.dumps(old | {k: v for k, v in dict(all_subs=a.all_subs and str(Path(a.all_subs).expanduser().resolve()), at=a.at, title=a.title or Path(a.film).stem, about=a.about, names=a.names, llm=a.llm, rounds=a.rounds, script=a.script and str(Path(a.script).resolve()), out=str(Path(a.out).expanduser().resolve())).items() if v}, ensure_ascii=False, indent=1)); return Project(d)
+    if not old: old = dict(voice_match=a.voice_match or "full", voice_sample=a.voice_sample or ("chatterbox" if "chatterbox" in (i := installed()) and "xvoice" not in i else "balanced"))
+    (d / "project.json").write_text(json.dumps(old | {k: v for k, v in dict(all_subs=a.all_subs and str(Path(a.all_subs).expanduser().resolve()), at=a.at, title=a.title or Path(a.film).stem, about=a.about, names=a.names, llm=a.llm, rounds=a.rounds, script=a.script and str(Path(a.script).resolve()), cleaner=a.cleaner, emotion=a.emotion, out=str(Path(a.out).expanduser().resolve())).items() if v}, ensure_ascii=False, indent=1)); return Project(d)
 
 
 def show(p, line):
@@ -200,20 +259,22 @@ def check():  # what is missing, on this machine and on the one with the card
         nonlocal bad; bad += not ok; print("ok     " if ok else "MISSING", what, "" if ok else why)
     for x in ("ffmpeg", "rsync", "taskset", "nice"): say(shutil.which(x), x)
     say(shutil.which("claude"), "claude (the usual LLM)", "- not needed if you give --llm CMD: a command which reads the prompt from its input and writes the answer")
-    i = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, sherpa_onnx, transformers, scipy, soundfile"], capture_output=True, text=True) if (BASE / "venv/od/bin/python").exists() else None; say(i and not i.returncode, "environment od", i.stderr[-200:] if i else f"- no {BASE / 'venv/od'}")
-    for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "src/sherpa/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"): say((BASE / x).exists(), x)
     if CFG["gpu_host"] and subprocess.run(["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CFG["gpu_host"], "true"], stdin=subprocess.DEVNULL, capture_output=True).returncode: say(False, f"ssh to {where}"); sys.exit(1)
-    far_ok = lambda c: not subprocess.run(far(c), stdin=subprocess.DEVNULL, capture_output=True).returncode
-    say(far_ok("nvidia-smi"), f"NVIDIA card on {where}")
-    for v, m in (("xv", "torch, transformers, x_transformers, vocos, phonemizer"), ("cbx", "torch, chatterbox")): say(far_ok(f"cd {g} && venv/{v}/bin/python -c 'import {m}'"), f"environment {v} on {where}")
-    for x in ("models/xvoice/model_600000.safetensors", "models/xvoice/vocab.txt", "models/xvoice/vocos/pytorch_model.bin", "models/sidon/decoder_cuda.pt", "models/sidon/feature_extractor_cuda.pt", "ext/xvoice/src/x_voice", "ext/espeak/share/espeak-ng-data"): say(far_ok(f"test -e {g}/{x}"), f"{x} on {where}")
-    print("everything is there" if not bad else f"{bad} missing: docs/install.md"); sys.exit(bool(bad))
+    far_ok = lambda c: not subprocess.run(far(f"cd {g} && {c}"), stdin=subprocess.DEVNULL, capture_output=True).returncode; say(far_ok("nvidia-smi"), f"NVIDIA card on {where}", "- the jobs for the card run only on NVIDIA"); got = installed()
+    tests = dict(base=None, chatterbox="venv/cbx/bin/python -c 'import chatterbox.mtl_tts'", xvoice="venv/xv/bin/python -c 'import torch, transformers, x_transformers, vocos, phonemizer' && test -e models/xvoice/model_600000.safetensors && test -e models/xvoice/vocos/pytorch_model.bin && test -d ext/xvoice/src/x_voice && test -d ext/espeak/share/espeak-ng-data", sidon="venv/gpu/bin/python -c 'import torch, torchaudio, transformers' && test -e models/sidon/decoder_cuda.pt && test -e models/sidon/feature_extractor_cuda.pt", emotion="venv/gpu/bin/python -c 'import torch, transformers'")
+    for p, (gb, what) in PARTS.items():
+        if p not in got: print("-      " if p != "base" else "MISSING", f"{p}: not installed, about {gb} GB ({what})"); bad += p == "base"; continue
+        ok = all((BASE / x).exists() for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "src/sherpa/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx")) and not subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, sherpa_onnx, transformers, scipy, soundfile"], capture_output=True).returncode if p == "base" else far_ok(tests[p]); say(ok, p, f"in part: lektor install {p}")
+    if not got & {"chatterbox", "xvoice"}: say(False, "a voice generator", "- one is enough: lektor install chatterbox (or xvoice)")
+    print("ready" if not bad else f"{bad} missing: docs/install.md"); sys.exit(bool(bad))
 
 
 def main():
     a = argparse.ArgumentParser(prog="lektor", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
     c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the actor as he is, half / low = every character moved off his actor by half a semitone / a semitone, some down, some up, so that they also differ more from each other (new projects: full)"); c.add_argument("--voice-sample", choices=LEVELS, help="how much sample: time against steadiness (new projects: balanced); chatterbox = another generator, about 5 times faster than balanced, the length of a line cannot be ordered")
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="mix"); c.add_argument("--again", choices=STAGES)
+    for c in (s.choices["dub"], s.choices["run"]): c.add_argument("--cleaner", metavar="sidon|off|CMD", help="what cleans the film's lines before they become samples, and the finished recordings. off = nothing, a worse result is likely; CMD = your own, called as CMD IN_DIR OUT_DIR, leaves .wav files of the same names"); c.add_argument("--emotion", choices=("on", "off"), help="on: a model guesses the actor's mood for the LLM, beside his melody, loudness and tempo (usual: off)"); c.add_argument("--yes", action="store_true", help="install what is missing without asking")
+    c = s.add_parser("install"); c.add_argument("parts", nargs="+", choices=PARTS)
     c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("report"); c.add_argument("project"); c.add_argument("line", nargs="?"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")
     c = s.add_parser("match"); c.add_argument("project"); c.add_argument("like", nargs="?", choices=LIKES); c.add_argument("--sample", choices=LEVELS); c = s.add_parser("apart"); c.add_argument("project"); c.add_argument("pairs", nargs="*", metavar="WHO=SEMITONES"); c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); s.add_parser("check"); a = a.parse_args()
@@ -222,9 +283,10 @@ def main():
         for n, p in PACK.items(): print(f"{n:11} {p['when']}")
         return
     if a.do == "check": return check()
-    if a.do == "dub": return make(a).run(a.until or "mix")
+    if a.do == "install": return install(a.parts)
+    if a.do == "dub": p = make(a); return p.run(a.until or "mix", yes=a.yes)
     p = Project(a.project)
-    if a.do == "run": p.run(a.until, a.again)
+    if a.do == "run": p.settle(cleaner=a.cleaner, emotion=a.emotion); p.run(a.until, a.again, a.yes)
     elif a.do == "show": show(p, a.line)
     elif a.do == "apart": p.apart(a.pairs) if a.pairs else print("voices apart, semitones:", p.conf.get("voice_apart") or "off")
     elif a.do == "match":

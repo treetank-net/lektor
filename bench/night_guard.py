@@ -4,7 +4,7 @@ Every second: GPU and CPU temperature. Over PAUSE: the job is frozen (SIGSTOP) u
 If this guard dies the job dies with it (PDEATHSIG). A job which fails is started again up to 3 times (the generator skips finished files). The computer is kept from falling asleep only while the job runs."""
 import ctypes, datetime, json, os, shutil, signal, subprocess, sys, time
 from pathlib import Path
-B = Path.home() / ".cache/lektor-bench"; NAME, END = sys.argv[1], sys.argv[2]; CMD = sys.argv[sys.argv.index("--") + 1:]
+B = Path.cwd() if (Path.cwd() / "code/bench").exists() else Path.home() / ".cache/lektor-bench"; NAME, END = sys.argv[1], sys.argv[2]; CMD = sys.argv[sys.argv.index("--") + 1:]
 PAUSE, GO, KILL = dict(gpu=82, cpu=int(os.environ.get("CPU_PAUSE", 76))), dict(gpu=77, cpu=int(os.environ.get("CPU_PAUSE", 76)) - 4), dict(gpu=89, cpu=88)  # the owner, 01:32: the CPU must stay quiet, the GPU matters less. The GTX 970 holds itself at 79 and slows down hard at 91
 LOG, STATE = B / f"out/guard-{NAME}.log", B / f"out/guard-{NAME}.json"
 sys.path.insert(0, str(B / "bench"))

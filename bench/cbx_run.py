@@ -4,7 +4,7 @@ What of the sample is used (read in its code, 2026-12-30): the way of speaking =
 More (2026-12-31): manner_s = seconds of the manner (6; the model learnt on 6, its build takes more), voice = a long file of the real actor whose timbre vector is averaged over 10 s pieces, while the sound the timbre stage continues from stays ref (so ref can be Polish). manner, print and voice take a list: manner is joined in order, print and voice are averaged with equal weight."""
 import json, sys, time
 from pathlib import Path
-import librosa, numpy as np, torch, torchaudio, perth
+import librosa, numpy as np, perth, soundfile as sf, torch
 if perth.PerthImplicitWatermarker is None: perth.PerthImplicitWatermarker = perth.DummyWatermarker
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 torch.set_grad_enabled(False)  # else the averaged timbre keeps everything for learning and 4 GB is not enough
@@ -21,4 +21,4 @@ for i in todo:
         m.conds.gen["embedding"] = torch.stack([vec[v] for v in many(i["voice"])]).mean(0)
     if "print" in i: m.conds.t3.speaker_emb = torch.from_numpy(m.ve.embeds_from_wavs([librosa.load(I / v, sr=16000)[0] for v in many(i["print"])], sample_rate=16000)).mean(0, keepdim=True).to(dev)
     torch.manual_seed(i.get("seed", 0)); t = time.time(); y = m.generate(i["text"], language_id=i.get("lang", "pl"), cfg_weight=i.get("cfg", .5), exaggeration=i.get("feel", .5))
-    tmp = O / (i["out"] + ".part.wav"); torchaudio.save(str(tmp), y.cpu(), m.sr); tmp.rename(O / i["out"]); print(i["out"], "%.1f s of sound in %.1f s" % (y.shape[-1] / m.sr, time.time() - t), flush=True)
+    tmp = O / (i["out"] + ".part.wav"); sf.write(tmp, y[0].cpu().numpy(), m.sr, subtype="FLOAT"); tmp.rename(O / i["out"]); print(i["out"], "%.1f s of sound in %.1f s" % (y.shape[-1] / m.sr, time.time() - t), flush=True)

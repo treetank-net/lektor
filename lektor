@@ -181,6 +181,7 @@ def change(p, where, pairs):
         q[n] = float(v) if n in ("strength", "loud", "pause", "sure", "breath", "rough") else v; new |= n in ("pl", "tempo")
     (p.script.with_suffix(".try.json")).write_text(json.dumps(D, ensure_ascii=False, indent=1)); shutil.copy(p.script, p.script.with_suffix(".before.json")); shutil.move(p.script.with_suffix(".try.json"), p.script); r = subprocess.run([str(BASE / "venv/od/bin/python"), "screenwriter.py", "check", str(p.d)], cwd=HERE, capture_output=True, text=True); faults = r.stdout.splitlines()[0] if r.stdout else r.stderr[-300:]
     if f"('{k}'," in faults: shutil.move(p.script.with_suffix(".before.json"), p.script); sys.exit(f"not changed, {faults}")
+    if new and (g := p.d / "again.json").exists(): N = json.load(open(g)); own = {r for r, ls in json.loads(p.groups()).items() if k in map(str, ls)}; g.write_text(json.dumps({r: n for r, n in N.items() if r not in own}))  # a new text gets its tries anew
     p.drop(k, new); p.stale("speak" if new else "direct"); print("changed; `lektor run` will", "record this line again" if new else "only correct and choose again"); return new
 
 

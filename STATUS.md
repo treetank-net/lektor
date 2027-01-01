@@ -30,7 +30,7 @@ as an optional external tool.
 ## Rules for this week (re-read every wake-up)
 
 - Write only in `~/projects/personal/lektor/`, the scratchpad, `jmpc:~/.cache/lektor-bench/`,
-  `~/.cache/lektor-bench/` (laptop). No `rm` (move to `_trash/`), no push, no remote, no git checkout/reset.
+  `~/.cache/lektor-bench/` (laptop). No `rm` (move to `_trash/`), no git checkout/reset. Commits are always pushed to `origin` (the owner, 2027-01-01 20:40); making anything public only on their word.
 - Don't touch MagneticPlayer repo or the jmpc agent (no restart). No tokens printed.
 - **jmpc CPU/GPU**: the archive Encode task has priority. Benchmarks on jmpc only 01:00–07:00, only if nothing is
   playing (`/api/player/status`, casts), pause the Encode task first (`POST /api/tasks/<id>/pause`) and ALWAYS resume

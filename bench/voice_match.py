@@ -2,6 +2,7 @@
 Every sample is cut from the film, cleaned by Sidon, brought to one loudness, and ENDS with the very line being dubbed: X-Voice goes on from the end of its sample, so the end gives height and feeling, what stands before it holds the voice.
   fast      the film line alone (way D)                                       closest to each line, the voice wanders most
   balanced  a low and a middle line of his, then the film line (way F)       steadier
+  chatterbox  another generator, about 8 s a take: cbx_goals.py
   high      low, middle, more calm lines up to 16 s, then the film line (J)  dearest; as steady as balanced or a little better (4 lines only)
 Those three say HOW MUCH sample there is (time against steadiness). How ALIKE the voice is to the actor (env NEAR, the program's --voice-match full | half | low): the FINISHED recordings of a character are moved, always the same way and by the same amount: pitch 0 / 1 / 2 semitones, formants 0 / .5 / 1, less where a man would sound too high (moved_after.py, 2026-12-31, six lines: likeness .44 / .35 / .24). Moving the sample instead did not carry the pitch over.
 What the sample is made of (env LIKE, `sample_from` in project.json) was the first try at it and moves the likeness less (whole scene .43 / .39 / .37), but may help against the accent (second_repeat.py, 2026-12-31, six lines of three men, likeness .45 / .42 / .37):
@@ -27,8 +28,8 @@ The numbers (checked by voice_same_check.py on 88 clips of Ben, Harry and Tom):
 import json, os, sys
 from pathlib import Path
 import numpy as np, soundfile as sf
-LEVELS = dict(fastest=0, fast=0, balanced=8, high=16)  # seconds of the constant part, at most
-WORK = dict(fastest=dict(steps=7, layered=False, cfg=2.0), fast=dict(steps=7), balanced=dict(steps=10), high=dict(steps=16))  # the work of X-Voice: steps, three passes each (fastest: two). 10: no metal at all, 1.7 times faster than 16; 7: almost imperceptible, 2.6 times; 7 with two passes: a slightly metallic gleam now and then, 4 times: kept as `fastest`, with that fault told (the owner on Harry's line, 2026-12-31 22:03; speed_try.py). Before that: he hears no difference: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
+LEVELS = dict(chatterbox=8, fastest=0, fast=0, balanced=8, high=16)  # seconds of the constant part, at most
+WORK = dict(fastest=dict(steps=7, layered=False, cfg=2.0), fast=dict(steps=7), balanced=dict(steps=10), high=dict(steps=16), chatterbox=dict(steps=10))  # the work of X-Voice: steps, three passes each (fastest: two). 10: no metal at all, 1.7 times faster than 16; 7: almost imperceptible, 2.6 times; 7 with two passes: a slightly metallic gleam now and then, 4 times: kept as `fastest`, with that fault told (the owner on Harry's line, 2026-12-31 22:03; speed_try.py). Before that: he hears no difference: 16 against 32 with the same draw gave the same clip in 12 of 12 pairs (cosine .98-.99, pitch within 3 Hz, the same words), 2026-12-31
 CLEAR = .15  # share of letters which recognition hears otherwise in the actor's own line, at most, for the constant part
 LOST = .9  # the actor's own line is mumbled whole: it cannot end the sample, another clear line of his at the nearest height does ("They can't get in here", 1.0: all takes broken with a clear base too; .81 still worked). Lines listed in PROJECT/borrow.json (no usable take came out) are treated the same
 HIM, ONE = .4, .4  # under HIM: far from the actor; under ONE: the voice wanders (Ben by the fast way .42, real film actors .35-.55)
@@ -71,7 +72,7 @@ def base(F, who, most):  # the lines of the constant part: low, middle, then his
 def bank(B, G, row):  # which lines of ours are spoken first: clear, typical, low and middle and one more
     F = film(B, G, row); I = B / "out/run_in"; O = B / "out/bank_in"; (O / "ref").mkdir(parents=True, exist_ok=True); M = {i["out"]: i for i in load(I / "manifest.json")["items"]}; items = []
     for w in dict.fromkeys(q["who"] for q in F.values()):
-        for k in base(F, w, 16)[:4]:
+        for k in base(F, w, 16)[:3 if os.environ.get("MATCH") == "chatterbox" else 4]:
             for n in (0, 1): i = M[f"{k:04d}-0.wav"]; items.append(dict(i, seed=9000 + n, out=f"{k:04d}-{n}.wav")); (O / i["ref"]).write_bytes((I / i["ref"]).read_bytes())
     items.sort(key=lambda i: i["seed"]); (O / "manifest.json").write_text(json.dumps(dict(items=items), ensure_ascii=False)); print(len(items), "takes for the bank of Polish lines")
 

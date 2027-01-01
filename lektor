@@ -20,7 +20,7 @@ Without --subs the program writes the transcript itself. Stages: separate read l
 Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name, "gpu_dir": .., "cores": "8-11"}"""
 import argparse, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
-LEVELS = ("off", "fastest", "fast", "balanced", "high"); LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
+LEVELS = ("off", "chatterbox", "fastest", "fast", "balanced", "high"); LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
 CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="jmpc", gpu_dir=".cache/lektor-bench", cores="8-11") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
 
 
@@ -33,7 +33,7 @@ class Project:
     def made(s): return s.first or s.conf.get("sample_from", "full")  # what the sample is made of: full = the actor alone, half = the actor + a Polish line, low = Polish lines only; until 2026-12-31 19:10 this was the likeness setting, now only a hand-made entry of project.json for work on the accent
     first = None
     def bank(s):  # Polish lines of every character, spoken the full way and checked: they end the samples of half and low
-        if s.made() == "full" or not s.level() or (s.d / "out/match/bank.json").exists(): return
+        if s.made() == "full" and s.level() != "chatterbox" or not s.level() or (s.d / "out/match/bank.json").exists(): return
         s.first = "full"; s.py("script_goals.py", "manifest", s.d, 1); s.py("voice_match.py", "bank", s.d); s.first = None
         s.gpu("bank", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/bank_in", "{w}/bank_raw"], ["out/bank_in"], ["out/bank_raw"], 90); s.gpu("bankclean", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/bank_raw", "{w}/bank_clean", "cuda"], ["out/bank_raw"], ["out/bank_clean"], 40); s.py("voice_match.py", "bankcheck", s.d)
     def start(s, tool, *a, venv="od", script=True):
@@ -43,6 +43,7 @@ class Project:
         if bad: sys.exit(f"stage failed: {shlex.join(bad[0][5:])}\n" + "".join(open(s.log).readlines()[-12:]) + f"\nlog: {s.log}")
     def py(s, tool, *a, **k): s.wait(s.start(tool, *a, **k))
     def gpu(s, job, what, send, get, minutes=170):  # one job on the machine with the card, under its temperature guard; waits while a film is playing there
+        import fcntl; lock = open(BASE / "gpu.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)  # one job on the card at a time, whichever project it belongs to; let go when this function ends
         h, g = CFG["gpu_host"], CFG["gpu_dir"]; w = f"out/{s.name}"; sh = lambda c: subprocess.run(["ssh", h, c], stdin=subprocess.DEVNULL, capture_output=True, text=True); o = open(s.log, "a")
         subprocess.run(["ssh", h, f"mkdir -p {g}/{w} {g}/code/bench"], check=True, stdin=subprocess.DEVNULL); subprocess.run(["rsync", "-a", *map(str, HERE.glob("*.py")), f"{h}:{g}/code/bench/"], check=True)
         for x in send: subprocess.run(["rsync", "-a", f"{s.d / x}/", f"{h}:{g}/{w}/{Path(x).name}/"], check=True)
@@ -74,7 +75,10 @@ class Project:
     def speak(s):
         s.py("revoice.py", "targets", s.d)
         if s.level(): s.py("voice_match.py", "cut", s.d); s.gpu("match", ["venv/xv/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/raw", "{w}/clean_film", "cuda"], ["out/match/raw"], ["out/match/clean_film"], 40); s.bank()
-        s.py("script_goals.py", "manifest", s.d, s.conf.get("rounds", 4)); s.gpu("speak", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/run_in", "{w}/run_raw"], ["out/run_in"], ["out/run_raw"], 480 if s.level() == "high" else 170)
+        s.py("script_goals.py", "manifest", s.d, s.conf.get("rounds", 2 if s.level() == "chatterbox" else 4))
+        if s.level() == "chatterbox":  # the quick generator: its raw takes stay in cbx_raw, without the sound after the last word they go where the others would
+            s.py("cbx_goals.py", "orders", s.d); s.gpu("speak", ["venv/cbx/bin/python", "code/bench/cbx_run.py", "{w}/cbx_in", "{w}/cbx_raw"], ["out/cbx_in"], ["out/cbx_raw"]); return s.py("tail_cut.py", s.d / "out/cbx_raw", s.d / "out/run_raw", s.d / "out/cbx_in/texts.json")
+        s.gpu("speak", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/run_in", "{w}/run_raw"], ["out/run_in"], ["out/run_raw"], 480 if s.level() == "high" else 170)
     def direct(s):
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
@@ -109,8 +113,8 @@ class Project:
         if now == was: return print("already", *now)
         if now[1] == was[1] and now[1] != "off": s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("voice"); return print(f"voice match: {now[0]}; `lektor run` moves the finished recordings, nothing is recorded again")
         t = f"old/{time.strftime('%m%d-%H%M%S')}-{'-'.join(was)}"; (s.d / t).mkdir(parents=True); w = f"{CFG['gpu_dir']}/out/{s.name}"
-        for x in ("learn/run", "out/run_in", "out/run_raw", "out/run_out", "out/run_scene", "picks.json"): (s.d / x).exists() and shutil.move(s.d / x, s.d / t / Path(x).name)
-        if "speak" in s.state: subprocess.run(["ssh", CFG["gpu_host"], f"mkdir -p {w}/{t}; for d in run_in run_raw in clean vc_in vc_out; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"], check=True, stdin=subprocess.DEVNULL)
+        for x in ("learn/run", "out/run_in", "out/run_raw", "out/cbx_in", "out/cbx_raw", "out/run_out", "out/run_scene", "picks.json"): (s.d / x).exists() and shutil.move(s.d / x, s.d / t / Path(x).name)
+        if "speak" in s.state: subprocess.run(["ssh", CFG["gpu_host"], f"mkdir -p {w}/{t}; for d in run_in run_raw cbx_in cbx_raw in clean vc_in vc_out; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"], check=True, stdin=subprocess.DEVNULL)
         s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("speak"); print(f"voice match: {now[0]}, sample: {now[1]}; `lektor run` will record everything again; the old recordings: {s.d / t}")
     def apart(s, pairs):  # two characters too alike: one lower, one higher; one constant number per character, a semitone up or two down at most (more up sounds too high: the owner, 2026-12-31); the finished recordings are moved, nothing is recorded again
         P = s.conf.get("people", {}); now = dict(s.conf.get("voice_apart", {})); new = {} if pairs == ["off"] else dict(now)
@@ -142,9 +146,9 @@ class Project:
     def group(s, line): return next(int(k) for k, v in json.loads(s.groups()).items() if line in v)  # the first line of the recording this line belongs to
     def drop(s, line, takes):  # put away what the change made worthless
         k = s.group(line); t = s.d / "old" / time.strftime("%m%d-%H%M%S"); t.mkdir(parents=True, exist_ok=True)
-        for g in ("learn/run/takes", "learn/run/in", "learn/run/clean", *(("out/run_raw", "out/run_out", "out/run_scene/judged") if takes else ())):
+        for g in ("learn/run/takes", "learn/run/in", "learn/run/clean", *(("out/run_raw", "out/cbx_raw", "out/run_out", "out/run_scene/judged") if takes else ())):
             for x in (s.d / g).glob(f"{k:04d}-*"): (t / Path(g).name).mkdir(exist_ok=True); shutil.move(x, t / Path(g).name / x.name)
-        w = f"{CFG['gpu_dir']}/out/{s.name}"; o = f"{w}/old/{t.name}"; dirs = "in clean" + (" run_raw" if takes else "")  # the same on the other machine, or it would come back
+        w = f"{CFG['gpu_dir']}/out/{s.name}"; o = f"{w}/old/{t.name}"; dirs = "in clean" + (" run_raw cbx_raw" if takes else "")  # the same on the other machine, or it would come back
         subprocess.run(["ssh", CFG["gpu_host"], f"for d in {dirs}; do mkdir -p {o}/$d; find {w}/$d -maxdepth 1 -name '{k:04d}-*' -exec mv -t {o}/$d {{}} + 2>/dev/null; done; true"], check=True, stdin=subprocess.DEVNULL)
         if takes:
             for w in (s.d / "out/run_scene").glob("words-*.jsonl"): w.write_text("".join(q for q in open(w).readlines() if f'"f": "{k:04d}-' not in q))
@@ -189,7 +193,7 @@ def change(p, where, pairs):
 
 def main():
     a = argparse.ArgumentParser(prog="lektor", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
-    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the actor as he is, half / low = every character moved off his actor by half a semitone / a semitone, some down, some up, so that they also differ more from each other (new projects: full)"); c.add_argument("--voice-sample", choices=LEVELS, help="how much sample: time against steadiness (new projects: balanced)")
+    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the actor as he is, half / low = every character moved off his actor by half a semitone / a semitone, some down, some up, so that they also differ more from each other (new projects: full)"); c.add_argument("--voice-sample", choices=LEVELS, help="how much sample: time against steadiness (new projects: balanced); chatterbox = another generator, about 5 times faster than balanced, the length of a line cannot be ordered")
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="mix"); c.add_argument("--again", choices=STAGES)
     c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("report"); c.add_argument("project"); c.add_argument("line", nargs="?"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")

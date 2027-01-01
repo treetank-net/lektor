@@ -4,7 +4,7 @@ stretched = the most any .08 s of the raw take was drawn out, times | hole = sil
 A silence between words does not count: there the raw take is silent, or at the quiet border of two words."""
 import json, sys
 from pathlib import Path
-import numpy as np, parselmouth, soundfile as sf
+import numpy as np, voice_tools, soundfile as sf
 from scipy.fft import dct
 from scipy.signal import resample_poly
 SR, HOP = 16000, 160
@@ -17,7 +17,7 @@ def load(f):
 def feats(x):
     n = 512; P = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(np.pad(x, n // 2), n)[::HOP] * np.hanning(n))) ** 2; q = np.fft.rfftfreq(n, 1 / SR); m = lambda f: 2595 * np.log10(1 + f / 700); c = np.linspace(m(80), m(7600), 26)
     F = np.maximum(0, 1 - abs(m(q)[:, None] - c[None, 1:-1]) / (c[1] - c[0])); e = 10 * np.log10(P.sum(1) + 1e-9); e -= np.percentile(e, 95); L = 10 * np.log10(P @ F + 1e-9); L = np.maximum(L - np.percentile(L, 99), -55); C = dct(L, axis=1, norm="ortho")[:, 1:9] / 10
-    p = parselmouth.Sound(x, float(SR)).to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.); h = p.selected_array["frequency"]; t = np.arange(len(e)) * .01; v = np.interp(t, p.xs(), (h > 0) * 1.) > .7; k = h > 0; st = np.where(v, np.interp(t, p.xs()[k], 12 * np.log2(h[k])), np.nan); st -= np.nanmedian(st); return np.c_[C, np.maximum(e, -45) / 12], e, st
+    p = voice_tools.Sound(x, float(SR)).to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.); h = p.selected_array["frequency"]; t = np.arange(len(e)) * .01; v = np.interp(t, p.xs(), (h > 0) * 1.) > .7; k = h > 0; st = np.where(v, np.interp(t, p.xs()[k], 12 * np.log2(h[k])), np.nan); st -= np.nanmedian(st); return np.c_[C, np.maximum(e, -45) / 12], e, st
 
 
 def path(A, B_):  # the cheapest way through both clips; counted by anti-diagonals, whose cells do not depend on each other (the same numbers as cell by cell, about 40 times sooner)

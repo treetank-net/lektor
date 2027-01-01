@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import parselmouth
+import voice_tools
 
 sys.path.insert(0, str(Path(__file__).parent))
 from pitch_track import track  # noqa: E402
@@ -48,7 +48,7 @@ except ImportError:  # pragma: no cover
         return out
 
 # ---- adapters: the loop is engine- and language-agnostic; nEMO + Edge pl-PL is the first instance.
-# A TTS adapter: (text, gender, rate %) -> (parselmouth Sound, [(word, t0, t1)]), cached under a key.
+# A TTS adapter: (text, gender, rate %) -> (voice_tools Sound, [(word, t0, t1)]), cached under a key.
 # A language adapter: syllabifier word -> [(syllable, nucleus letter offset)], vowel letters, a romanisation of the
 # letters onto the aligner's alphabet (MMS_FA: romanised a-z, one symbol per letter so letters keep their spans).
 NEMO = Path.home() / ".cache/lektor-bench/corpora/nEMO"
@@ -186,7 +186,7 @@ def _fa():
 
 
 def analyse(snd, text):
-    """snd: parselmouth Sound. -> dict(med_hz, t, hz, db, syl=[{w, syl, t0, t1, n0, n1, st, st0, st1, voiced,
+    """snd: voice_tools Sound. -> dict(med_hz, t, hz, db, syl=[{w, syl, t0, t1, n0, n1, st, st0, st1, voiced,
     from_end}], words=[(t0, t1)], dur). The bank's own aligner (pl_align.align_one, format v2: boundaries at midpoints
     between CTC spikes, word edges grown into speech), so human, TTS and output are cut the same way as the bank."""
     import pl_align
@@ -231,7 +231,7 @@ def cached_analysis(key, snd_fn, text):
 
 def human(fid, M):
     m = M[fid]
-    return cached_analysis(f"h_{fid}", lambda: parselmouth.Sound(str(NEMO / "wav" / f"{fid}.wav")), m["normalized_text"])
+    return cached_analysis(f"h_{fid}", lambda: voice_tools.Sound(str(NEMO / "wav" / f"{fid}.wav")), m["normalized_text"])
 
 
 def rate_for(fid, M):
@@ -795,8 +795,8 @@ def vcmeasure():
         fid, kind = it["out"][:-4].split("__")
         text = M[fid]["normalized_text"]
         H = human(fid, M)
-        S_ = analyse(parselmouth.Sound(str(LEARN / "vc-in" / it["src"])), text)
-        O_ = analyse(parselmouth.Sound(str(po)), text)
+        S_ = analyse(voice_tools.Sound(str(LEARN / "vc-in" / it["src"])), text)
+        O_ = analyse(voice_tools.Sound(str(po)), text)
         pr = [(o["st"], s_["st"], h["st"]) for o, s_, h in zip(O_["syl"], S_["syl"], H["syl"])
               if None not in (o["st"], s_["st"], h["st"])]
         if len(pr) < 3 or len(O_["syl"]) != len(H["syl"]):
@@ -914,7 +914,7 @@ def formants(n=12, n_png=6):
         H, E = human(fid, M), edge(fid, M, 0)
         if len(E["syl"]) != len(H["syl"]):
             continue
-        snd_h = parselmouth.Sound(str(NEMO / "wav" / f"{fid}.wav"))
+        snd_h = voice_tools.Sound(str(NEMO / "wav" / f"{fid}.wav"))
         sig = {"human": (snd_h, H), "edge": (E["snd"], E)}
         for nm, P in SPEC_CONFIGS.items():
             if P is None:

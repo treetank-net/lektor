@@ -9,12 +9,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 
 def one(job):
-    import parselmouth, torch, torchaudio
+    import voice_tools, torch, torchaudio
     import abs_loop as AL
     torch.set_num_threads(2)
     key, p, text = job
     F = AL._fa()
-    s = parselmouth.Sound(str(p))
+    s = voice_tools.Sound(str(p))
     s = (s.convert_to_mono() if s.n_channels > 1 else s).resample(F["b"].sample_rate)
     with torch.inference_mode():
         lp = torch.log_softmax(F["model"](torch.from_numpy(s.values.astype(np.float32)))[0][0], -1)

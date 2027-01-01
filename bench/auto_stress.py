@@ -3,7 +3,7 @@ Only PLAN (which words are stressed) is a decision, made from the text before an
 Usage: x BENCH clips [k n] -> learn/hand/auto | x BENCH base | x BENCH one mix (the word "one" is read by scene_full)"""
 import shutil, sys
 import numpy as np
-import parselmouth
+import voice_tools
 import scene_notes
 from abs_loop import words_of
 from pl_syl import pl_syllables
@@ -142,15 +142,15 @@ def recipe(i, S, W, comma, fresh=False):
 
 def one(i):
     if i in FINE: shutil.copy(D / "acc" / f"{i:04d}.wav", D / "auto" / f"{i:04d}.wav"); return
-    t = next(t for t in T if int(t[0]) == i); W = words_of(t[5]); M = parselmouth.Sound(str(B / TAKE[i])).convert_to_mono() if i in TAKE else source(i, t[5]); sr = int(M.sampling_frequency)
+    t = next(t for t in T if int(t[0]) == i); W = words_of(t[5]); M = voice_tools.Sound(str(B / TAKE[i])).convert_to_mono() if i in TAKE else source(i, t[5]); sr = int(M.sampling_frequency)
     if i in TAKE: o = source(i, t[5]); M.values[:] = M.values * level(o.values[0], int(o.sampling_frequency)) / level(M.values[0], sr)  # as loud as the scene's take
-    R = M if i in TAKE else parselmouth.Sound(str(D / "acc" / f"{i:04d}.wav")).convert_to_mono(); print("  same timing as the scene's clip: %.3f %.3f s" % (R.xmax, M.xmax)); assert abs(R.xmax - M.xmax) < .02  # the melody the owner knows as "before"
+    R = M if i in TAKE else voice_tools.Sound(str(D / "acc" / f"{i:04d}.wav")).convert_to_mono(); print("  same timing as the scene's clip: %.3f %.3f s" % (R.xmax, M.xmax)); assert abs(R.xmax - M.xmax) < .02  # the melody the owner knows as "before"
     if i in PAUSE:
         S = Sound(M, t[1], W); q = next(q for q, r in enumerate(S.syl) if r[0] == W.index(PAUSE[i][0])); a, b = S.vow[q - 1][1], S.vow[q][0]; g = float(S.t[a + int(np.argmin((S.mid + S.hiss)[a:b]))]); print("  pause put in at %.3f" % g); M, R = (scene_notes.cut(m, f"{PAUSE[i][1]}@{g}") for m in (M, R))
         if i in OTHER:
-            o = parselmouth.Sound(str(B / OTHER[i])).convert_to_mono(); s = Sound(o, t[1], W); z = s.vow[q - 1][1]; z += int(np.argmin((s.mid + s.hiss)[z:s.vow[q][0]])); y = o.values[0][int(s.t[z] * sr):]; assert int(o.sampling_frequency) == sr
+            o = voice_tools.Sound(str(B / OTHER[i])).convert_to_mono(); s = Sound(o, t[1], W); z = s.vow[q - 1][1]; z += int(np.argmin((s.mid + s.hiss)[z:s.vow[q][0]])); y = o.values[0][int(s.t[z] * sr):]; assert int(o.sampling_frequency) == sr
             last = np.where(np.abs(y) > .02 * np.abs(y).max())[0]; y = y[max(last[0] - int(.02 * sr), 0):last[-1] + int(.04 * sr)] * level(M.values[0], sr) / level(o.values[0], sr); h = int(.01 * sr); y[:h] *= np.linspace(0, 1, h); y[-h:] *= np.linspace(1, 0, h)
-            M, R = (parselmouth.Sound(np.r_[m.values[0][:int((g + PAUSE[i][1]) * sr)], y], sr) for m in (M, R)); print("  from another take: %.2f s" % (len(y) / sr))
+            M, R = (voice_tools.Sound(np.r_[m.values[0][:int((g + PAUSE[i][1]) * sr)], y], sr) for m in (M, R)); print("  from another take: %.2f s" % (len(y) / sr))
     S = Sound(M, t[1], W); note, dur, said = recipe(i, S, W, any(PLAN[i][0] + c in t[5].lower().rstrip(".") for c in ",."), any(c + " " + PLAN[i][0] in t[5].lower() for c in ",.")); k = next(q for q, r in enumerate(S.syl) if r[0] == W.index(PLAN[i][0]))
     for r, (a, b), p in zip(S.syl, S.vow, note): print("  %-6s vowel %.3f-%.3f (aligner %.3f) %s" % (r[2], S.t[a], S.t[b], r[4], p))
     print("  stretched", [(round(a, 3), round(b, 3), v) for a, b, v in dur], "voiced consonants", said)

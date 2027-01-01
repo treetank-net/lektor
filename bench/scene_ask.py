@@ -2,8 +2,8 @@
 Usage: x BENCH clips -> learn/hand/{ask,ask2}: the scene "mine" with questions 1, 12, 47 done this way, ask2 jumps higher. x BENCH one mix ask|ask2"""
 import shutil, sys
 import numpy as np
-import parselmouth
-from parselmouth.praat import call
+import voice_tools
+from voice_tools import call
 from scipy.interpolate import PchipInterpolator
 from abs_loop import words_of
 from scene_full import T
@@ -15,7 +15,7 @@ UP = {"ask": 7., "ask2": 11.}
 
 
 def ask(f, who, text, j, up, out, slow=1., start=None, low=-1.):
-    M = parselmouth.Sound(str(f)).convert_to_mono(); W = words_of(text); wl = spans(M, " ".join(W), "ask"); g0, c0, gap, _, b0 = wave(M, MED[who, 1], *wl, raw=text)[:5]
+    M = voice_tools.Sound(str(f)).convert_to_mono(); W = words_of(text); wl = spans(M, " ".join(W), "ask"); g0, c0, gap, _, b0 = wave(M, MED[who, 1], *wl, raw=text)[:5]
     L, w = [], -1
     for ch, t, first in wl[1]:
         w += first

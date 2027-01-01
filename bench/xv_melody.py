@@ -4,7 +4,7 @@ raw = the take (of all with the actor's sample) whose own melody is already clos
 mel = Edge's pitch on it; both = Edge's pitch and syllable lengths."""
 import json, sys
 from pathlib import Path
-import numpy as np, parselmouth
+import numpy as np, voice_tools
 sys.path.insert(0, str(Path(__file__).parent))
 from abs_loop import analyse, words_of, resynth_full  # noqa: E402
 SR = 24000
@@ -15,7 +15,7 @@ say = {int(k): v["say"] for k, v in json.load(open(B / "out/film/word-prosody-co
 
 
 def rd(p):
-    s = parselmouth.Sound(str(p))
+    s = voice_tools.Sound(str(p))
     return (s.convert_to_mono() if s.n_channels > 1 else s).resample(SR)
 
 
@@ -74,7 +74,7 @@ def main():
                 pts += [(a + 0.002, q), (b - 0.002, q)]
         for n, o in (("raw", raw), ("mel", resynth_full(raw, pitch, None)), ("both", resynth_full(raw, pitch, pts))):
             x = o.values[0]
-            parselmouth.Sound(0.9 * x / np.abs(x).max(), SR).save(str(OUT / f"{i:04d}-{n}.wav"), "WAV")
+            voice_tools.Sound(0.9 * x / np.abs(x).max(), SR).save(str(OUT / f"{i:04d}-{n}.wav"), "WAV")
         rep[i] = {"take": c["f"], "st": round(c["d"], 2), "tempo": round(2 ** c["tempo"], 2)}
         # check: is the melody really on the clip?
         for n in ("raw", "mel", "both"):

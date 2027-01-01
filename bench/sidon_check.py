@@ -5,13 +5,13 @@ Exam, one line of text, worst syllable: the one place the owner called robotic .
 Usage: (venv/od) x BENCH RAW_DIR CLEAN_DIR TEXT K N -> part K of N, for every clip the three worst places of each, with the syllable"""
 import json, sys
 from pathlib import Path
-import numpy as np, parselmouth
+import numpy as np, voice_tools
 from scipy.signal import butter, sosfiltfilt
 from damage import SR, feats, load, path
 
 
 def repeats(x, lo, hi):  # how well one vibration repeats the one before, in a band; and the pitch
-    y = sosfiltfilt(butter(4, (lo, hi), "band", fs=SR, output="sos"), x); p = parselmouth.Sound(x, float(SR)).to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=600.); t = np.arange(len(x) // 160 + 1) * .01; h, k = p.selected_array["frequency"], None; k = h > 0
+    y = sosfiltfilt(butter(4, (lo, hi), "band", fs=SR, output="sos"), x); p = voice_tools.Sound(x, float(SR)).to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=600.); t = np.arange(len(x) // 160 + 1) * .01; h, k = p.selected_array["frequency"], None; k = h > 0
     v = np.interp(t, p.xs(), k * 1.) > .7; f = np.where(v, np.interp(t, p.xs()[k], h[k]), np.nan); out = np.full(len(t), np.nan)
     for i in np.flatnonzero(v):
         c, w, T = i * 160, 120, SR / f[i]; a = y[max(c - w, 0):c + w]; best = -1
@@ -37,7 +37,7 @@ def worst(raw, clean, text):  # the three most blurred syllables: [(blur, word),
     import torch; torch.set_num_threads(1)
     from auto_stress import Sound, words_of
     from waves import MED
-    D, back = compare(raw, clean); M = parselmouth.Sound(str(raw)); h = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=600.).selected_array["frequency"]; MED["X", 1] = float(np.median(h[h > 0])); W = words_of(text); S = Sound(M, "X", W); z = np.nan_to_num(D["blur"]); z = np.array([z[max(i - 1, 0):i + 2].min() for i in range(len(z))]); o = []
+    D, back = compare(raw, clean); M = voice_tools.Sound(str(raw)); h = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=600.).selected_array["frequency"]; MED["X", 1] = float(np.median(h[h > 0])); W = words_of(text); S = Sound(M, "X", W); z = np.nan_to_num(D["blur"]); z = np.array([z[max(i - 1, 0):i + 2].min() for i in range(len(z))]); o = []
     for r, (a, b) in zip(S.syl, S.vow):
         m = (back >= S.t[a] * 100 - 2) & (back <= S.t[b] * 100 + 2)
         if m.any(): o.append((round(float(z[m].max()), 2), f"{W[r[0]]}: {r[2]}"))
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     from waves import MED
     for f in sorted(I.glob("*.wav"))[K::N]:
         if not (O / f.name).exists(): print(f.stem, "no clean clip"); continue
-        D, back = compare(f, O / f.name); M = parselmouth.Sound(str(f)); h = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=600.).selected_array["frequency"]; MED["X", 1] = float(np.median(h[h > 0])); S = Sound(M, "X", words_of(text)); vow = [(S.t[a], S.t[b], r[2]) for r, (a, b) in zip(S.syl, S.vow)]; out = {}
+        D, back = compare(f, O / f.name); M = voice_tools.Sound(str(f)); h = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=600.).selected_array["frequency"]; MED["X", 1] = float(np.median(h[h > 0])); S = Sound(M, "X", words_of(text)); vow = [(S.t[a], S.t[b], r[2]) for r, (a, b) in zip(S.syl, S.vow)]; out = {}
         for k, d in D.items():
             z = np.nan_to_num(d); z = np.array([z[max(i - 1, 0):i + 2].min() if k != "colour" else z[max(i - 1, 0):i + 2].mean() for i in range(len(z))]); w = []  # lasting 30 ms
             for a, b, s in vow:

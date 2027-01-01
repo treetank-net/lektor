@@ -7,7 +7,7 @@ import json, os, re, sys
 from pathlib import Path
 import numpy as np
 _a = sys.argv[:]; B = Path(sys.argv[2]).expanduser(); sys.argv = ["x", "x", str(B), "0", "1"]
-import parselmouth, soundfile as sf, scene_full, direction
+import voice_tools, soundfile as sf, scene_full, direction
 from project import lines
 from script_goals import syl
 from voice_like import like
@@ -29,7 +29,7 @@ def ears(M, text, n):  # the learned half of the stress mark (ear.py): with dete
 
 def clip(f, text):
     from detect import describe
-    x, r = sf.read(f); x = x.mean(1) if x.ndim > 1 else x; h = r // 100; e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); on = e > e.max() - 30; v = np.flatnonzero(on); sec = (v[-1] - v[0] + 1) / 100; gaps = [round(float(b - a) / 100, 2) for a, b in zip(v, v[1:]) if b - a > 18]; d = describe(parselmouth.Sound(np.asarray(x, float), float(r)), text); o = np.array(d["out"]); o = o + ears(parselmouth.Sound(np.asarray(x, float), float(r)), text, len(o)); rank = np.argsort(-o)
+    x, r = sf.read(f); x = x.mean(1) if x.ndim > 1 else x; h = r // 100; e = 10 * np.log10((x[:len(x) // h * h].reshape(-1, h) ** 2).mean(1) + 1e-12); on = e > e.max() - 30; v = np.flatnonzero(on); sec = (v[-1] - v[0] + 1) / 100; gaps = [round(float(b - a) / 100, 2) for a, b in zip(v, v[1:]) if b - a > 18]; d = describe(voice_tools.Sound(np.asarray(x, float), float(r)), text); o = np.array(d["out"]); o = o + ears(voice_tools.Sound(np.asarray(x, float), float(r)), text, len(o)); rank = np.argsort(-o)
     word = lambda j: "/".join("%+.0f" % h_ for h_, s in zip(d["h"], d["syl"]) if s["word"] == j)
     return dict(seconds=round(float(sec), 2), spoken=round(float(sec - sum(gaps)), 2), tempo=round(syl(text) / max(sec - sum(gaps), .1), 1), stress=[d["words"][j] for j in rank[:2] if o[j] > -9], strength={d["words"][j]: round(float(o[j]), 1) for j in rank if o[j] > -9}, melody=" ".join(f"{w}({word(j)})" for j, w in enumerate(d["words"])), range=round(d["span"], 1), end=round(d["end"], 1), pauses=gaps)
 

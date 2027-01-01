@@ -5,8 +5,8 @@ A hill lifts the stressed vowel to a set height above the blue line; movement el
 Lines the owner edited stay as they chose them, in all versions; their hills (10, 55, 56, 60) are in both mine and other."""
 import json, shutil, sys
 import numpy as np
-import parselmouth
-from parselmouth.praat import call
+import voice_tools
+from voice_tools import call
 from abs_loop import words_of
 from pl_syl import pl_syllables
 from score_check import SMALL
@@ -67,7 +67,7 @@ def render(M, who, text, hills, st, end, fn):
         x = call(pt, "Get time from index", k); call(new, "Add point", x, call(pt, "Get value at index", k) * 2 ** (np.interp(x, g, d) / 12))
     call([m, new], "Replace pitch tier"); s = call(m, "Get resynthesis (overlap-add)"); x = s.values[0] * 10 ** (np.interp(s.xs(), g, GAIN[st] * up) / 20)
     x *= level(M.values[0], M.sampling_frequency) / level(x, s.sampling_frequency)
-    parselmouth.Sound(np.clip(x, -.99, .99), s.sampling_frequency).save(str(fn), "WAV"); return d
+    voice_tools.Sound(np.clip(x, -.99, .99), s.sampling_frequency).save(str(fn), "WAV"); return d
 
 
 def clips(k, n):
@@ -77,11 +77,11 @@ def clips(k, n):
         i = int(t[0]); f = f"{i:04d}.wav"
         for v in ("now", "mine", "other"): shutil.copy(SRC / f, D / v / f)
         if i in PICK:
-            s = parselmouth.Sound(str(B / f"learn/owner/hills-20261224/{PICK[i]}.wav")).convert_to_mono(); o = parselmouth.Sound(str(SRC / f)); s.values[:] *= level(o.values[0], o.sampling_frequency) / level(s.values[0], s.sampling_frequency)
+            s = voice_tools.Sound(str(B / f"learn/owner/hills-20261224/{PICK[i]}.wav")).convert_to_mono(); o = voice_tools.Sound(str(SRC / f)); s.values[:] *= level(o.values[0], o.sampling_frequency) / level(s.values[0], s.sampling_frequency)
             for v in ("mine", "other"): s.save(str(D / v / f), "WAV")
             print(i, "owner's hills, length", round(o.xmax, 2), "->", round(s.xmax, 2)); continue
         if i in OWN and i != 5 or i not in S or i == 5: continue
-        text, sc = t[5], dict(S[i][4]); M = parselmouth.Sound(str(SRC / f)).convert_to_mono()
+        text, sc = t[5], dict(S[i][4]); M = voice_tools.Sound(str(SRC / f)).convert_to_mono()
         if i == 4: text += " Nie będzie nas w domu aż do północy."; sc |= S[5][4]  # one breath with line 5
         W = words_of(text); H = []
         for x, h in sc.items():

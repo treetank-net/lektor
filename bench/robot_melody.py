@@ -3,8 +3,8 @@ Clone and actress are matched in time by the sound (DTW on 26 bands, 10 ms); the
 Comparison on the matched frames, clone against actress, both at equal loudness: level per band (mean of dB, + = the clone has more; pulls everything down where the clone is quieter in dips, use robot_bands.py for levels); how much each band moves from frame to frame (ratio, under 1 = smoother than she is); clean tone (hnr, dB)."""
 import sys
 from pathlib import Path
-import numpy as np, parselmouth as P, soundfile as sf
-from parselmouth.praat import call
+import numpy as np, voice_tools as P, soundfile as sf
+from voice_tools import call
 from anger_ref import SR, level
 from robot_actress import B, L, LINES, W, cut
 BANDS = [(100, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 6000), (6000, 8000), (8000, 11000)]

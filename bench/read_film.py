@@ -60,9 +60,9 @@ def cast():
 
 
 def lines():
-    import parselmouth, soundfile as sf; from spk_sim import Spk
+    import voice_tools, soundfile as sf; from spk_sim import Spk
     C = cues(); K = Spk(B); v, g = wav(S / "vocals.wav", SR), wav(S / "no_vocals.wav", SR); cut = lambda x, c: x[int(max(c["a"] - .03, 0) * SR):int((c["b"] + .05) * SR)]; unit = lambda e: np.asarray(e) / np.linalg.norm(e)
-    for c in C: y = cut(v, c); c["e"] = unit(K.emb(y, SR)); h = parselmouth.Sound(y.astype(float), float(SR)).to_pitch_ac(time_step=.01, pitch_floor=65., pitch_ceiling=500.).selected_array["frequency"]; h = h[h > 0]; c["f0"] = float(np.median(h)) if len(h) > 10 else None; c["clear"] = float(10 * np.log10(np.mean(y ** 2) / (np.mean(cut(g, c) ** 2) + 1e-9) + 1e-9)); c["d"] = c["b"] - c["a"]
+    for c in C: y = cut(v, c); c["e"] = unit(K.emb(y, SR)); h = voice_tools.Sound(y.astype(float), float(SR)).to_pitch_ac(time_step=.01, pitch_floor=65., pitch_ceiling=500.).selected_array["frequency"]; h = h[h > 0]; c["f0"] = float(np.median(h)) if len(h) > 10 else None; c["clear"] = float(10 * np.log10(np.mean(y ** 2) / (np.mean(cut(g, c) ** 2) + 1e-9) + 1e-9)); c["d"] = c["b"] - c["a"]
     long = [i for i, c in enumerate(C) if c["d"] >= .8]; G = [[i] for i in long]; M = lambda p: unit(np.sum([C[i]["e"] * C[i]["d"] for i in p], 0))
     while len(G) > 1:  # average linkage, the closest two groups first
         s, a, b = max((float(np.mean([C[i]["e"] @ C[j]["e"] for i in p for j in q])), x, y) for x, p in enumerate(G) for y, q in enumerate(G) if x < y)

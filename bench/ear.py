@@ -28,7 +28,7 @@ def rows(S, W, f=None, t=None):  # one row a word; S = auto_stress.Sound; f, t =
 
 
 def look(M, text):  # praat sound + text -> words, rows
-    import parselmouth
+    import voice_tools
     from auto_stress import Sound, words_of
     from waves import MED
     p = M.to_pitch_ac(time_step=.005, pitch_floor=75., pitch_ceiling=500.); f, r, t = p.selected_array["frequency"], p.selected_array["strength"], p.xs(); f = np.where(r > .5, f, 0); MED["X", 1] = float(np.median(f[f > 0])); W = words_of(text); return W, rows(Sound(M, "X", W), W, f, t)
@@ -44,7 +44,7 @@ def function(w):
 
 
 def learn(B, n, k):
-    import parselmouth, soundfile as sf, subprocess, torch; torch.set_num_threads(1)
+    import voice_tools, soundfile as sf, subprocess, torch; torch.set_num_threads(1)
     import main_word as m
     out = []; src = {}
     for play in ("dulska", "rozmowy"):
@@ -55,7 +55,7 @@ def learn(B, n, k):
                 if (q % k) != n: continue
                 f = src.setdefault((play, s[0]["act"]), None) or src.update({(play, s[0]["act"]): next(f for d in ("dulska", "wl", "play") for f in (B / "corpora" / d).rglob(m.F[play][s[0]["act"]] + "*") if f.suffix in (".mp3", ".wav", ".ogg", ".flac"))}) or src[play, s[0]["act"]]; a, b = max(s[0]["t0"] - .08, 0), s[-1]["t1"] + .3
                 x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(f), "-ac", "1", "-ar", "24000", "-f", "f32le", "-"], capture_output=True).stdout, np.float32).astype(float)
-                try: W, X = look(parselmouth.Sound(x, 24000.), " ".join(w["w"] for w in s))
+                try: W, X = look(voice_tools.Sound(x, 24000.), " ".join(w["w"] for w in s))
                 except Exception as e: print("skipped", q, repr(e)[:80]); continue
                 if len(W) == len(s): out.append(dict(chunk=c, play=play, act=s[0]["act"], W=W, X=X.tolist(), y=int(R[str(q)][0]) - 1, mark=[bool(w["mark"]) for w in s]))
     json.dump(out, open(m.O / f"rows-{n}.json", "w")); print(n, len(out))
@@ -79,9 +79,9 @@ SAID = [("0000-gold", "powinna"), ("0028-auto-round1", "siebie"), ("0028-auto-ro
 
 
 def check(B):
-    import parselmouth, scene_full, torch; from detect import describe; torch.set_num_threads(1); T = {int(t[0]): t[5] for t in scene_full.T}; r = [0, 0, 0, 0]
+    import voice_tools, scene_full, torch; from detect import describe; torch.set_num_threads(1); T = {int(t[0]): t[5] for t in scene_full.T}; r = [0, 0, 0, 0]
     for f, w in SAID:
-        M = parselmouth.Sound(str(B / f"learn/verdicts/{f}.wav")).convert_to_mono(); t = T[int(f[:4])]; h = heard(M, t); a = sorted((k for k in h if not function(k.split("#")[0])), key=lambda k: -h[k]); d = describe(M, t); b = [d["words"][j] for j in np.argsort(-np.array(d["out"])) if d["out"][j] > -9]; ok = w.split("|"); r = [r[0] + (a[0] in ok), r[1] + bool({*a[:2]} & {*ok}), r[2] + (b[0] in ok), r[3] + bool({*b[:2]} & {*ok})]; print(f"{f:24} the owner: {w:10} the ear: {a[:3]} | detect.py: {b[:3]}")
+        M = voice_tools.Sound(str(B / f"learn/verdicts/{f}.wav")).convert_to_mono(); t = T[int(f[:4])]; h = heard(M, t); a = sorted((k for k in h if not function(k.split("#")[0])), key=lambda k: -h[k]); d = describe(M, t); b = [d["words"][j] for j in np.argsort(-np.array(d["out"])) if d["out"][j] > -9]; ok = w.split("|"); r = [r[0] + (a[0] in ok), r[1] + bool({*a[:2]} & {*ok}), r[2] + (b[0] in ok), r[3] + bool({*b[:2]} & {*ok})]; print(f"{f:24} the owner: {w:10} the ear: {a[:3]} | detect.py: {b[:3]}")
     print(f"first word right: the ear {r[0]}, detect.py {r[2]} of {len(SAID)}; among the first two: {r[1]}, {r[3]}")
 
 

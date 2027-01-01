@@ -2,7 +2,7 @@
 of every syllable. The bank is what the intonation agent will draw examples from (owner, 22:01: "dawać mu próbki ...
 na podstawie korpusu"). Corpus-derived data stays in ~/.cache (nEMO is CC BY-NC-SA).
 
-  (venv/od + praat-parselmouth) pl_align.py NEMO_DIR [N]   reads NEMO_DIR/meta.jsonl + wav/, appends NEMO_DIR/bank.jsonl
+  (venv/od) pl_align.py NEMO_DIR [N]   reads NEMO_DIR/meta.jsonl + wav/, appends NEMO_DIR/bank.jsonl
                                                             (first N if given; utterances already in the bank are skipped)
 
 Alignment: torchaudio MMS_FA (multilingual wav2vec2 CTC on romanized letters; Polish letters map 1:1 to a-z, so every
@@ -42,7 +42,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-import parselmouth
+import voice_tools
 import torch
 import torchaudio
 
@@ -148,7 +148,7 @@ def align_one(root, m, model, tok, aligner, dic, fs):
             em, _ = model(wav)
             spans = aligner(em[0], tok([w.translate(ROMAN) for w in clean]))
         fr = wav.size(1) / em.size(1) / fs
-    snd = parselmouth.Sound(str(wav_p))
+    snd = voice_tools.Sound(str(wav_p))
     t, hz, db = track(snd)
     vo = hz > 0
     if vo.sum() < 5:

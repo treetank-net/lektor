@@ -256,7 +256,7 @@ def en_intervals(n, sp, m, se):
 
 def resynth_full(snd, f0_fn, dur_points):
     """PSOLA with a new pitch tier and a duration tier [(t, factor)] (both in the input's time)."""
-    from parselmouth.praat import call
+    from voice_tools import call
     m = call(snd, "To Manipulation", 0.01, 70, 500)
     old = call(m, "Extract pitch tier")
     n = call(old, "Get number of points")
@@ -460,7 +460,7 @@ def load_edge(out, i):
     """The line's Edge audio, cut before the trailing word when it was spoken with one, with a 90 ms fade-out: the
     vowel runs at full level into the "t" closure, and a 15 ms fade sounded cut off after VC (22:30: fit lines 5, 7,
     20, 27 fell from -17 to -45 dB within 40 ms; a spoken line's end decays over ~0.1 s)."""
-    import parselmouth
+    import voice_tools
     from prosody_transfer import load
     snd = load(out / f"{int(i):04d}-edge.mp3")
     cf = out / f"{int(i):04d}-edge.cut"
@@ -476,7 +476,7 @@ def load_edge(out, i):
         x = v_[:int(c0 * sr_)].copy()
         n = min(len(x) // 3, int(0.09 * snd.sampling_frequency))
         x[len(x) - n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
-        snd = parselmouth.Sound(x, snd.sampling_frequency)
+        snd = voice_tools.Sound(x, snd.sampling_frequency)
     return snd
 
 
@@ -494,7 +494,7 @@ def word_levels(snd, words, f0_track, db_of):
 def build(a):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from prosody_transfer import load, stats, f0_track, resynth, save
-    import parselmouth
+    import voice_tools
     out = Path(a.out)
     plan = json.load(open(a.plan))
     _ord = sorted(plan["lines"], key=lambda l_: l_["start"])
@@ -589,7 +589,7 @@ def build(a):
         if cent:  # loudness per word, interpolated between word centres
             tt = np.arange(len(snd.values[0])) / snd.sampling_frequency
             env = 10 ** (a.amount * np.interp(tt, cent, ddb) / 20)
-            snd = parselmouth.Sound(snd.values[0] * env, snd.sampling_frequency)
+            snd = voice_tools.Sound(snd.values[0] * env, snd.sampling_frequency)
         save(snd, out / f"{int(i):04d}-words.wav", gain)
 
         # "shape" (owner: the sing-song "They're coming to get you, Barbara" was lost by word averages): inside a
@@ -622,7 +622,7 @@ def build(a):
         snd = resynth(tts, shape)
         if cent:
             tt = np.arange(len(snd.values[0])) / snd.sampling_frequency
-            snd = parselmouth.Sound(snd.values[0] * 10 ** (a.amount * np.interp(tt, cent, ddb) / 20),
+            snd = voice_tools.Sound(snd.values[0] * 10 ** (a.amount * np.interp(tt, cent, ddb) / 20),
                                     snd.sampling_frequency)
         save(snd, out / f"{int(i):04d}-shape.wav", gain)
 
@@ -656,7 +656,7 @@ def build(a):
             if not cent_:
                 return snd_
             tt = np.arange(len(snd_.values[0])) / snd_.sampling_frequency
-            return parselmouth.Sound(snd_.values[0] * 10 ** (a.amount * np.interp(tt, cent_, ddb) / 20),
+            return voice_tools.Sound(snd_.values[0] * 10 ** (a.amount * np.interp(tt, cent_, ddb) / 20),
                                      snd_.sampling_frequency)
         save(loud(resynth(tts, stress_fn(make_spans(plw[i]), off)), cent), out / f"{int(i):04d}-stress.wav", gain)
 
@@ -754,7 +754,7 @@ def build(a):
                         shift_t -= rm
             words2.append((w, s_ + shift_t, e_ + shift_t))
         pieces.append(x[last:])
-        tts2 = parselmouth.Sound(np.concatenate(pieces), sr)
+        tts2 = voice_tools.Sound(np.concatenate(pieces), sr)
         if os.environ.get("DIRM_DEBUG"):
             tts2.save(str(out / f"{int(i):04d}-tts2.wav"), "WAV")
         en_speech = sum(e_ - s_ for _, s_, e_ in orig_words) or 1.0
@@ -978,7 +978,7 @@ def build(a):
                     ct = np.interp([c for c, _ in sorted(dbt)], grid, tmap)
                     cv = [0.5 * float(np.clip(v_, -6, 6)) for _, v_ in sorted(dbt)]
                     tt = np.arange(len(snd.values[0])) / snd.sampling_frequency
-                    snd = parselmouth.Sound(snd.values[0] * 10 ** (np.interp(tt, ct, cv) / 20), snd.sampling_frequency)
+                    snd = voice_tools.Sound(snd.values[0] * 10 ** (np.interp(tt, ct, cv) / 20), snd.sampling_frequency)
                 save(snd, out / f"{int(i):04d}-{name}.wav", gain)
             print("SYL", i, round(g, 2), dbg, file=sys.stderr)
 
@@ -1550,7 +1550,7 @@ def build(a):
                                     gq = np.where((tq > tl - 0.35) & (tq <= tl), np.clip(top - iq, 0, 12), 0.0)
                                     gq = np.convolve(gq, np.ones(5) / 5, mode="same")
                                     xs = np.arange(sg.values.shape[1]) / sg.sampling_frequency + sg.xmin
-                                    sg = parselmouth.Sound(sg.values * 10 ** (np.interp(xs, tq, gq) / 20),
+                                    sg = voice_tools.Sound(sg.values * 10 ** (np.interp(xs, tq, gq) / 20),
                                                            sg.sampling_frequency)
                                 save(sg, out / f"{int(i):04d}-dirg.wav", gain)
                 elif dplan and words2:

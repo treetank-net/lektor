@@ -49,17 +49,17 @@ def edge():
 
 
 def rd(p):
-    import parselmouth
-    s = parselmouth.Sound(str(p))
+    import voice_tools
+    s = voice_tools.Sound(str(p))
     return (s.convert_to_mono() if s.n_channels > 1 else s).resample(SR)
 
 
 def prep():
-    import numpy as np, parselmouth
+    import numpy as np, voice_tools
     (L / "vc-in/ref").mkdir(parents=True, exist_ok=True)
 
     def save(n, x):
-        parselmouth.Sound(0.9 * x / np.abs(x).max(), SR).save(str(L / f"vc-in/ref/{n}.wav"), "WAV")
+        voice_tools.Sound(0.9 * x / np.abs(x).max(), SR).save(str(L / f"vc-in/ref/{n}.wav"), "WAV")
         return round(len(x) / SR, 2)
     old = B / "learn/xv/vc-in/ref"
     for s in POOL:
@@ -125,7 +125,7 @@ def warp(a, b, band=9):
 
 
 def pick():
-    import numpy as np, parselmouth
+    import numpy as np, voice_tools
     from abs_loop import analyse, words_of
     from xv_melody import anchors, curve
     (L / "pick").mkdir(exist_ok=True)
@@ -160,7 +160,7 @@ def pick():
             x = s.values[0]
             m = min(int(0.02 * SR), len(x))
             x[-m:] *= np.linspace(1, 0, m)
-            parselmouth.Sound(0.9 * x / np.abs(x).max(), SR).save(str(L / f"pick/{i:04d}-{r}.wav"), "WAV")
+            voice_tools.Sound(0.9 * x / np.abs(x).max(), SR).save(str(L / f"pick/{i:04d}-{r}.wav"), "WAV")
             print(i, n, "model:", who, "| distance", [round(v[0], 1) for v in c])
 
 

@@ -3,8 +3,8 @@ Per word: clear = by how much the right letter beats the second best one, natura
 z against the same character in the same act. WORDS with fewer than 6 periods have no jitter."""
 import json, subprocess, sys, unicodedata, warnings
 from multiprocessing import Pool
-import numpy as np, parselmouth
-from parselmouth.praat import call
+import numpy as np, voice_tools
+from voice_tools import call
 from play_openers import C, F, end, words
 warnings.simplefilter("ignore")
 K = ["clear", "jitter", "shimmer", "rough"]
@@ -25,11 +25,11 @@ def act(a):
         e = end(Z[a], w); y = x[int((w["t0"] - .02) * 16000):int((e + .02) * 16000)]; o = dict(act=a, t0=w["t0"], t1=e, who=w["who"], w=w["w"], clear=float(np.mean(m)) if m else np.nan, jitter=np.nan, shimmer=np.nan, rough=np.nan)
         h = Z[a][0][int(w["t0"] * 100):int(e * 100) + 1]; h = h[h > 0]
         if len(h) > 4 and len(y) > 1200:
-            f0 = float(np.median(h)); s_ = parselmouth.Sound(y, 16000)
+            f0 = float(np.median(h)); s_ = voice_tools.Sound(y, 16000)
             try:
                 pp = call(s_, "To PointProcess (periodic, cc)", f0 * .7, f0 * 1.45)
                 if call(pp, "Get number of points") > 6: o["jitter"] = 100 * call(pp, "Get jitter (local)", 0, 0, .0001, .03, 1.3); o["shimmer"] = 100 * call([s_, pp], "Get shimmer (local)", 0, 0, .0001, .03, 1.3, 1.6)
-            except parselmouth.PraatError: pass
+            except voice_tools.PraatError: pass
             n = 32; g = 10 * np.log10(np.convolve(y ** 2, np.hanning(200) / 100, "same")[::n] + 1e-9); q = g > g.max() - 15; q = g[q]
             if len(q) > 40: q = q - np.convolve(np.pad(q, 15, "edge"), np.ones(31) / 31, "valid"); fr = np.fft.rfftfreq(256, n / 16000); A = np.abs(np.fft.rfft(q * np.hanning(len(q)), 256)) / (len(q) / 4); o["rough"] = float(np.sqrt((A[(fr > 20) & (fr < 70)] ** 2).mean()))
         out.append(o)

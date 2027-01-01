@@ -2,7 +2,7 @@
 
 Checked 2027-01-01. Research by a program, **not legal advice**.
 Marks: **[V]** = read at the source linked; **[R]** = my reading; **[?]** = unknown.
-`praat-parselmouth` (GPL-3) is taken as already removed; until it is, see "If parselmouth stays".
+`praat-parselmouth` (GPL-3) is gone from the program since 2027-01-01 22:10 (`bench/voice_tools.py`, own code); about 60 old research scripts in `bench/` still import it and should stay out of a public version or be converted.
 
 ## In short
 

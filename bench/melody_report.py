@@ -6,7 +6,7 @@ An average over a syllable hid a rise inside it once (listen/rozkaz): so the ins
 import sys
 from pathlib import Path
 A = sys.argv[3:]; sys.argv = [*sys.argv[:3], "none"]
-import numpy as np, parselmouth, soundfile as sf, torch
+import numpy as np, voice_tools, soundfile as sf, torch
 from scipy.signal import resample_poly
 from auto_stress import Sound, nucleus, words_of
 from command import reach, track
@@ -16,7 +16,7 @@ soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
 
 
 def report(f, text, end="down"):
-    x, sr = sf.read(f); x = level(resample_poly(x if x.ndim == 1 else x.mean(1), R, sr)); M = parselmouth.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); mid = np.median(h[h > 0]); I = M.to_intensity(minimum_pitch=100, time_step=.005); top = I.values.max(); L, H = [], []
+    x, sr = sf.read(f); x = level(resample_poly(x if x.ndim == 1 else x.mean(1), R, sr)); M = voice_tools.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); mid = np.median(h[h > 0]); I = M.to_intensity(minimum_pitch=100, time_step=.005); top = I.values.max(); L, H = [], []
     lo = np.interp(t, I.xs(), I.values[0]); far = reach(S, t, h); starts = [a for a, _ in far]
     for q, (r, (a, b)) in enumerate(zip(S.syl, far)):
         stop = min(starts[q + 1] - .02 if q + 1 < len(far) else t[-1], b + .15); k = (t >= a) & (t <= stop) & (h > 0); k &= lo > (lo[k].max() if k.any() else 0) - 13; b = max(b, t[k][-1]) if k.any() else b  # to the very end of the voice, over short breaks, but only what is loud enough to be heard

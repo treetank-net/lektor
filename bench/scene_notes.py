@@ -5,8 +5,8 @@ Notation: syllable:height in st from the character's usual voice; a>b>c = moves 
 The clip keeps its own fine movement: only its course from syllable to syllable is replaced."""
 import json, shutil, sys
 import numpy as np
-import parselmouth
-from parselmouth.praat import call
+import voice_tools
+from voice_tools import call
 from scipy.interpolate import PchipInterpolator
 from abs_loop import words_of
 from pl_syl import pl_syllables
@@ -43,8 +43,8 @@ def cut(M, s):
     """Cut or join at times given by hand."""
     sr = int(M.sampling_frequency); x = M.values[0]
     if "~" in s:
-        a, b = (int(float(v) * sr) for v in s.split("~")); h = int(.03 * sr); w = np.linspace(0, 1, h); return parselmouth.Sound(np.r_[x[:a - h], x[a - h:a] * np.sqrt(1 - w) + x[b:b + h] * np.sqrt(w), x[b + h:]], sr)
-    n, a = s.split("@"); a, h = int(float(a) * sr), int(.012 * sr); y, z = x[:a].copy(), x[a:].copy(); y[-2 * h:] *= np.linspace(1, 0, 2 * h); z[:h] *= np.linspace(0, 1, h); return parselmouth.Sound(np.r_[y, np.zeros(int(float(n) * sr)), z], sr)
+        a, b = (int(float(v) * sr) for v in s.split("~")); h = int(.03 * sr); w = np.linspace(0, 1, h); return voice_tools.Sound(np.r_[x[:a - h], x[a - h:a] * np.sqrt(1 - w) + x[b:b + h] * np.sqrt(w), x[b + h:]], sr)
+    n, a = s.split("@"); a, h = int(float(a) * sr), int(.012 * sr); y, z = x[:a].copy(), x[a:].copy(); y[-2 * h:] *= np.linspace(1, 0, 2 * h); z[:h] *= np.linspace(0, 1, h); return voice_tools.Sound(np.r_[y, np.zeros(int(float(n) * sr)), z], sr)
 
 
 def pause(M, L, j, s, trim):
@@ -55,7 +55,7 @@ def pause(M, L, j, s, trim):
     while i1 < b and e[i1] < 2 * lo: i1 += 1
     if trim: i0 -= int(.09 * sr)
     y, z = x[:i0 + h].copy(), x[max(i1 - h, i0 + h):].copy(); y[-3 * h:] *= np.linspace(1, 0, 3 * h); z[:h] *= np.linspace(0, 1, h)
-    return parselmouth.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
+    return voice_tools.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
 
 
 def play(M, who, text, notes, out, fix=None, dur=(), ends=None, slow=1., ceil=None, ref=None):
@@ -108,15 +108,15 @@ def play(M, who, text, notes, out, fix=None, dur=(), ends=None, slow=1., ceil=No
 
 def source(i, text):
     """The clip to start from. 44: another take of the same speech, because "wściekł" has almost no voice in the chosen one, only noise."""
-    M = parselmouth.Sound(str(SRC / f"{i:04d}.wav")).convert_to_mono()
+    M = voice_tools.Sound(str(SRC / f"{i:04d}.wav")).convert_to_mono()
     if i != 44: return M
-    N_ = parselmouth.Sound(str(B / "learn/one/vc-out/0043-one-2.wav")).convert_to_mono(); W = words_of("Dokładnie stamtąd. " + text); last = len(W) - 1; W += words_of(next(t[5] for t in T if t[0] == "45")); _, L = align(N_, W); sr = int(N_.sampling_frequency); x = N_.values[0]; h = int(.005 * sr)
+    N_ = voice_tools.Sound(str(B / "learn/one/vc-out/0043-one-2.wav")).convert_to_mono(); W = words_of("Dokładnie stamtąd. " + text); last = len(W) - 1; W += words_of(next(t[5] for t in T if t[0] == "45")); _, L = align(N_, W); sr = int(N_.sampling_frequency); x = N_.values[0]; h = int(.005 * sr)
     e = np.convolve(x ** 2, np.ones(2 * h) / 2 / h, "same"); a = int(L[1][-1] * sr); a += int(np.argmin(e[a:int(L[2][0] * sr)])) if L[2][0] > L[1][-1] else 0
     f = N_.to_pitch_ac(time_step=.005, pitch_floor=60.01, pitch_ceiling=294); t0 = f.xs()[f.selected_array["frequency"] > 0]; t1 = L[last][W[last].index("e")]
     b = int((t0[(t0 > t1 - .05) & (t0 < t1 + .2)].max() + .14) * sr)  # room for "kł", not for the breath after it
     y = x[a:b].copy(); y[:2 * h] *= np.linspace(0, 1, 2 * h); y[-4 * h:] *= np.linspace(1, 0, 4 * h)
     print("44 cut from", round(a / sr, 2), "to", round(b / sr, 2), "level at the cuts, dB", [round(float(10 * np.log10(e[q] / e.max() + 1e-9))) for q in (a, b)])
-    return parselmouth.Sound(y * level(M.values[0], int(M.sampling_frequency)) / level(y, sr), sr)
+    return voice_tools.Sound(y * level(M.values[0], int(M.sampling_frequency)) / level(y, sr), sr)
 
 
 def clips():

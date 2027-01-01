@@ -41,8 +41,8 @@ def manifest():
 
 
 def curve(f):
-    import parselmouth
-    p = parselmouth.Sound(str(f)).convert_to_mono().to_pitch_ac(time_step=.01, pitch_floor=60., pitch_ceiling=450.); h = p.selected_array["frequency"]
+    import voice_tools
+    p = voice_tools.Sound(str(f)).convert_to_mono().to_pitch_ac(time_step=.01, pitch_floor=60., pitch_ceiling=450.); h = p.selected_array["frequency"]
     return np.interp(np.arange(0, p.duration, .01), p.xs(), np.where(h > 0, 12 * np.log2(np.maximum(h, 1)), np.nan))
 
 

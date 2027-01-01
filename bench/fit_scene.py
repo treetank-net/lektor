@@ -77,8 +77,8 @@ def band(x):
 
 
 def hnr(x):  # median harmonicity of voiced moments, dB, 200-3800 Hz; higher = cleaner tone
-    import parselmouth; from scipy.signal import resample_poly
-    h = parselmouth.Sound(resample_poly(x, 1, 4), F / 4).to_harmonicity_cc(.01, 75, .1, 3.).values[0]; h = h[h > -50]; return float(np.median(h)) if len(h) > 5 else np.nan
+    import voice_tools; from scipy.signal import resample_poly
+    h = voice_tools.Sound(resample_poly(x, 1, 4), F / 4).to_harmonicity_cc(.01, 75, .1, 3.).values[0]; h = h[h > -50]; return float(np.median(h)) if len(h) > 5 else np.nan
 
 
 def crest(x):  # peak against mean level in 30 ms, median, dB; lower = more squeezed

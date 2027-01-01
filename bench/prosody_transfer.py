@@ -1,6 +1,6 @@
 """Intonation experiment: Polish TTS line (Edge TTS) vs. the same line with the actor's prosody imposed.
 
-Variants per line, all resynthesised with Praat PSOLA (parselmouth):
+Variants per line, all resynthesised with PSOLA (voice_tools.py; until 2027-01-01 Praat's):
   raw      the TTS output as is
   energy   Polish pitch shape kept; pitch level relative to the actor's own average, pitch range and loudness of the
            original line transferred (language-independent part of the prosody)
@@ -16,8 +16,8 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-import parselmouth
-from parselmouth.praat import call
+import voice_tools
+from voice_tools import call
 
 VOICE = {"m": "pl-PL-MarekNeural", "f": "pl-PL-ZofiaNeural"}
 
@@ -25,7 +25,7 @@ VOICE = {"m": "pl-PL-MarekNeural", "f": "pl-PL-ZofiaNeural"}
 def load(path, start=None, dur=None, sr=24000):
     cmd = ["ffmpeg", "-v", "error"] + (["-ss", str(start), "-t", str(dur)] if start is not None else []) + \
           ["-i", str(path), "-ac", "1", "-ar", str(sr), "-f", "f64le", "-"]
-    return parselmouth.Sound(np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout), sr)
+    return voice_tools.Sound(np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout), sr)
 
 
 def f0_track(snd, lo=70, hi=500):
@@ -58,7 +58,7 @@ def resynth(snd, new_f0_fn):
 def save(snd, path, gain_db=0.0):
     x = snd.values[0] * 10 ** (gain_db / 20)
     x = x / max(1.0, np.abs(x).max() / 0.95)
-    parselmouth.Sound(x, snd.sampling_frequency).save(str(path), "WAV")
+    voice_tools.Sound(x, snd.sampling_frequency).save(str(path), "WAV")
 
 
 async def edge(text, voice, path):

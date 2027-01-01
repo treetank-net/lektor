@@ -6,7 +6,7 @@ EXAM: the clips of the evening (one voice) set the limits; the clips from the fi
 import json, re, sys
 from pathlib import Path
 B = Path(sys.argv[2]); K, N = int(sys.argv[3]), int(sys.argv[4]); sys.argv = sys.argv[:3] + ["none"]
-import numpy as np, parselmouth, soundfile as sf, torch
+import numpy as np, voice_tools, soundfile as sf, torch
 from scipy.signal import resample_poly
 from auto_stress import Sound, T, words_of
 from repair_breaks import R, level, uneven
@@ -21,7 +21,7 @@ TEST = [("0028-auto-round1", "siuebie"), ("0031-auto-round1", "wydajemy rough"),
 
 
 def measure(f, text):
-    x, r = sf.read(f); x = x if x.ndim == 1 else x.mean(1); M = parselmouth.Sound(x, float(r)); p = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.); h, st, t = p.selected_array["frequency"], p.selected_array["strength"], p.xs(); MED["X", 1] = float(np.median(h[h > 0])); W = words_of(text); S = Sound(M, "X", W)
+    x, r = sf.read(f); x = x if x.ndim == 1 else x.mean(1); M = voice_tools.Sound(x, float(r)); p = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.); h, st, t = p.selected_array["frequency"], p.selected_array["strength"], p.xs(); MED["X", 1] = float(np.median(h[h > 0])); W = words_of(text); S = Sound(M, "X", W)
     n = r // 100; m = len(x) // n; e = 10 * np.log10((x[:m * n].reshape(m, n) ** 2).mean(1) + 1e-12); e -= np.percentile(e, 95); lo = np.interp(t, (np.arange(m) + .5) / 100, e); H = np.where((h > 0) & (lo > -20), 12 * np.log2(np.maximum(h, 1)), np.nan)
     vow = [(S.t[a], S.t[b], W[r_[0]] + ":" + r_[2]) for r_, (a, b) in zip(S.syl, S.vow)]; near = lambda u: min(vow, key=lambda v: abs((v[0] + v[1]) / 2 - u))[2]; out = {}
     d = abs(H[2:] - H[:-2]); d[np.isnan(d) | np.isnan(H[1:-1])] = 0; k = int(d.argmax()); out["jump"] = (round(float(d[k]), 1), near(t[k + 1]))

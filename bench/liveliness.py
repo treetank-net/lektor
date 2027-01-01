@@ -8,8 +8,8 @@ LOW, USUAL = 5.5, 10.5  # measured with `plays`, 152 sentences: a tenth is flatt
 
 
 def live(f, sr=None):
-    import parselmouth
-    M = parselmouth.Sound(np.asarray(f, float), float(sr)) if sr else parselmouth.Sound(str(f)).convert_to_mono()
+    import voice_tools
+    M = voice_tools.Sound(np.asarray(f, float), float(sr)) if sr else voice_tools.Sound(str(f)).convert_to_mono()
     if M.duration < .2: return None
     q = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.).selected_array; h = q["frequency"][(q["strength"] > .5) & (q["frequency"] > 0)]
     if len(h) < 25: return None  # under .25 s of voice: nothing to say

@@ -33,7 +33,7 @@ def words(files):
 
 
 def judge(f):
-    f = Path(f); sys.argv = [sys.argv[0], "x", str(B), "0", "1"]; import numpy as np, soundfile as sf, torch, parselmouth
+    f = Path(f); sys.argv = [sys.argv[0], "x", str(B), "0", "1"]; import numpy as np, soundfile as sf, torch, voice_tools
     torch.set_num_threads(1); import defects
     from auto_stress import Sound, words_of
     from detect import describe
@@ -44,7 +44,7 @@ def judge(f):
     if os.environ.get("SCRIPT"): import direction; sentences = direction.split; PLAN = {k: [("up" if d["kind"] == "ask" else "down", d["main"], "") for d in v] for k, v in direction.LLM.items()}
     from waves import MED
     text = text_of()[f.name]; key = int(f.name[:4]); m = defects.measure(f, text); out = dict(cut=bool(cut(f)), jump=m["jump"], climb=m["climb"], long=m["long"], sentences=[]); marks = dict(jump=soft(m["jump"][0], 10, 5), climb=soft(m["climb"][0], 14, 8), long=soft(m["long"][0], 5, 2.6))
-    x, sr = sf.read(f); M = parselmouth.Sound(x, float(sr)); h = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.).selected_array["frequency"]; MED["X", 1] = float(np.median(h[h > 0])); W = words_of(text); S = Sound(M, "X", W); Q = sentences(text); e = np.convolve(x ** 2, np.ones(sr // 50), "same"); at, n = [0], 0
+    x, sr = sf.read(f); M = voice_tools.Sound(x, float(sr)); h = M.to_pitch_ac(time_step=.01, pitch_floor=75., pitch_ceiling=500.).selected_array["frequency"]; MED["X", 1] = float(np.median(h[h > 0])); W = words_of(text); S = Sound(M, "X", W); Q = sentences(text); e = np.convolve(x ** 2, np.ones(sr // 50), "same"); at, n = [0], 0
     for q in Q[:-1]:  # the quietest place between the last vowel of a sentence and the first of the next
         n += len(words_of(q)); k = next(i for i, r in enumerate(S.syl) if r[0] >= n); a, b = int(S.t[S.vow[k - 1][1]] * sr), int(S.t[S.vow[k][0]] * sr); at.append(a + int(np.argmin(e[a:max(b, a + 1)])))
     at.append(len(x)); out["cuts"] = [round(a / sr, 3) for a in at]
@@ -54,7 +54,7 @@ def judge(f):
             r = report(g, q, end); s |= dict(melody=r["total"], marks=r["marks"], lines=r["lines"]); marks[f"melody{j}"] = r["total"] if r["marks"] else .4  # no tone in the last syllable: unknown, not bad
         except Exception as z: s["failed"] = repr(z)[:120]; marks[f"melody{j}"] = .4  # one syllable: nothing to compare
         try:
-            d = describe(parselmouth.Sound(str(g)), q); o = sorted(d["out"])[::-1]; p = o.index(d["out"][d["words"].index(main)]) + 1; s |= dict(place=p, strongest=d["words"][d["main"]], end=round(d["end"], 1), span=round(d["span"], 1)); marks[f"main{j}"] = {1: 1., 2: .75, 3: .5}.get(p, .3)
+            d = describe(voice_tools.Sound(str(g)), q); o = sorted(d["out"])[::-1]; p = o.index(d["out"][d["words"].index(main)]) + 1; s |= dict(place=p, strongest=d["words"][d["main"]], end=round(d["end"], 1), span=round(d["span"], 1)); marks[f"main{j}"] = {1: 1., 2: .75, 3: .5}.get(p, .3)
         except Exception as z: s["failed2"] = repr(z)[:120]
         out["sentences"].append(s)
     out["marks"] = {k: round(v, 2) for k, v in marks.items()}; (O / f"judged/{f.stem}.json").write_text(json.dumps(out, ensure_ascii=False))

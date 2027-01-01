@@ -6,21 +6,21 @@ choice = fit * clean - .15 * (mean shift / 7). All limits are set by hand and NO
 import json, os, sys
 from pathlib import Path
 A = sys.argv[3:]; B = Path(sys.argv[2]).expanduser(); sys.argv = [*sys.argv[:3], "none"]
-import numpy as np, parselmouth, soundfile as sf, torch
+import numpy as np, voice_tools, soundfile as sf, torch
 from scipy.interpolate import PchipInterpolator
 from scipy.signal import resample_poly
 import direction, melodies
 from auto_stress import Sound, nucleus, words_of
 from command import plan as order_plan, reach, track
 from detect import describe
-from parselmouth.praat import call
+from voice_tools import call
 from repair_film import R, level, perform, swings
 D = B / os.environ.get("DIRECT", "learn/direct"); G = (0., .6, 1., 2., 3.); ONSET = float(os.environ.get("ONSET", 1.35)); SWELL = float(os.environ.get("SWELL", 1.3));  # SWELL: the generator's own melody moves less than an actress does (natural_size.py: 6 st against 9 to 10 in a sentence), so what no goal touches is widened
 soft = lambda v, bad, good: float(np.clip((v - bad) / (good - bad), 0, 1))
 
 
 def pulses(x):  # moments of the voice's vibrations. repair_own.pulses starts at 100 Hz (made for the actress): under it Johnny's voice (85-100 Hz) had no marks or marks of noise at 500 Hz, and the correction did nothing or halved the tone
-    _, h = track(x); m = float(np.median(h[h > 0])); s = parselmouth.Sound(x, float(R)); p = s.to_pitch_ac(time_step=.005, pitch_floor=max(m / 2, 62.), pitch_ceiling=min(m * 2.2, 600.)); q = call([s, p], "To PointProcess (cc)"); return np.array([call(q, "Get time from index", i + 1) for i in range(call(q, "Get number of points"))]), None
+    _, h = track(x); m = float(np.median(h[h > 0])); s = voice_tools.Sound(x, float(R)); p = s.to_pitch_ac(time_step=.005, pitch_floor=max(m / 2, 62.), pitch_ceiling=min(m * 2.2, 600.)); q = call([s, p], "To PointProcess (cc)"); return np.array([call(q, "Get time from index", i + 1) for i in range(call(q, "Get number of points"))]), None
 
 
 class Part:  # one sentence of a clip, seen as if it stood alone
@@ -89,7 +89,7 @@ def take(raw, key, text, goals_=None, G=G):  # goals_ = {name: goals}, instead o
     sys.argv = [*sys.argv[:3], "0", "1"]; import defects
     from director import cut
     from sidon_check import compare
-    raw = Path(raw); x, sr = sf.read(raw); x = level(resample_poly(x, R, sr)); base = D / f"level/{raw.stem}.wav"; base.parent.mkdir(parents=True, exist_ok=True); sf.write(base, x, R, subtype="FLOAT"); M = parselmouth.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); st = 12 * np.log2(np.maximum(h, 1)); E = reach(S, t, h); m = defects.measure(raw, text); clean0 = dict(jump=soft(m["jump"][0], 10, 5), climb=soft(m["climb"][0], 14, 8), long=soft(m["long"][0], 5, 2.6), end=0. if cut(raw) else 1.)
+    raw = Path(raw); x, sr = sf.read(raw); x = level(resample_poly(x, R, sr)); base = D / f"level/{raw.stem}.wav"; base.parent.mkdir(parents=True, exist_ok=True); sf.write(base, x, R, subtype="FLOAT"); M = voice_tools.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); st = 12 * np.log2(np.maximum(h, 1)); E = reach(S, t, h); m = defects.measure(raw, text); clean0 = dict(jump=soft(m["jump"][0], 10, 5), climb=soft(m["climb"][0], 14, 8), long=soft(m["long"][0], 5, 2.6), end=0. if cut(raw) else 1.)
     _, c, per, _ = swings(x, pulses(x)[0]); u, i = np.unique(c, return_index=True); out = dict(take=raw.stem, key=key, raw=dict(jump=m["jump"], climb=m["climb"], long=m["long"], cut=bool(cut(raw)), saw=round(saw(t, h), 3)), versions=[]); n = 0; bounds = []
     for q in direction.split(text): w = len(words_of(q)); bounds.append((n, n + w)); n += w
     for who, goals in (goals_.items() if goals_ else (("llm", direction.LLM[key]), *([("other", direction.OTHER[key])] if key in direction.OTHER else [] if os.environ.get("SCRIPT") else [("plain", direction.plain(text))]))):

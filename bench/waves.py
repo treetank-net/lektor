@@ -3,7 +3,7 @@ import html, json, re, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
-import parselmouth
+import voice_tools
 sys.path.insert(0, str(Path(__file__).parent))
 import pl_align
 from abs_loop import _fa, words_of
@@ -127,7 +127,7 @@ def spans(snd, text, name):
 def bend(snd, q, ws, qa, wa, height, cap=8., full=False, name=False):
     """Our clip with the actor's slope: our trend out, the actor's in, our own small movement kept. Position = share of the spoken time.
     height: also take the actor's height against the character's usual one (at most 5 st). -> sound, shift curve"""
-    from parselmouth.praat import call
+    from voice_tools import call
     g, b, ga, ba = q[0], q[4], qa[0], qa[4]
     if full:  # the whole wave, not only the arc
         b, ba = q[1], qa[1]

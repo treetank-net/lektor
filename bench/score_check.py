@@ -4,7 +4,7 @@ Actor's stress of a word = highest point of the melody above the blue line insid
 2. My strength 1-3 against the actor's distance from the line, rank correlation, 0 = none. 3. My end (rise/fall) against the last 0.15 s of the melody."""
 import pickle, re, sys
 import numpy as np
-import parselmouth
+import voice_tools
 from scene_full import POOLT, SR, T, VOC, rd
 from score_hand import S
 from waves import B, MED, spans, wave
@@ -22,7 +22,7 @@ if __name__ == "__main__":
             if i not in S: continue
             raw = t[4] or TX[i]; en = " ".join(re.sub(r"[^a-z' ]", " ", raw.lower()).split())
             try:
-                A = parselmouth.Sound(rd(VOC, t[2], t[3]), SR); wl = spans(A, en, f"sc{i}"); q = wave(A, MED[t[1], 0], *wl, raw=raw); g, c, gap, b = q[0], q[1], q[2], q[4]; W = []
+                A = voice_tools.Sound(rd(VOC, t[2], t[3]), SR); wl = spans(A, en, f"sc{i}"); q = wave(A, MED[t[1], 0], *wl, raw=raw); g, c, gap, b = q[0], q[1], q[2], q[4]; W = []
                 for w, p, e in wl[0]:
                     k = (g >= p - .03) & (g <= e + .03) & (gap < .05); W.append((w, float((c - b)[k].max()) if k.any() else -99., float(p), float(e)))
                 k = np.where(gap < .05)[0]; l = k[g[k] > g[k][-1] - .15]

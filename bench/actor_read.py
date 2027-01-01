@@ -25,10 +25,10 @@ def words():
 
 
 def read():
-    import parselmouth, soundfile as sf
+    import voice_tools, soundfile as sf
     x, r = sf.read(V); x = x.mean(1) if x.ndim > 1 else x; W = json.load(open(O / "words.json")); L = lines(); n = lambda w: max(len(re.findall(r"[aeiouy]+", re.sub(r"e$", "", w.lower()))), 1); cut = {}
     for k, who, a, b, *_ in L:
-        s = max(a - .3, 0); p = parselmouth.Sound(x[int(s * r):int((b + .5) * r)], float(r)).to_pitch_ac(time_step=.01, pitch_floor=70., pitch_ceiling=500.); h = p.selected_array["frequency"]; t = p.xs() + s; m = np.median(h[h > 0]) if (h > 0).any() else 1; h = np.where((h > m * 2.2) | (h < m / 2), 0, h); cut[k] = t, h
+        s = max(a - .3, 0); p = voice_tools.Sound(x[int(s * r):int((b + .5) * r)], float(r)).to_pitch_ac(time_step=.01, pitch_floor=70., pitch_ceiling=500.); h = p.selected_array["frequency"]; t = p.xs() + s; m = np.median(h[h > 0]) if (h > 0).any() else 1; h = np.where((h > m * 2.2) | (h < m / 2), 0, h); cut[k] = t, h
     base = {w: float(np.median(np.concatenate([12 * np.log2(cut[l[0]][1][cut[l[0]][1] > 0]) for l in L if l[1] == w]))) for w in {l[1] for l in L}}; o = {}
     for k, who, a, b, en, pl in L:
         t, h = cut[k]; ws = [w for w in W[k] if w[2] > a - .15 and w[1] < b + .15]; z = (t >= a) & (t <= b + .1) & (h > 0); st = 12 * np.log2(np.maximum(h, 1)) - base[who]

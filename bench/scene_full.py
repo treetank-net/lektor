@@ -90,8 +90,8 @@ def syl(t):
 
 
 def rd(p, a=None, b=None):
-    import parselmouth
-    s = parselmouth.Sound(str(p))
+    import voice_tools
+    s = voice_tools.Sound(str(p))
     s = s.convert_to_mono() if s.n_channels > 1 else s
     return (s.extract_part(a, b) if a is not None else s).resample(SR).values[0]
 
@@ -101,7 +101,7 @@ def slot(k):
 
 
 def prep():
-    import parselmouth
+    import voice_tools
     (L / "vc-in/ref").mkdir(parents=True, exist_ok=True)
     r = lambda x: x / np.sqrt(np.mean(x ** 2))
     pool = {s: r(rd(B / f"learn/xv/vc-in/ref/pool-{s}.wav")) for s in POOLT}
@@ -112,7 +112,7 @@ def prep():
         else:
             own = r(rd(VOC, a - 0.08, b + 0.08))
             x, t = (own, en) if who == "R" else (np.r_[pool[who], np.zeros(int(0.12 * SR)), own], POOLT[who] + " " + en)
-        parselmouth.Sound(0.9 * x / np.abs(x).max(), SR).save(str(L / f"vc-in/ref/{n}.wav"), "WAV")
+        voice_tools.Sound(0.9 * x / np.abs(x).max(), SR).save(str(L / f"vc-in/ref/{n}.wav"), "WAV")
         c = syl(pl)
         d = min(float(np.clip(b - a, c / 6.0, max(c / 4.0, 0.6) if n not in PLAYED else b - a)), max(slot(k), c / 7.0))
         flag = "TIGHT" if c / d > 6.4 else ""
@@ -136,7 +136,7 @@ def level(x):
 
 def pick(src="vc-out", tag="mix", out="pick"):
     """Reject takes with a cut end or a lost word, then the nearest voice and melody win."""
-    import parselmouth
+    import voice_tools
     from build_xv import shape, warp
     from spk_sim import Spk
     K, P = Spk(B), np.load(B / "learn/spk-profile.npz")
@@ -146,14 +146,14 @@ def pick(src="vc-out", tag="mix", out="pick"):
     for n, who, a, b, en, pl in T:
         i, c = int(n), []
         try:
-            act = shape(parselmouth.Sound(rd(VOC, a - 0.05, b + 0.05), SR))
+            act = shape(voice_tools.Sound(rd(VOC, a - 0.05, b + 0.05), SR))
         except ValueError:
             act = None
         for f in sorted((L / src).glob(f"{i:04d}-{tag}-*.wav")):
             x = rd(f)
             w = min([v for t, v in W[f.name]["words"] if not t.lower().startswith(NAMES)] or [0])
             try:
-                d = warp(act, shape(parselmouth.Sound(x, SR))) if act is not None else 0
+                d = warp(act, shape(voice_tools.Sound(x, SR))) if act is not None else 0
             except ValueError:
                 d = 9
             v = float(K.emb(x, SR) @ P[who]) if who in P else 0
@@ -170,7 +170,7 @@ def pick(src="vc-out", tag="mix", out="pick"):
         y = z["x"].copy()
         m = int(0.03 * SR)
         y[-m:] *= np.linspace(1, 0, m)
-        parselmouth.Sound(0.9 * y / np.abs(y).max(), SR).save(str(L / out / f"{i:04d}.wav"), "WAV")
+        voice_tools.Sound(0.9 * y / np.abs(y).max(), SR).save(str(L / out / f"{i:04d}.wav"), "WAV")
         R[n] = {k: z[k] for k in ("f", "sim", "melody", "word", "end")} | {"bad": bad}
     json.dump(R, open(L / out / "pick.json", "w"))
     print("voice mean %.2f worst %.2f, flagged %d of %d" % (np.mean(sims), min(sims), sum(bool(r["bad"]) for r in R.values()), len(R)))
@@ -179,18 +179,18 @@ def pick(src="vc-out", tag="mix", out="pick"):
 def mix():
     """Two versions: dub (English voices out, background stays) and lektor (the original turned down under the Polish voices)."""
     import subprocess
-    import parselmouth
+    import voice_tools
     F, T0, T1 = 44100, 12.0, 268.0
     O = B / OUT
     O.mkdir(parents=True, exist_ok=True)
 
     def st(p):
-        s = parselmouth.Sound(str(p))
+        s = voice_tools.Sound(str(p))
         y, r = s.values, int(s.sampling_frequency)
         if r != F:
             from math import gcd
             from scipy.signal import resample_poly
-            y = resample_poly(y, F // gcd(F, r), r // gcd(F, r), axis=1)  # parselmouth's resampling is far slower
+            y = resample_poly(y, F // gcd(F, r), r // gcd(F, r), axis=1)  # parselmouth's resampling, used here once, was far slower
         return y if len(y) == 2 else np.repeat(y, 2, 0)
     voc, bg = st(VOC), st(VOC.with_name("no_vocals.wav"))
     n = min(voc.shape[1], bg.shape[1])
@@ -256,7 +256,7 @@ def mix():
     for name, y in (("dubbing", bg + voc * gd + ad), ("lektor", (bg + voc) * gl + al)):
         print(name, "peak", round(float(np.abs(y).max()), 2))
         y = y * min(1, 0.95 / np.abs(y).max())
-        parselmouth.Sound(y, F).save(str(O / f"{name}.wav"), "WAV")
+        voice_tools.Sound(y, F).save(str(O / f"{name}.wav"), "WAV")
     v = O / "obraz.mp4"
     if not v.exists():
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(T0), "-to", str(T1), "-i", str(B / "clips/notld-dvd/scene-2m-8m.mp4"), "-an", "-c:v",

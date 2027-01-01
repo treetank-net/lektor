@@ -5,7 +5,7 @@ Heard 01:00 on the first version (scene_notes heights): "cza" kept the generator
 import sys
 from pathlib import Path
 A = sys.argv[3:]; sys.argv = [*sys.argv[:3], "none"]
-import numpy as np, parselmouth, soundfile as sf, torch
+import numpy as np, voice_tools, soundfile as sf, torch
 from scipy.interpolate import PchipInterpolator
 from scipy.signal import resample_poly
 from auto_stress import Sound, nucleus, words_of
@@ -14,7 +14,7 @@ from repair_film import R, level, perform, pulses, swings
 
 
 def track(x):
-    p = parselmouth.Sound(x, float(R)).to_pitch_ac(time_step=.005, pitch_floor=65., pitch_ceiling=600.); h = p.selected_array["frequency"].copy(); m = np.median(h[h > 0]); h[(h > m * 1.8) | (h < m / 2.6)] = 0; return p.xs(), h  # noise of "sz" passes for a very high tone
+    p = voice_tools.Sound(x, float(R)).to_pitch_ac(time_step=.005, pitch_floor=65., pitch_ceiling=600.); h = p.selected_array["frequency"].copy(); m = np.median(h[h > 0]); h[(h > m * 1.8) | (h < m / 2.6)] = 0; return p.xs(), h  # noise of "sz" passes for a very high tone
 
 
 def reach(S, t, h):  # every syllable: from its vowel to the end of its voice (gaps up to 15 ms allowed), at most to the next vowel
@@ -42,7 +42,7 @@ def plan(S, W, verbs, call):
 
 if __name__ == "__main__":
     torch.set_num_threads(1); raw, out, text, verbs = A[0], Path(A[1]), A[2], A[3].split(","); opt = dict(shift="0", loud="0", long="1", call="keep") | dict(a.split("=") for a in A[4:]); shift, loud, long = (float(opt[k]) for k in ("shift", "loud", "long"))
-    x, sr = sf.read(raw); x = level(resample_poly(x, R, sr)); M = parselmouth.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); st = 12 * np.log2(np.maximum(h, 1)); mid = float(np.median(st[h > 0])); E = reach(S, t, h); note = plan(S, W, verbs, opt["call"]); X, Y = [], []
+    x, sr = sf.read(raw); x = level(resample_poly(x, R, sr)); M = voice_tools.Sound(x, float(R)); describe(M, text); W = words_of(text); S = Sound(M, "X", W); t, h = track(x); st = 12 * np.log2(np.maximum(h, 1)); mid = float(np.median(st[h > 0])); E = reach(S, t, h); note = plan(S, W, verbs, opt["call"]); X, Y = [], []
     for (a, b), n in zip(E, note):
         if n is None: k = (t >= a) & (t <= b) & (h > 0); X += list(t[k]); Y += list(st[k] - mid); continue
         p = [.5] if len(n) == 1 else np.linspace(0, 1, len(n)); X += [a + (b - a) * u for u in p]; Y += n

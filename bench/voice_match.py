@@ -89,9 +89,9 @@ def bankcheck(B, G, row):
 
 
 def shift(f, st, formants=None, to=None):  # a voice moved by st semitones of pitch and `formants` of timbre (none given = the same), the tempo kept; written to `to` or over f
-    import parselmouth
-    from parselmouth.praat import call
-    s = parselmouth.Sound(str(f)); q = s.to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array["frequency"]; q = q[q > 0]
+    import voice_tools
+    from voice_tools import call
+    s = voice_tools.Sound(str(f)); q = s.to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array["frequency"]; q = q[q > 0]
     if not len(q): return to and __import__("shutil").copy(f, to)
     y = call(s, "Change gender", 60, 500, 2 ** ((st if formants is None else formants) / 12), float(np.median(q)) * 2 ** (st / 12), 1., 1.).values[0]; sf.write(to or f, y * min(1, .95 / abs(y).max()), int(s.sampling_frequency), subtype="FLOAT")
 

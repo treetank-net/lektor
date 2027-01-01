@@ -3,8 +3,8 @@ Learned ONLY from the actress's own lines (Dulska, about 15 min, the five test l
 Made: sinusoids at the multiples of the pitch, in step with the voice's own pulses, plus hiss that breathes with them; their loudness from the model. 5.5-7.5 kHz is only lifted, above 7.5 kHz is new.
 Checks: loudness error on lines never seen (dB, lower is better) against always giving the average; the same repair on HER line cut at 8 kHz, where the truth is known."""
 import json, subprocess, sys, time
-import numpy as np, parselmouth as P, soundfile as sf, torch
-from parselmouth.praat import call
+import numpy as np, voice_tools as P, soundfile as sf, torch
+from voice_tools import call
 from scipy.signal import fftconvolve
 from scipy.fft import next_fast_len
 from robot_actress import B, C, F, LINES, SAMPLE

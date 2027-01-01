@@ -10,9 +10,9 @@ NAMES = ("voiced", "hnr", "tilt", "jitter", "loud", "height", "open", "hiss", "p
 
 
 def measure(x, r):  # one piece of speech -> the raw numbers, nan where nothing can be said
-    import parselmouth; from parselmouth.praat import call; from scipy.signal import butter, sosfiltfilt; x = np.asarray(x, float)
+    import voice_tools; from voice_tools import call; from scipy.signal import butter, sosfiltfilt; x = np.asarray(x, float)
     if len(x) < .15 * r or np.abs(x).max() < 1e-4: return [np.nan] * 9
-    s = parselmouth.Sound(np.asarray(x, float), float(r)); p = s.to_pitch_ac(time_step=.01, pitch_floor=65., pitch_ceiling=500.); h = p.selected_array["frequency"]; t = p.xs(); w = int(.01 * r); e = np.array([10 * np.log10(np.mean(x[max(int(q * r) - w, 0):int(q * r) + w] ** 2) + 1e-12) for q in t]); on = e > e.max() - 25; v = on & (h > 0)
+    s = voice_tools.Sound(np.asarray(x, float), float(r)); p = s.to_pitch_ac(time_step=.01, pitch_floor=65., pitch_ceiling=500.); h = p.selected_array["frequency"]; t = p.xs(); w = int(.01 * r); e = np.array([10 * np.log10(np.mean(x[max(int(q * r) - w, 0):int(q * r) + w] ** 2) + 1e-12) for q in t]); on = e > e.max() - 25; v = on & (h > 0)
     H = s.to_harmonicity_ac(time_step=.01, minimum_pitch=65.); hv = np.interp(t, H.xs(), H.values[0]); f = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2; q = np.fft.rfftfreq(len(x), 1 / r); hnr = float(np.median(hv[v])) if v.sum() > 4 else np.nan
     try: j = 100 * call(call(s, "To PointProcess (periodic, cc)", 65, 500), "Get jitter (local)", 0, 0, .0001, .02, 1.3)
     except Exception: j = np.nan

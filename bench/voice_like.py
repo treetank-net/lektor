@@ -23,8 +23,8 @@ def voice(f): return embed(*sf.read(f, dtype="float32"))
 
 
 def hz(f):
-    import parselmouth
-    q = parselmouth.Sound(str(f)).convert_to_mono().to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array; h = q["frequency"][(q["frequency"] > 0) & (q["strength"] > .5)]; return float(np.median(h)) if len(h) > 9 else None
+    import voice_tools
+    q = voice_tools.Sound(str(f)).convert_to_mono().to_pitch_ac(pitch_floor=60., pitch_ceiling=500.).selected_array; h = q["frequency"][(q["frequency"] > 0) & (q["strength"] > .5)]; return float(np.median(h)) if len(h) > 9 else None
 
 
 @lru_cache(16)

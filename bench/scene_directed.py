@@ -3,8 +3,8 @@ vowels, pauses put in or taken out. Usage: x BENCH clips K N -> learn/hand/{dir,
 line: hills {word#n: st above the blue line}, stretch {word#n: factor of its stressed vowel}, gaps {word#n: new silence after it, s}, flat [words said on one note], end"""
 import shutil, sys
 import numpy as np
-import parselmouth
-from parselmouth.praat import call
+import voice_tools
+from voice_tools import call
 from abs_loop import words_of
 from scene_ask import ask
 from scene_full import T
@@ -47,7 +47,7 @@ def direct(M, who, text, hills, stretch, gaps, flat, end, out):
         while i1 < b and e[i1] < lo * 2: i1 += 1
         if w in flat: i0 -= int(.09 * sr)  # the voice yelps up at the very end of "no"
         y, z = x[:i0 + h].copy(), x[max(i1 - h, i0 + h):].copy(); y[-3 * h:] *= np.linspace(1, 0, 3 * h); z[:h] *= np.linspace(0, 1, h); print("  gap after", w, "%.2f -> %.2f s" % ((i1 - i0) / sr, s))
-        M = parselmouth.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
+        M = voice_tools.Sound(np.r_[y, np.zeros(int(s * sr)), z], sr)
     ws, L = align(M, W); g0, c0, gap, _, b0 = wave(quiet_ends(M, MED[who, 1])[0], MED[who, 1], *(spans(M, " ".join(W), "dir")), raw=text)[:5]; g = np.arange(0, M.xmax, .005)
     c, b = np.interp(g, g0, c0), np.interp(g, g0, b0); keep, add, up = np.zeros((3, len(g))); at = lambda j: L[j][min(nucleus(W[j])[0], len(L[j]) - 1)]
     for w, h in hills.items():
@@ -77,7 +77,7 @@ def clips(k, n):
     for v, i, p in jobs[k::n]:
         t = tt[i]; o = D / v / f"{i:04d}.wav"
         if i == 1: ask(SRC / "0001.wav", t[1], t[5], 0, 9, o, 1.7, start=6, low=-3); continue
-        direct(parselmouth.Sound(str(SRC / f"{i:04d}.wav")).convert_to_mono(), t[1], t[5], *p, o)
+        direct(voice_tools.Sound(str(SRC / f"{i:04d}.wav")).convert_to_mono(), t[1], t[5], *p, o)
         if i == 12: ask(o, t[1], t[5], 3, 8, o, 1.3, low=-2)
 
 

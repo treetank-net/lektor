@@ -21,8 +21,8 @@ def piece(i):
     from play_openers import C, F
     u = min((u for u in json.load(open(C / "unclear.json")) if u["act"] == i[0]), key=lambda u: abs(u["t0"] - i[1])); return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{u['t0'] - .03:.2f}", "-to", f"{u['t1'] + .03:.2f}", "-i", str(C.parent / f"dulska/{F['dulska'][i[0]]}.mp3"), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).astype(float)
 def rd(p):
-    import parselmouth
-    s = parselmouth.Sound(str(p)); return (s.convert_to_mono() if s.n_channels > 1 else s).resample(SR).values[0]
+    import voice_tools
+    s = voice_tools.Sound(str(p)); return (s.convert_to_mono() if s.n_channels > 1 else s).resample(SR).values[0]
 def level(x, db=-24):
     """Same loudness by the louder half of 50 ms pieces. -24, not -20 as in the first rounds, so that peaks are not cut."""
     import numpy as np

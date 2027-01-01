@@ -4,7 +4,7 @@ The actress is only printed for comparison, nothing is copied from her. Voice cu
 import json, sys
 from pathlib import Path
 B = Path(sys.argv[2]); CMD, N = sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 0; sys.argv = sys.argv[:3] + ["none"]
-import numpy as np, parselmouth, soundfile as sf, torch
+import numpy as np, voice_tools, soundfile as sf, torch
 from scipy.signal import resample_poly
 import auto_stress, scene_notes
 from auto_stress import PLAN, Sound, pl_syllables, recipe, words_of
@@ -26,7 +26,7 @@ def even_cuts(o, what, *a):
     if what == "Replace duration tier": KEEP["dt"] = o[1]
     if what != "Get resynthesis (overlap-add)": return real(o, what, *a)
     x = KEEP["snd"].values[0]; n = len(x); t = np.arange(0, n + 480, 480).clip(0, n); t = np.unique(t); mid = (t[1:] + t[:-1]) / 2 / R; d = np.array([real(KEEP["dt"], "Get value at time", float(u)) for u in mid]) if KEEP["dt"] else np.ones(len(mid)); dst = np.r_[0, np.cumsum(np.round(np.diff(t) * d))].astype(int); g = np.arange(0, n / R, .005); p = np.array([real(KEEP["pt"], "Get value at time", float(u)) for u in g]); ok, k, per, _ = swings(x, pulses(x)[0]); u, i = np.unique(k, return_index=True)
-    return parselmouth.Sound(perform(x, u, per[i], t, dst, lambda v: float(np.interp(np.interp(v * R, dst, t) / R, g, p)), []), float(R))
+    return voice_tools.Sound(perform(x, u, per[i], t, dst, lambda v: float(np.interp(np.interp(v * R, dst, t) / R, g, p)), []), float(R))
 KEEP = {}
 
 
@@ -39,7 +39,7 @@ def score(d, n):
 
 
 if __name__ == "__main__":
-    torch.set_num_threads(1); Z.mkdir(parents=True, exist_ok=True); s = LINES[N][2]; mono = lambda f: parselmouth.Sound(str(f)).convert_to_mono()
+    torch.set_num_threads(1); Z.mkdir(parents=True, exist_ok=True); s = LINES[N][2]; mono = lambda f: voice_tools.Sound(str(f)).convert_to_mono()
     if CMD == "pick":
         r = []
         for f in sorted((B / "out/repair_takes/out").glob(f"{N}-*.wav")):
@@ -54,13 +54,13 @@ if __name__ == "__main__":
         for v in r[:4]: x, sr = sf.read(B / f"out/repair_takes/out/{v[3]}.wav"); w = max(vowels(level(resample_poly(x, R, sr)), s)); q.append([v[0] - w[0] / 25, *v[1:5], round(w[0]), w[1]])
         q.sort(reverse=True); json.dump(q + r[4:], open(Z / f"pick-{N}.json", "w"), ensure_ascii=False); print(N, [(v[3], round(v[0], 1), "place", v[1], "breaks", *v[5:]) for v in q])
     elif CMD == "fix":
-        f = json.load(open(Z / f"pick-{N}.json"))[0][3]; x, sr = sf.read(B / f"out/repair_takes/out/{f}.wav"); x = level(resample_poly(x, R, sr)); M = parselmouth.Sound(x, float(R)); before = describe(M, s); W = words_of(s); main, minor, end = WANT[N]; PLAN[N] = (main, minor); S = Sound(M, "X", W); note, dur, _ = recipe(N, S, W, main + "," in s.lower()); at = lambda w: [q for q, r in enumerate(S.syl) if r[0] == W.index(w)]
+        f = json.load(open(Z / f"pick-{N}.json"))[0][3]; x, sr = sf.read(B / f"out/repair_takes/out/{f}.wav"); x = level(resample_poly(x, R, sr)); M = voice_tools.Sound(x, float(R)); before = describe(M, s); W = words_of(s); main, minor, end = WANT[N]; PLAN[N] = (main, minor); S = Sound(M, "X", W); note, dur, _ = recipe(N, S, W, main + "," in s.lower()); at = lambda w: [q for q, r in enumerate(S.syl) if r[0] == W.index(w)]
         if N == 1: note[at("tok")[0]] = [4, 6, 1]  # one syllable, the climb and the fall both inside it
         if end == "góra": o = at(W[-1]); note[o[0]:] = [[-1.]] * (len(o) - 2) + [[-3.], [-1, 6]]  # a question: low on the stressed syllable, up on the last (recipe.md)
         for v in ("v1a", "v1b"): (O / v).mkdir(exist_ok=True)
         fix = {(r[0], r[3]): float(S.t[a]) + .02 for r, (a, b) in zip(S.syl, S.vow)}; ends = {q: float(S.t[b]) for q, (a, b) in enumerate(S.vow)}; scene_notes.CAP = CAP; scene_notes.call = even_cuts; dur = [(a, b, min(v, 1.8)) for a, b, v in dur]
         def make(note, dur, tag):
-            o = Z / f"tmp-{N}-{tag}.wav"; scene_notes.play(M, "X", s, " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), o, fix=fix, dur=dur, ends=ends); y = level(sf.read(o)[0]); d = describe(parselmouth.Sound(y, float(R)), s); return y, d
+            o = Z / f"tmp-{N}-{tag}.wav"; scene_notes.play(M, "X", s, " ".join(f"{r[2]}:" + ">".join(map(str, p)) for r, p in zip(S.syl, note)), o, fix=fix, dur=dur, ends=ends); y = level(sf.read(o)[0]); d = describe(voice_tools.Sound(y, float(R)), s); return y, d
         # gentle: what the take already does, only more of it; everything else stays (nan)
         k = next(q for q in at(main) if S.syl[q][3] == auto_stress.nucleus(main)[0]); h = before["h"]; soft = [[float("nan")] for _ in h]; soft[k] = [round(h[k] + 2.5, 1)]; soft[-1] = [round(h[-1] + 2, 1)] if end == "góra" else [round(min(h[-1], -2) - 1.5, 1)]
         if k + 1 < len(h) - 1: soft[k + 1] = [round(h[k + 1] - 1.5, 1)]

@@ -5,7 +5,7 @@ Stand-out of a word, at its stressed vowel (after taking off the slow fall of th
 Usage: (venv/od) x BENCH check K N -> the stressed word of the film lines as the automat made them (learn/hand/auto) and before (acc), against PLAN; chance = 1 / words | x BENCH takes N -> the actress and all takes of a line"""
 import json, sys
 from pathlib import Path
-import numpy as np, parselmouth
+import numpy as np, voice_tools
 from auto_stress import D, HOP, PLAN, Sound, T, nucleus, words_of
 from waves import MED
 B = Path(sys.argv[2])
@@ -30,9 +30,9 @@ if __name__ == "__main__":
         for i in list(PLAN)[int(sys.argv[4])::int(sys.argv[5])]:
             t = next(t for t in T if int(t[0]) == i); r = []
             for v in ("acc", "auto"):
-                d = describe(parselmouth.Sound(str(D / v / f"{i:04d}.wav")).convert_to_mono(), t[5]); o = sorted(d["out"])[::-1]; r.append(f"{v}: {d['words'][d['main']]}, place of the wanted word {o.index(d['out'][d['words'].index(PLAN[i][0])]) + 1}/{sum(x > -9 for x in o)}")
+                d = describe(voice_tools.Sound(str(D / v / f"{i:04d}.wav")).convert_to_mono(), t[5]); o = sorted(d["out"])[::-1]; r.append(f"{v}: {d['words'][d['main']]}, place of the wanted word {o.index(d['out'][d['words'].index(PLAN[i][0])]) + 1}/{sum(x > -9 for x in o)}")
             print(i, "wanted", PLAN[i][0], "|", " | ".join(r), flush=True)
     else:
         from robot_actress import LINES
         n = int(sys.argv[4]); s = LINES[n][2]
-        for f in [B / f"out/repair/her/{n}.wav", *sorted((B / "out/repair_takes/out").glob(f"{n}-*.wav"))]: print(f.parent.name, f.stem, show(describe(parselmouth.Sound(str(f)).convert_to_mono(), s)), flush=True)
+        for f in [B / f"out/repair/her/{n}.wav", *sorted((B / "out/repair_takes/out").glob(f"{n}-*.wav"))]: print(f.parent.name, f.stem, show(describe(voice_tools.Sound(str(f)).convert_to_mono(), s)), flush=True)

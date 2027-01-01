@@ -13,8 +13,8 @@ SPAN, WANT, MOST = 5., 9., 12.  # st between the lowest and the highest line; se
 
 
 def facts(x, r, text, sure):
-    import parselmouth; from voice_like import embed
-    f = parselmouth.Sound(x.astype(float), float(r)).to_pitch_ac(pitch_floor=60., pitch_ceiling=450.).selected_array["frequency"]; f = f[f > 0]; h = int(.03 * r); e = np.array([10 * np.log10((x[i:i + h] ** 2).mean() + 1e-12) for i in range(0, len(x) - h, h)])
+    import voice_tools; from voice_like import embed
+    f = voice_tools.Sound(x.astype(float), float(r)).to_pitch_ac(pitch_floor=60., pitch_ceiling=450.).selected_array["frequency"]; f = f[f > 0]; h = int(.03 * r); e = np.array([10 * np.log10((x[i:i + h] ** 2).mean() + 1e-12) for i in range(0, len(x) - h, h)])
     return dict(sec=round(len(x) / r, 2), hz=round(float(np.median(f))) if len(f) > 8 else 0, clean=round(float(np.percentile(e, 90) - np.percentile(e, 8))), sure=round(float(sure), 2), text=text, e=embed(x, r))
 
 

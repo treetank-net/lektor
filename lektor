@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """lektor: film + subtitles -> the film dubbed in Polish with the actors' own voices.
 
-  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample fastest|fast|balanced|high]
+  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample chatterbox|fastest|fast|balanced|high]
   lektor run PROJECT [--until STAGE] [--again STAGE]     go on where it stopped; --again = this stage and all after it anew
   lektor status PROJECT                                  what is done, what is weak
   lektor match PROJECT [full|half|low] [--sample LEVEL]  how well the voices are matched, per actor and line; with a setting: change it (`run` then moves the finished recordings, nothing is recorded again; another --sample records everything again, the old ones go to PROJECT/old). full = the actor as he is; half, low = moved off him by 1 and 2 semitones, less where the voice would sound too high
-                                                         --sample: fastest = the line itself, 4 times less work than high: words whole, but a slightly metallic gleam now and then; fast = the line itself, nearly without it; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
+                                                         --sample: chatterbox = another generator, about 4 times quicker on the card, licence MIT; fastest = the line itself, 4 times less work than high: words whole, but a slightly metallic gleam now and then; fast = the line itself, nearly without it; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
   lektor apart PROJECT [WHO=SEMITONES ... | off]         two characters too alike: move their voices, e.g. Harry=-1 Tom=1; 1 up or 2 down at most, the same in all lines of a character; off unless asked for
 
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
@@ -15,13 +15,16 @@ A toolbox for an LLM (or a person). Nothing here is needed for a result; everyth
   lektor pick PROJECT LINE TAKE                          use this take, whatever the marks say
   lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high= dirt= rough= (0-.25: static with the voice, for a radio) clean=false (without Sidon) pauses=false (as recorded); LINE "*" = all lines, back= hiss= (dB)
   lektor melodies                                        the pack of melodies and when to use them
+  lektor check                                           is everything installed (docs/install.md)
 
 Without --subs the program writes the transcript itself. Stages: separate read listen act write speak direct second clean fit mix (listen = the LLM corrects the transcript: who, when, what; mix = the LLM corrects the final sound; second = the LLM sees every take with its marks and decides again). Each reads and writes files of the project folder only (docs/design.md).
-Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name, "gpu_dir": .., "cores": "8-11"}"""
+Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name of the machine with the card, "" (usual) = this one, "gpu_dir": .., "cores": "8-11"}"""
 import argparse, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
 LEVELS = ("off", "chatterbox", "fastest", "fast", "balanced", "high"); LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
-CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="jmpc", gpu_dir=".cache/lektor-bench", cores="8-11") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
+CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="", gpu_dir=".cache/lektor-bench", cores=f"0-{max(os.cpu_count() // 2, 1) - 1}") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
+def far(c): return ["ssh", CFG["gpu_host"], c] if CFG["gpu_host"] else ["bash", "-c", f"cd ~ && {c}"]  # a command on the machine with the card; no gpu_host = this one
+def there(p): return f"{CFG['gpu_host']}:{p}" if CFG["gpu_host"] else str(Path.home() / p)  # a folder on it, for rsync
 
 
 class Project:
@@ -44,15 +47,15 @@ class Project:
     def py(s, tool, *a, **k): s.wait(s.start(tool, *a, **k))
     def gpu(s, job, what, send, get, minutes=170):  # one job on the machine with the card, under its temperature guard; waits while a film is playing there
         import fcntl; lock = open(BASE / "gpu.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)  # one job on the card at a time, whichever project it belongs to; let go when this function ends
-        h, g = CFG["gpu_host"], CFG["gpu_dir"]; w = f"out/{s.name}"; sh = lambda c: subprocess.run(["ssh", h, c], stdin=subprocess.DEVNULL, capture_output=True, text=True); o = open(s.log, "a")
-        subprocess.run(["ssh", h, f"mkdir -p {g}/{w} {g}/code/bench"], check=True, stdin=subprocess.DEVNULL); subprocess.run(["rsync", "-a", *map(str, HERE.glob("*.py")), f"{h}:{g}/code/bench/"], check=True)
-        for x in send: subprocess.run(["rsync", "-a", f"{s.d / x}/", f"{h}:{g}/{w}/{Path(x).name}/"], check=True)
-        for x in get: (s.d / x).mkdir(parents=True, exist_ok=True); subprocess.run(["rsync", "-a", f"{s.d / x}/", f"{h}:{g}/{w}/{Path(x).name}/"], check=True)  # what is already here is not made twice
+        g = CFG["gpu_dir"]; w = f"out/{s.name}"; sh = lambda c: subprocess.run(far(c), stdin=subprocess.DEVNULL, capture_output=True, text=True); o = open(s.log, "a")
+        subprocess.run(far(f"mkdir -p {g}/{w} {g}/code/bench"), check=True, stdin=subprocess.DEVNULL); subprocess.run(["rsync", "-a", *map(str, HERE.glob("*.py")), there(f"{g}/code/bench/") + "/"], check=True)
+        for x in send: subprocess.run(["rsync", "-a", f"{s.d / x}/", there(f"{g}/{w}/{Path(x).name}") + "/"], check=True)
+        for x in get: (s.d / x).mkdir(parents=True, exist_ok=True); subprocess.run(["rsync", "-a", f"{s.d / x}/", there(f"{g}/{w}/{Path(x).name}") + "/"], check=True)  # what is already here is not made twice
         pause = f"CPU_PAUSE={int(os.environ['CPU_PAUSE'])} " if os.environ.get("CPU_PAUSE") else ""  # the guard freezes the job at this CPU temperature (76); 200 = never, its emergency stop at 88 stays
         sh(f"for p in $(pgrep -f '^python3 code/bench/night_guard.py {s.name}_'); do kill $p; done; sleep 2")  # a run stopped here leaves its guard there, which would go on with the old orders (2026-12-31)
         c = " ".join(what).replace("{w}", w); r = sh(f"cd {g} && END=$(date -d '+{minutes} min' +%H:%M) && {pause}python3 code/bench/night_guard.py {s.name}_{job} $END -- {c}; cat out/guard-{s.name}_{job}.json; tail -5 out/guard-{s.name}_{job}.out"); print(r.stdout, r.stderr, file=o, flush=True)
-        for x in get: subprocess.run(["rsync", "-a", f"{h}:{g}/{w}/{Path(x).name}/", f"{s.d / x}/"], check=True)
-        if '"done": "ok"' not in r.stdout: sys.exit(f"the job on {h} did not finish: {(r.stdout + r.stderr)[-600:]}")
+        for x in get: subprocess.run(["rsync", "-a", there(f"{g}/{w}/{Path(x).name}") + "/", f"{s.d / x}/"], check=True)
+        if '"done": "ok"' not in r.stdout: sys.exit(f"the job on {CFG['gpu_host'] or 'the card'} did not finish: {(r.stdout + r.stderr)[-600:]}")
 
     # ---------- stages
     def separate(s):
@@ -67,7 +70,7 @@ class Project:
     def act(s):
         s.py("actor_read.py", "x", s.d, "read", script=False); s.py("voice_style.py", "actor", s.d, script=False); o = s.d / "learn/actor"; g = s.d / "gpu/emo"; [(g / x).mkdir(parents=True, exist_ok=True) for x in ("learn/actor", SEP)]
         shutil.copy(s.d / "lines.json", g / "lines.json"); shutil.copy(s.d / "project.json", g / "project.json"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / SEP / "vocals.wav"), "-ac", "1", "-ar", "16000", str(g / "learn/actor/vocals.wav")], check=True)
-        (g / "models").is_symlink() or (g / "models").symlink_to("../../../models"); s.gpu("emo", ["env", "HF_HUB_OFFLINE=1", "$PWD/venv/xv/bin/python", "$PWD/code/bench/actor_read.py", "x", "$PWD/{w}/emo", "hear"], ["gpu/emo"], []); subprocess.run(["rsync", "-a", f"{CFG['gpu_host']}:{CFG['gpu_dir']}/out/{s.name}/emo/learn/actor/emotion.json", str(o)], check=True); s.py("actor_read.py", "x", s.d, "feel", script=False)
+        (g / "models").is_symlink() or (g / "models").symlink_to("../../../models"); s.gpu("emo", ["env", "HF_HUB_OFFLINE=1", "$PWD/venv/xv/bin/python", "$PWD/code/bench/actor_read.py", "x", "$PWD/{w}/emo", "hear"], ["gpu/emo"], []); subprocess.run(["rsync", "-a", there(f"{CFG['gpu_dir']}/out/{s.name}/emo/learn/actor/emotion.json"), str(o)], check=True); s.py("actor_read.py", "x", s.d, "feel", script=False)
     def write(s):
         given = s.conf.get("script"); llm = ["--llm", s.conf["llm"]] if s.conf.get("llm") else []; s.py("screenwriter.py", "brief", s.d, script=False)
         if given: s.script.parent.mkdir(parents=True, exist_ok=True); shutil.copy(given, s.script); s.py("screenwriter.py", "check", s.d, script=False)
@@ -114,7 +117,7 @@ class Project:
         if now[1] == was[1] and now[1] != "off": s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("voice"); return print(f"voice match: {now[0]}; `lektor run` moves the finished recordings, nothing is recorded again")
         t = f"old/{time.strftime('%m%d-%H%M%S')}-{'-'.join(was)}"; (s.d / t).mkdir(parents=True); w = f"{CFG['gpu_dir']}/out/{s.name}"
         for x in ("learn/run", "out/run_in", "out/run_raw", "out/cbx_in", "out/cbx_raw", "out/run_out", "out/run_scene", "picks.json"): (s.d / x).exists() and shutil.move(s.d / x, s.d / t / Path(x).name)
-        if "speak" in s.state: subprocess.run(["ssh", CFG["gpu_host"], f"mkdir -p {w}/{t}; for d in run_in run_raw cbx_in cbx_raw in clean vc_in vc_out; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"], check=True, stdin=subprocess.DEVNULL)
+        if "speak" in s.state: subprocess.run(far(f"mkdir -p {w}/{t}; for d in run_in run_raw cbx_in cbx_raw in clean vc_in vc_out; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"), check=True, stdin=subprocess.DEVNULL)
         s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("speak"); print(f"voice match: {now[0]}, sample: {now[1]}; `lektor run` will record everything again; the old recordings: {s.d / t}")
     def apart(s, pairs):  # two characters too alike: one lower, one higher; one constant number per character, a semitone up or two down at most (more up sounds too high: the owner, 2026-12-31); the finished recordings are moved, nothing is recorded again
         P = s.conf.get("people", {}); now = dict(s.conf.get("voice_apart", {})); new = {} if pairs == ["off"] else dict(now)
@@ -149,7 +152,7 @@ class Project:
         for g in ("learn/run/takes", "learn/run/in", "learn/run/clean", *(("out/run_raw", "out/cbx_raw", "out/run_out", "out/run_scene/judged") if takes else ())):
             for x in (s.d / g).glob(f"{k:04d}-*"): (t / Path(g).name).mkdir(exist_ok=True); shutil.move(x, t / Path(g).name / x.name)
         w = f"{CFG['gpu_dir']}/out/{s.name}"; o = f"{w}/old/{t.name}"; dirs = "in clean" + (" run_raw cbx_raw" if takes else "")  # the same on the other machine, or it would come back
-        subprocess.run(["ssh", CFG["gpu_host"], f"for d in {dirs}; do mkdir -p {o}/$d; find {w}/$d -maxdepth 1 -name '{k:04d}-*' -exec mv -t {o}/$d {{}} + 2>/dev/null; done; true"], check=True, stdin=subprocess.DEVNULL)
+        subprocess.run(far(f"for d in {dirs}; do mkdir -p {o}/$d; find {w}/$d -maxdepth 1 -name '{k:04d}-*' -exec mv -t {o}/$d {{}} + 2>/dev/null; done; true"), check=True, stdin=subprocess.DEVNULL)
         if takes:
             for w in (s.d / "out/run_scene").glob("words-*.jsonl"): w.write_text("".join(q for q in open(w).readlines() if f'"f": "{k:04d}-' not in q))
             for c in (s.d / "learn/run").glob("clips-*.json"): R = json.load(open(c)); c.write_text(json.dumps({t: q for t, q in R.items() if not t.startswith(f"{k:04d}-")}, ensure_ascii=False, indent=1))  # new takes bear the old names: with these left the first verdict stood for every later try (2027-01-01)
@@ -191,17 +194,34 @@ def change(p, where, pairs):
     p.drop(k, new); p.stale("speak" if new else "direct"); print("changed; `lektor run` will", "record this line again" if new else "only correct and choose again"); return new
 
 
+def check():  # what is missing, on this machine and on the one with the card
+    bad = 0; g = CFG["gpu_dir"]; where = CFG["gpu_host"] or "this machine"
+    def say(ok, what, why=""):
+        nonlocal bad; bad += not ok; print("ok     " if ok else "MISSING", what, "" if ok else why)
+    for x in ("ffmpeg", "rsync", "taskset", "nice"): say(shutil.which(x), x)
+    say(shutil.which("claude"), "claude (the usual LLM)", "- not needed if you give --llm CMD: a command which reads the prompt from its input and writes the answer")
+    i = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, speechbrain, transformers, scipy, soundfile"], capture_output=True, text=True) if (BASE / "venv/od/bin/python").exists() else None; say(i and not i.returncode, "environment od", i.stderr[-200:] if i else f"- no {BASE / 'venv/od'}")
+    for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "models/ecapa/embedding_model.ckpt"): say((BASE / x).exists(), x)
+    if CFG["gpu_host"] and subprocess.run(["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CFG["gpu_host"], "true"], stdin=subprocess.DEVNULL, capture_output=True).returncode: say(False, f"ssh to {where}"); sys.exit(1)
+    far_ok = lambda c: not subprocess.run(far(c), stdin=subprocess.DEVNULL, capture_output=True).returncode
+    say(far_ok("nvidia-smi"), f"NVIDIA card on {where}")
+    for v, m in (("xv", "torch, transformers, x_transformers, vocos, phonemizer"), ("cbx", "torch, chatterbox")): say(far_ok(f"cd {g} && venv/{v}/bin/python -c 'import {m}'"), f"environment {v} on {where}")
+    for x in ("models/xvoice/model_600000.safetensors", "models/xvoice/vocab.txt", "models/xvoice/vocos/pytorch_model.bin", "models/sidon/decoder_cuda.pt", "models/sidon/feature_extractor_cuda.pt", "ext/xvoice/src/x_voice", "ext/espeak/share/espeak-ng-data"): say(far_ok(f"test -e {g}/{x}"), f"{x} on {where}")
+    print("everything is there" if not bad else f"{bad} missing: docs/install.md"); sys.exit(bool(bad))
+
+
 def main():
     a = argparse.ArgumentParser(prog="lektor", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
     c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the actor as he is, half / low = every character moved off his actor by half a semitone / a semitone, some down, some up, so that they also differ more from each other (new projects: full)"); c.add_argument("--voice-sample", choices=LEVELS, help="how much sample: time against steadiness (new projects: balanced); chatterbox = another generator, about 5 times faster than balanced, the length of a line cannot be ordered")
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="mix"); c.add_argument("--again", choices=STAGES)
     c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("report"); c.add_argument("project"); c.add_argument("line", nargs="?"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")
-    c = s.add_parser("match"); c.add_argument("project"); c.add_argument("like", nargs="?", choices=LIKES); c.add_argument("--sample", choices=LEVELS); c = s.add_parser("apart"); c.add_argument("project"); c.add_argument("pairs", nargs="*", metavar="WHO=SEMITONES"); c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); a = a.parse_args()
+    c = s.add_parser("match"); c.add_argument("project"); c.add_argument("like", nargs="?", choices=LIKES); c.add_argument("--sample", choices=LEVELS); c = s.add_parser("apart"); c.add_argument("project"); c.add_argument("pairs", nargs="*", metavar="WHO=SEMITONES"); c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); s.add_parser("check"); a = a.parse_args()
     if a.do == "melodies":
         from melodies import PACK
         for n, p in PACK.items(): print(f"{n:11} {p['when']}")
         return
+    if a.do == "check": return check()
     if a.do == "dub": return make(a).run(a.until or "mix")
     p = Project(a.project)
     if a.do == "run": p.run(a.until, a.again)

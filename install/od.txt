@@ -6,7 +6,7 @@ demucs==4.0.1
 faster-whisper==1.1.1
 ctranslate2==4.6.0
 transformers==4.45.2
-speechbrain==1.1.1
+sherpa-onnx==2.0.4
 numpy==2.5.5
 scipy==1.18.1
 scikit-learn==1.10.0

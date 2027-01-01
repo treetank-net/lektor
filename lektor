@@ -200,8 +200,8 @@ def check():  # what is missing, on this machine and on the one with the card
         nonlocal bad; bad += not ok; print("ok     " if ok else "MISSING", what, "" if ok else why)
     for x in ("ffmpeg", "rsync", "taskset", "nice"): say(shutil.which(x), x)
     say(shutil.which("claude"), "claude (the usual LLM)", "- not needed if you give --llm CMD: a command which reads the prompt from its input and writes the answer")
-    i = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, speechbrain, transformers, scipy, soundfile"], capture_output=True, text=True) if (BASE / "venv/od/bin/python").exists() else None; say(i and not i.returncode, "environment od", i.stderr[-200:] if i else f"- no {BASE / 'venv/od'}")
-    for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "models/ecapa/embedding_model.ckpt"): say((BASE / x).exists(), x)
+    i = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, sherpa_onnx, transformers, scipy, soundfile"], capture_output=True, text=True) if (BASE / "venv/od/bin/python").exists() else None; say(i and not i.returncode, "environment od", i.stderr[-200:] if i else f"- no {BASE / 'venv/od'}")
+    for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "src/sherpa/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx"): say((BASE / x).exists(), x)
     if CFG["gpu_host"] and subprocess.run(["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CFG["gpu_host"], "true"], stdin=subprocess.DEVNULL, capture_output=True).returncode: say(False, f"ssh to {where}"); sys.exit(1)
     far_ok = lambda c: not subprocess.run(far(c), stdin=subprocess.DEVNULL, capture_output=True).returncode
     say(far_ok("nvidia-smi"), f"NVIDIA card on {where}")

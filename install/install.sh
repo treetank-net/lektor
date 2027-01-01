@@ -3,7 +3,7 @@
 # Usage: install/install.sh [all|laptop|card] [FOLDER]
 #   all = one machine with an NVIDIA card; laptop / card = two machines, each its own part. FOLDER = ~/.cache/lektor-bench (the card's part must stay there for now)
 # Needs: uv, git, curl, ffmpeg, rsync, a C compiler (for espeak-ng). Run again after a failure: finished parts are skipped.
-set -euo pipefail
+set -euo pipefail; export UV_HTTP_TIMEOUT=${UV_HTTP_TIMEOUT:-600} UV_CONCURRENT_DOWNLOADS=${UV_CONCURRENT_DOWNLOADS:-4}
 PART=${1:-all}; BASE=${2:-$HOME/.cache/lektor-bench}; HERE=$(cd "$(dirname "$0")" && pwd)
 for x in uv git curl ffmpeg rsync; do command -v $x >/dev/null || { echo "missing: $x"; exit 1; }; done
 mkdir -p "$BASE"/{venv,models,ext,out,projects}; cd "$BASE"
@@ -14,8 +14,8 @@ if [ "$PART" != card ]; then
   env_ od 3.12 od.txt
   [ -e venv/fw ] || ln -s od venv/fw
   for f in config.json model.bin tokenizer.json vocabulary.txt; do hf "Systran/faster-whisper-small/resolve/main/$f" "models/whisper-small/$f"; done
-  for f in classifier.ckpt embedding_model.ckpt hyperparams.yaml mean_var_norm_emb.ckpt; do hf "speechbrain/spkrec-ecapa-voxceleb/resolve/main/$f" "models/ecapa/$f"; done
-  hf speechbrain/spkrec-ecapa-voxceleb/resolve/main/label_encoder.txt models/ecapa/label_encoder.ckpt
+  f=src/sherpa/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx; mkdir -p src/sherpa
+  [ -s $f ] || { curl -fL --retry 3 -o $f.part "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/$(basename $f)" && mv $f.part $f; }
 fi
 if [ "$PART" != laptop ]; then
   CMAKE=$(command -v cmake || echo "uvx cmake")

@@ -2,7 +2,7 @@
 base BENCH            cuts the base from the recordings: BENCH/corpora/base/{m,f}-{quiet,normal,loud,emotion}.wav + base.json (texts); men for men, a woman for women
 lines BENCH PROJECT OUT WHO=m|f..  the form of every line from how the ACTOR says it (loudness and pitch against his own middle), and the jobs for the GPU:
    OUT/tap1 (vc_run: the actor's voice put on the base)  OUT/cbx (cbx_run: Chatterbox reads the line from the sample of its form, 3 takes)  OUT/form.json (why each form)
-Sources: Wolne Lektury; Jednoralski (Rozmowy przez telefon) and Koszucki (Szewcy) CC BY-SA 4.0, Bogucka (Moralnosc pani Dulskiej) Free Art License. Audio stays out of the repo."""
+Sources: Wolne Lektury; Jednoralski (Rozmowy przez telefon) and Koszucki (Szewcy) CC BY-SA 4.0, Bogucka (Moralnosc pani Dulskiej) Free Art License. The quotes in BASE from "Rozmowy przez telefon" (Victoria Benedictsson): translation by Elżbieta Frątczak-Nowotny, 2024, Free Art License 1.3 (https://artlibre.org/licence/lal/en/), not covered by the MIT licence of this repo. Audio stays out of the repo."""
 import json, subprocess, sys
 from pathlib import Path
 import numpy as np

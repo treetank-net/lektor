@@ -29,6 +29,12 @@ On that scene both did about equally well by the program's own measures; no wide
 
 ## Before you use it
 
-- **Non-commercial as it stands.** Three of the models it downloads allow only that: X-Voice (the voices), MMS_FA (finds each sound in a recording) and audEERING's emotion model (for research). The weights of Demucs have no clear licence. No model is included here; all of them: [notes/licences.md](notes/licences.md).
+- **Non-commercial as it stands.** Three of the models it downloads allow only that: X-Voice (the voices), MMS_FA (finds each sound in a recording) and audEERING's emotion model (for research; optional, off by default). The weights of Demucs have no clear licence. No model is included here; all of them: [notes/licences.md](notes/licences.md).
 - **Cloned voices.** Use films you have the rights to and voices you may use, and label the result as made with AI-generated voices.
 - **It makes mistakes.** Listen to the result; `lektor report` says where to listen first.
+
+## Licence
+
+The code is [MIT](LICENSE). Not covered by it: the models and programs it downloads (each has its own licence, [notes/licences.md](notes/licences.md)); `bench/seed_run.py`, GPL-3.0; the quotes in `bench/base_voice.py` from a 2024 translation by Elżbieta Frątczak-Nowotny, Free Art License 1.3; short quotes from films, in the notes and trials.
+
+`STATUS.md`, `notes/` and most of `bench/` are the diary and the trials of the research, left as they were written. The program is `lektor` and the modules it calls.

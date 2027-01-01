@@ -1,4 +1,4 @@
-"""The actor's voice put on finished clips with Seed-VC V1 (GPL-3.0, run as a separate program, nothing of it is in this repo). Usage (venv/seed): seed_run.py IN_DIR OUT_DIR
+"""The actor's voice put on finished clips with Seed-VC V1 (GPL-3.0; imported and patched here, so this file is GPL-3.0 too; nothing of Seed-VC is in this repo; an old trial, the program does not use it). Usage (venv/seed): seed_run.py IN_DIR OUT_DIR
 Same manifest as vc_run.py: {"items": [{src, target, out, seed?, f0?, shift?, steps?, cfg?}]}. f0 true = the 44 kHz model which is GIVEN the pitch curve of the clip (our ordered melody), shift = semitones up."""
 import json, os, sys, time, types
 from pathlib import Path

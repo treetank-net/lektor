@@ -31,5 +31,5 @@ is each line fast or slow against the actor, where does the stress fall, pauses,
 - Public-domain test clip: `~/.cache/lektor-bench/clips/notld-15min.mp4` (Night of the Living Dead, 1968, first 15 min
   from archive.org) + archive.org's (poor) ASR subtitles `notld.asr.srt`.
 - `notes/tts-landscape.md` was being written by a subagent in the old session; if missing or cut off, redo item D.
-- Rules: no `rm` (move to `_trash/`), commits are always pushed to `origin` (the owner, 2027-01-01; gitlab.com/treetank/lektor, private, the GitHub mirror follows by itself), no other remote, making anything public only on their word, no git checkout/reset, never print tokens,
+- Rules: no `rm` (move to `_trash/`), commits are always pushed to `origin` (the owner, 2027-01-01; gitlab.com/treetank/lektor, PUBLIC since 2027-01-01 with its whole history: write nothing into it which the world should not read; the GitHub mirror follows by itself), no other remote, making anything public only on their word, no git checkout/reset, never print tokens,
   no titles from the owner's disk (the repo may go public).

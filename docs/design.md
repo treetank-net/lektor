@@ -192,16 +192,24 @@ Every stage reads and writes one project folder, has a default which needs no LL
 |---|---|---|---|
 | read | lines.json (who, when, English), voices / background | separation, word times, diarization | separation and word times automatic; who, times, radio typed by hand in `scene_full.T` |
 | act | actor.json (stress, pauses, mood) | `actor_read.py` | automatic |
-| write | script.json | Polish subtitles given: `direction.plain` | LLM + editor's pass; no path without it yet |
+| write | script.json | Polish subtitles given: `direction.plain` | LLM + editor's pass; `--no-llm`: `bench/plain_script.py` from Polish subtitles |
 | speak | takes | `script_goals.py`, `xvoice_run.py` | automatic; base voice samples (POOLT) chosen by hand |
 | direct | corrected takes, choice.json | `direct.py`, `scene_script.py` | automatic |
 | fit | out.mkv | `fit_scene.py` + mix | automatic, but the list of leftover English scraps in `scene_full.mix` is typed by hand |
 
 Done when: a scene we have NEVER tuned on goes from film + subtitles to a dubbed file with one command and no edit in between, and the owner finds it as good as this one. Until then no new melody research, except the played lines (own sample of the actor, `script_goals.py`).
 
+## The choices (2027-01-02)
+
+One path, four independent choices: `--mode`, `--engine`, `--voice`, `--preset`. In `lektor`: `WORKS` = which mode goes with which engine and whose voices it takes (a new pair is one line there, plus the code which does it), `PRESETS` = what each preset fills in, `settings` = flags over preset over the project, `modern` and `modern_flags` = the only places which know the older names.
+
+A measurement which changes no decision is not made. So `--checks none` and `broken` go another way from the recordings to the film (`bench/quick_take.py`, for a voice-over `voiceover.py quick`): no scores, no comparing with the actor, no melody correction, no bank of Polish lines, no LLM judging; stages `act` (without an LLM), `mix` and, without `--rounds`, `second` fall out. What stays: separation, recognising where each line is spoken, cutting what Chatterbox says after the last word, fitting to the film.
+
+In `project.json`: `mode`, `engine`, `sample_length`, `takes`, `retries` (= `--rounds`), `checks`; what is usual is left out.
+
 ## Voice match: how alike, and how much sample (built 2026-12-31)
 
-`lektor dub FILM -o OUT --voice-match full|half|low --voice-sample fast|balanced|high|off` (a new project: full, balanced); later `lektor match PROJECT [full|half|low] [--sample LEVEL]`, then `lektor run PROJECT`.
+`lektor dub FILM -o OUT --voice-match full|half|low --sample-length shortest|short|medium|long` (a new project: full, medium); later `lektor match PROJECT [full|half|low] [--sample LENGTH] [--engine E]`, then `lektor run PROJECT`.
 
 **`--voice-match` = how alike the voice is to the actor**, steered by moving the character's FINISHED recordings (stage `voice`; untouched copies in `learn/run/clean_whole`), so another setting needs no new recording: `full` not at all, `half` by 1 semitone of pitch and .5 of formants, `low` by 2 and 1. Sizes come from what an ear tells apart (`notes/voice-steps.md`: about 1.95 of pitch, 1.73 of formants). Each character always goes one way (`out/match/ways.json`), chosen so that the nearest two end furthest apart. A move which would put a man above about 162 Hz, or a woman below 205, is the careful one: .5 and .5, 1 and 1 (the owner: Tom, 185 Hz, two up is a touch too high). On six lines, before that limit: likeness .44 / .35 / .24, each step lower in 6 of 6. `lektor apart` gives a character a number by hand (1 up, 2 down at most) in the same way. The metrics are in `learn/run/match.json`.
 
@@ -247,15 +255,15 @@ On the whole scene (`bench/like_scene.py`, 27 recordings of three men, one take 
 
 `full` over `low` by .060 (.034 to .085) and over `half` by .043 (.019 to .066): proven here. `half` over `low` by .017 (-.006 to .037): NOT proven, so there are two proven steps, not three. The whole way down is short (.43 to .37, another man is at .20): at `low` every line was still nearest to its own actor. Price of `low`: the height follows the actor less. Not known: whether an ear hears the difference. The Polish lines come from a bank: two to four clear lines of each character are spoken first the full way and kept only without one lost word. A sample must never hold the sentence to be spoken (lost words in 7 of 24 takes with it, 0 of 24 without). Tried and dropped as knobs: X-Voice's pull (cfg 1-6: .49-.51), more passes, a voice changer (it copies the sound of the old recording, raises the pitch by 2.7 semitones, and loses words from the second pass on).
 
-**`--voice-sample` = how much sample there is, time against steadiness** (called voice-match until 16:00 of 2026-12-31). `lektor match PROJECT` prints the numbers; they are in `learn/run/match.json`.
+**`--sample-length` = how much sample X-Voice gets, time against steadiness** (until 2027-01-02 `--voice-sample`; `voice_match.py` still has the old names, in brackets below). `lektor match PROJECT` prints the numbers; they are in `learn/run/match.json`.
 
 | level | sample given to X-Voice (all cleaned by Sidon, the film line always last) | time of one take, GTX 970 with its heat pauses | what it gives |
 |---|---|---|---|
-| `fastest` | the film line itself; 7 steps of 2 passes | 4 times less than 16 steps of 3 passes, same sample (15 s against 64) | words whole on four lines; **known fault: a slightly metallic gleam now and then** (the owner heard it in one of three lines) and the wandering voice of `fast` |
-| `fast` | the film line itself | 0.4-1.5 min at 32 steps, 0.35-0.75 at 16; it uses 7, about 2.6 times less | closest to the single line, the voice wanders between lines |
-| `balanced` | a low and a middle line of the actor + the film line | 1-2 min at 32 steps, 0.9-1.25 at 16; it uses 10, about 1.7 times less | steadier voice, height still followed |
-| `high` | the same + more calm lines, up to 16 s + the film line | about 3.5 min at 32 steps, 1.3-4 at the 16 it uses | on four lines as steady as balanced or a little better; not yet proven to be worth its time |
-| `off` | one constant sample, then a voice changer | | the older way; the voice changer brought an English accent |
+| `shortest` (fastest) | the film line itself; 7 steps of 2 passes | 4 times less than 16 steps of 3 passes, same sample (15 s against 64) | words whole on four lines; **known fault: a slightly metallic gleam now and then** (the owner heard it in one of three lines) and the wandering voice of `short` |
+| `short` (fast) | the film line itself | 0.4-1.5 min at 32 steps, 0.35-0.75 at 16; it uses 7, about 2.6 times less | closest to the single line, the voice wanders between lines |
+| `medium` (balanced) | a low and a middle line of the actor + the film line | 1-2 min at 32 steps, 0.9-1.25 at 16; it uses 10, about 1.7 times less | steadier voice, height still followed |
+| `long` (high) | the same + more calm lines, up to 16 s + the film line | about 3.5 min at 32 steps, 1.3-4 at the 16 it uses | on four lines as steady as `medium` or a little better; not yet proven to be worth its time |
+| old flag `--voice-sample off` | one constant sample, then a voice changer | | the older way; the voice changer brought an English accent |
 
 The lines of the constant part are chosen by the program: 1.5-7 s long, the least typical quarter of the speaker's lines left out, then the most typical one of the low third and of the middle. A speaker with fewer than three usable lines gets the film line alone.
 

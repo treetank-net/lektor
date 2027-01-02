@@ -48,6 +48,7 @@ def compare(c, a, want=(), syllables=9):  # -> list of plain sentences, the wors
     h = c.get("words")
     if h and h.get("broken", h["off"] > .12): out.append((3, f"WORDS: a broken phrase{' near ' + repr(h['phrase']) if h.get('phrase') else ''}: speech recognition hears \"{h['heard']}\" ({h['off']:.0%} of the letters differ from the text)"))
     elif h and h["off"] > 0: out.append((.6, f"WORDS?: speech recognition hears \"{h['heard']}\" (a small difference: a word said unclearly, or its spelling)"))
+    for w, kind, want_, got in ((c.get("sounds") or {}).get("faults") or []): got > .5 and out.append((1.5 if kind.endswith("of r") else .8, f"SOUND: \"{w}\", {kind} (heard sound by sound, sure {got:.0%})"))
     if h and h["extra"] > .35: out.append((.8, f"EXTRA: {h['extra']} s of sound before the first or after the last word (a scrap of the sample or a tail)"))
     v = c.get("voice")
     low = .07 if c.get("cleaned") else 0.  # Sidon lowers the number (ours by .04-.07, the real actor by .13) without making it somebody else
@@ -72,6 +73,8 @@ def one(f, ks):
     except Exception as e: c["voice"] = None; print("voice not compared:", repr(e)[:80])
     try: from heard import heard; c["words"] = heard(f, text)
     except Exception as e: c["words"] = None; print("words not checked:", repr(e)[:80])
+    try: import sounds; c["sounds"] = sounds.sounds(f, text) if sounds.MODEL.exists() else None
+    except Exception as e: c["sounds"] = None; print("sounds not checked:", repr(e)[:80])
     w, n = compare(c, a, want, syl(text)); return dict(file=str(f), lines=ks, text=text, wanted_stress=want, clip=c, actor=a, wrong=w, weight=n)
 
 

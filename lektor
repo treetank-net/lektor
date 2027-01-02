@@ -1,12 +1,27 @@
 #!/usr/bin/env python3
 """lektor: film + subtitles -> the film dubbed in Polish with the actors' own voices.
 
-  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--rounds 4] [--llm CMD] [--script SCRIPT.json] [--voice-match full|half|low] [--voice-sample chatterbox|fastest|fast|balanced|high] [--cleaner sidon|off|CMD] [--emotion on|off] [--yes]
+  lektor dub FILM [--subs SUBS.srt] -o OUT.mkv [--mode M] [--engine E] [--voice V] [--preset P] [--title T] [--about TEXT] [--names "Johnny, Cooper"] [--project DIR] [--llm CMD | --no-llm] [--script SCRIPT.json] [--yes]
+
+Four choices, each by itself (`lektor dub --help` has them all):
+  --mode     how the voices enter the film: dub (usual) = instead of the actors | roles = read over the film, a voice for each character | gender = the same, one voice for the men and one for the women | narrator = the same, one voice
+  --engine   what speaks: piper = at once, no card, its own voices | chatterbox = clones a voice, MIT | xvoice = clones, follows the length and the actor closer, about 4 times slower, non-commercial | edge = a service of Microsoft, only when asked for: the text leaves this computer
+  --voice    whose voice: a sample file, WHO=SAMPLE, or a program of yours; without it the actor's, or the engine's own
+  --preset   how much work: fastest | fast | balanced (usual) | high. It only sets the options below, and each given by hand wins:
+
+@PRESETS@
   lektor run PROJECT [--until STAGE] [--again STAGE]     go on where it stopped; --again = this stage and all after it anew
   lektor status PROJECT                                  what is done, what is weak
-  lektor match PROJECT [full|half|low] [--sample LEVEL]  how well the voices are matched, per actor and line; with a setting: change it (`run` then moves the finished recordings, nothing is recorded again; another --sample records everything again, the old ones go to PROJECT/old). full = the actor as he is; half, low = moved off him by 1 and 2 semitones, less where the voice would sound too high
-                                                         --sample: chatterbox = another generator, about 4 times quicker on the card, licence MIT; fastest = the line itself, 4 times less work than high: words whole, but a slightly metallic gleam now and then; fast = the line itself, nearly without it; balanced (usual) = a low and a middle line of the actor before it; high = more of his lines, the dearest; off = the older way with a voice changer
+  lektor match PROJECT [full|half|low] [--sample LENGTH] [--engine E]   dubbing: how well the voices are matched, per actor and line; with a setting: change it (`run` then moves the finished recordings, nothing is recorded again; another --sample or --engine records everything again, the old ones go to PROJECT/old). full = the actor as he is; half, low = moved off him by 1 and 2 semitones, less where the voice would sound too high
+                                                         LENGTH is that of --sample-length (`lektor dub --help`)
   lektor apart PROJECT [WHO=SEMITONES ... | off]         two characters too alike: move their voices, e.g. Harry=-1 Tom=1; 1 up or 2 down at most, the same in all lines of a character; off unless asked for
+
+Without an LLM, from Polish subtitles (--subs, or those inside the film; audio description is left out, the times are corrected to the speech):
+  lektor dub FILM --subs PL.srt -o OUT.mkv --no-llm                                   full dubbing, the melody read from the marks . ? ! only
+  lektor dub FILM --subs PL.srt -o OUT.mkv --mode roles [--voice man=A.wav --voice woman=B.wav]   voice-over, every character another voice (usual: the actors' own)
+  lektor dub FILM --subs PL.srt -o OUT.mkv --mode gender                              voice-over, the man and the woman who say most speak for all
+  lektor dub FILM --subs PL.srt -o OUT.mkv --mode narrator --voice SAMPLE.wav         voice-over, one voice; or --voice 'cmd:PROGRAM {text_file} {out}'; use a voice you have the right to
+  lektor dub FILM --subs PL.srt -o OUT.mkv --mode narrator --preset fastest [--plain] voice-over by Piper in under a minute for a minute of film, no card; louder and livelier where the actor is
 
 A toolbox for an LLM (or a person). Nothing here is needed for a result; everything can be overridden, and `run` redoes only what the change touches:
   lektor show PROJECT [LINE]                             the script; one line: how the actor said it, notes, takes with marks
@@ -15,31 +30,49 @@ A toolbox for an LLM (or a person). Nothing here is needed for a result; everyth
   lektor pick PROJECT LINE TAKE                          use this take, whatever the marks say
   lektor voice PROJECT LINE key=value ...                fit into the film: gain= (dB) shift= (s) strength= (0-2) noise= room= low= high= dirt= rough= (0-.25: static with the voice, for a radio) clean=false (without Sidon) pauses=false (as recorded); LINE "*" = all lines, back= hiss= (dB)
   lektor melodies                                        the pack of melodies and when to use them
-  lektor install PART ...                                base, chatterbox, xvoice, sidon, emotion: each apart, on the right machine; PyTorch comes by itself, for the card found there. `dub` and `run` offer what they miss (--yes = without asking)
+  lektor install PART ...                                base, piper, edge, phonemes, chatterbox, xvoice, sidon, emotion: each apart, on the right machine; PyTorch comes by itself, for the card found there. `dub` and `run` offer what they miss (--yes = without asking)
   lektor check                                           what is installed and what is not (docs/install.md)
 
 Without --subs the program writes the transcript itself. Stages: separate read listen act write speak direct second clean fit mix (listen = the LLM corrects the transcript: who, when, what; mix = the LLM corrects the final sound; second = the LLM sees every take with its marks and decides again). Each reads and writes files of the project folder only (docs/design.md).
 Machine settings: ~/.config/lektor/config.json {"base": folder with venv/ and models/, "gpu_host": ssh name of the machine with the card, "" (usual) = this one, "gpu_dir": .., "cores": "8-11", "cleaner": "off" = do without, "emotion": "on", "python": your own Python with torch, "torch": "2.7.1 cu128" = this build, "auto_install": true}"""
 import argparse, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
-LEVELS = ("off", "chatterbox", "fastest", "fast", "balanced", "high"); LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); f = Path.home() / ".config/lektor/config.json"
+LIKES = ("full", "half", "low"); HERE = Path(__file__).resolve().parent / "bench"; sys.path.insert(0, str(HERE)); STAGES = "separate read listen act write speak direct second clean voice fit mix".split(); SHORT = dict(roles="separate read write speak fit".split(), gender="separate read write speak fit".split(), narrator="read write speak fit".split()); TOOL = ("cmd:", "openai:"); f = Path.home() / ".config/lektor/config.json"
 CFG = dict(base=str(Path.home() / ".cache/lektor-bench"), gpu_host="", gpu_dir=".cache/lektor-bench", cores=f"0-{max(os.cpu_count() // 2, 1) - 1}") | (json.load(open(f)) if f.exists() else {}); BASE = Path(CFG["base"]); SEP = "out/laptop-demucs/htdemucs/dialogue-2m-8m"
+# The choices. WORKS: which mode goes with which engine, and whose voices it then takes: actor = of the film, sample = a file of the user, program = cmd: or openai:, own = a Piper voice, edge = edge:NAME. A new pair = one line here
+MODES = ("dub", *SHORT); ENGINES = ("piper", "chatterbox", "xvoice", "edge"); OWN = ("piper", "edge"); EDGE = "edge:pl-PL-MarekNeural"; WORKS = {
+    ("dub", "chatterbox"): "actor",
+    ("dub", "xvoice"): "actor",
+    ("roles", "chatterbox"): "actor sample program",
+    ("gender", "chatterbox"): "actor sample program",
+    ("narrator", "chatterbox"): "sample program",
+    ("narrator", "piper"): "own",
+    ("narrator", "edge"): "edge"}  # edge sends the text away: only by --engine edge or --voice edge:NAME, never from a preset or in place of another
+LENGTHS = dict(shortest="fastest", short="fast", medium="balanced", long="high")  # --sample-length -> its name in voice_match.py (and, until 2027-01-02, in --voice-sample)
+CHECKS = ("none", "broken", "all"); PRESETS = dict(  # a preset only fills in options; None = as usual: takes 4 (xvoice), 2 (chatterbox), 1 (voice-over); rounds 3, voice-over 2; cleaner and emotion as in the settings file; engine by `usual_engine`
+    fastest=dict(engine="piper", sample_length="shortest", takes=1, rounds=0, checks="none", cleaner="off", emotion="off", llm="off"),
+    fast=dict(engine="piper", sample_length="shortest", takes=1, rounds=1, checks="broken", cleaner="off", emotion="off", llm="off"),
+    balanced=dict(engine=None, sample_length="medium", takes=None, rounds=None, checks="all", cleaner=None, emotion=None, llm=None),
+    high=dict(engine=None, sample_length="long", takes=None, rounds=None, checks="all", cleaner=None, emotion=None, llm=None))
+def table():  # the presets for --help
+    say = dict(engine="piper*", llm="--no-llm"); K = ("engine", "sample_length", "takes", "rounds", "checks", "cleaner", "emotion", "llm"); return "\n".join([f"             {'':10}" + "".join(f"{'--' + k.replace('_', '-'):17}" for k in K).rstrip()] + [f"             {n:10}" + "".join(f"{'usual' if P[k] is None else say.get(k, str(P[k])) if k in ('engine', 'llm') else str(P[k]):17}" for k in K).rstrip() for n, P in PRESETS.items()]) + "\n             * with a sample or a program in --voice: chatterbox. usual: --takes 4 for xvoice, 2 for chatterbox, 1 for a voice-over; --rounds 3, for a voice-over 2"
 def far(c): return ["ssh", CFG["gpu_host"], c] if CFG["gpu_host"] else ["bash", "-c", f"cd ~ && {c}"]  # a command on the machine with the card; no gpu_host = this one
 def there(p): return f"{CFG['gpu_host']}:{p}" if CFG["gpu_host"] else str(Path.home() / p)  # a folder on it, for rsync
-PARTS = dict(base=(1.3, "recognition, separation, measuring, mixing"), chatterbox=(3.5, "voice generator, MIT, quick"), xvoice=(1.6, "voice generator, CC-BY-NC, follows the length and the actor closer"), sidon=(1, "cleans the recordings; without it: --cleaner off"), emotion=(.7, "extra, used only with --emotion on: a guess of the actor's mood for the LLM; non-commercial"))  # GB (measured 2027-01-01, rounded), what for; all but base live on the machine with the card, over a shared PyTorch (3-5 GB)
+LOCAL = {"base", "piper", "edge", "phonemes"}  # parts of this machine; the others belong to the one with the card
+PARTS = dict(base=(1.3, "recognition, separation, measuring, mixing"), piper=(.3, "--engine piper, and clear Polish for the cloned voices of a voice-over; GPL-3, runs as a program of its own"), edge=(.05, "only for --engine edge: a service of Microsoft, the text is sent there"), phonemes=(1.3, "extra: hears wrong sounds, l for r, a lisp"), chatterbox=(3.5, "voice generator, MIT, quick"), xvoice=(1.6, "voice generator, CC-BY-NC, follows the length and the actor closer"), sidon=(1, "cleans the recordings; without it: --cleaner off"), emotion=(.7, "extra, used only with --emotion on: a guess of the actor's mood for the LLM; non-commercial"))  # GB (measured 2027-01-01, rounded), what for; all but base live on the machine with the card, over a shared PyTorch (3-5 GB)
 
 
 def installed(card=True):  # install.sh leaves a mark when a part is whole
-    got = {"base"} & {x.name for x in (BASE / "installed").glob("*")}
+    got = LOCAL & {x.name for x in (BASE / "installed").glob("*")}
     if card:
         r = subprocess.run(far(f"ls {CFG['gpu_dir']}/installed 2>/dev/null; echo reached; nvidia-smi >/dev/null 2>&1 || echo nocard"), stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.split()
         if "reached" not in r: sys.exit(f"no connection with {CFG['gpu_host']}")
-        got |= {*r} & {*PARTS, "torch", "nocard"} - {"base"}
+        got |= {*r} & {*PARTS, "torch", "nocard"} - LOCAL
     return got
 
 
 def install(parts):
-    for where, names in (("here", [p for p in parts if p == "base"]), ("card", [p for p in parts if p != "base"])):
+    for where, names in (("here", [p for p in parts if p in LOCAL]), ("card", [p for p in parts if p not in LOCAL])):
         if not names: continue
         e = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in (("LEKTOR_PYTHON", CFG.get("python") or os.environ.get("LEKTOR_PYTHON")), ("LEKTOR_TORCH", CFG.get("torch") or os.environ.get("LEKTOR_TORCH"))) if v); src = HERE.parent / "install"
         if where == "here": c = ["env", f"BASE={BASE}", "bash", str(src / "install.sh"), *names]
@@ -48,11 +81,78 @@ def install(parts):
         if subprocess.run(c, stdin=subprocess.DEVNULL).returncode: sys.exit("the installation did not finish; the same command goes on from where it stopped")
 
 
+def old_sample(x): return dict(engine="xvoice", changer=True) if x in (None, "off") else dict(engine="chatterbox", sample_length="medium") if x == "chatterbox" else dict(engine="xvoice", sample_length={v: k for k, v in LENGTHS.items()}[x])  # what --voice-sample and voice_sample meant
+OLD = ("off", "chatterbox", *LENGTHS.values())
+
+
+def modern(c):  # project.json from before 2027-01-02 -> the same project in today's words. The only place which knows the old ones, with `modern_flags`
+    if "engine" in c: return c, ""
+    c = dict(c); like = c.get("voice_match"); x = c.pop("voice_sample", None) or (c.pop("voice_match") if like in OLD else None); n = c.pop("rounds", None); mode = c.get("mode") or "dub"  # before 2026-12-31 16:00 the sample was called voice_match; rounds = today's takes
+    if mode == "fast": c |= dict(mode="narrator", engine="piper", checks="none")
+    elif mode != "dub": c |= dict(mode=mode, engine="chatterbox")
+    else: c |= dict(mode="dub", **old_sample(x)) | (dict(takes=n) if n else {})
+    return c, f"an older project, read as: {told(c)}"
+
+
+def modern_flags(a):  # --mode fast, --voice-sample X
+    if a.mode == "fast": a.mode, a.preset = "narrator", a.preset or "fastest"; print(f"--mode fast is now --mode narrator --preset {a.preset}")
+    if x := a.voice_sample:
+        q = old_sample(x); a.engine = a.engine or q["engine"]; a.sample_length = a.sample_length or q.get("sample_length"); a.changer = q.get("changer"); print(f"--voice-sample {x} is now --engine {a.engine}" + (f" --sample-length {a.sample_length}" if a.engine == "xvoice" and a.sample_length else "") + (", with the older voice changer" if a.changer else ""))
+    if a.rounds is not None and a.takes is None: print("--rounds: how many times broken recordings are said again; the number of recordings of every line, which it meant until 2027-01-02, is --takes")
+
+
+def told(c):  # the choices in one line
+    e = c.get("engine"); V = c.get("voices") or {}; n = [f"{k} {c[q]}" for k, q in (("takes", "takes"), ("rounds", "retries")) if c.get(q) is not None]
+    return ", ".join([f"mode {c.get('mode', 'dub')}", "voices by your program" if V and all(v.startswith(TOOL) for v in V.values()) else f"engine {e}" + (" with the voice changer" if c.get("changer") else ""), *([f"sample {c.get('sample_length', 'medium')}"] if e == "xvoice" and not c.get("changer") or e == "chatterbox" and c.get("sample_length") in ("shortest", "short") else []), *([] if e in OWN else [*n, f"checks {c.get('checks', 'all')}"]), *(["no LLM"] if c.get("llm") == "off" else [])])
+
+
+def kind(v): return "program" if v.startswith(TOOL) else "edge" if v.startswith("edge:") else "own" if v.endswith(".onnx") else "sample"  # of a voice, as in WORKS
+
+
+def works(c):  # stops with one sentence when the program cannot do it
+    m, e, V = c.get("mode", "dub"), c["engine"], c.get("voices") or {}; can = WORKS.get((m, e))
+    if not can: sys.exit(f"--mode {m} with --engine {e} does not work yet. With --mode {m}: --engine {' or '.join(y for x, y in WORKS if x == m)}. With --engine {e}: --mode {' or '.join(x for x, y in WORKS if y == e)}")
+    for v in V.values():
+        if kind(v) not in can.split(): sys.exit(f"--mode {m} with --engine {e} cannot speak with {v}: " + ("Edge speaks with its own voices only, --voice edge:NAME, or none for pl-PL-MarekNeural" if e == "edge" else "such a voice needs --engine edge" if kind(v) == "edge" else "Piper speaks with its own voices only, --voice VOICE.onnx, or none for the usual one" if e == "piper" else "a Piper voice needs --engine piper"))
+
+
+def settings(a, old, V):  # the flags of `dub` over the preset over what the project had -> entries of project.json (None = take the entry out)
+    P = PRESETS[a.preset or "balanced"] if a.preset or not old else {}; mode = a.mode or old.get("mode") or "dub"; V = V or {k: v for k, v in (old.get("voices") or {}).items() if mode != "dub" and (mode != "gender" or k in ("man", "woman")) and (not a.engine or kind(v) in WORKS.get((mode, a.engine), "")) and (kind(v) != "edge" or mode == old.get("mode"))}; c = {}
+    pick = lambda k, given, key=None: given if given is not None else P[k] if k in P else old.get(key or k)
+    c["mode"] = mode; V = V or ({"all": EDGE} if a.engine == "edge" else {}); c["voices"] = V or None; own = V and all(v.endswith(".onnx") for v in V.values())
+    c["engine"] = a.engine or ("edge" if any(kind(v) == "edge" for v in V.values()) else "piper" if own else "chatterbox" if V and (not old or a.preset or a.voice) else None) or P.get("engine") or (old.get("engine") if old and (not a.mode or a.mode == old.get("mode")) else None) or (None if mode == "dub" else "chatterbox")  # None: dubbing, settled by `usual_engine` when everything else is right
+    c["changer"] = a.changer or (old.get("changer") if not (a.engine or a.preset or a.sample_length) else None); c["sample_length"] = pick("sample_length", a.sample_length)
+    c["takes"], c["retries"], c["checks"] = pick("takes", a.takes), pick("rounds", a.rounds, "retries"), pick("checks", a.checks); c["cleaner"], c["emotion"] = pick("cleaner", a.cleaner), pick("emotion", a.emotion)
+    c["llm"] = "off" if a.no_llm or mode in SHORT else a.llm or P.get("llm") or old.get("llm")
+    if c["takes"] is not None and c["takes"] < 1 or (c["retries"] or 0) < 0: sys.exit("--takes is 1 or more, --rounds 0 or more")
+    if c["engine"] in OWN:
+        if (a.takes or 1) > 1 or a.checks == "all": sys.exit(f"--engine {c['engine']} says each line once and compares nothing with the actor: without --takes and --checks all")
+        n = a.rounds if a.rounds is not None else 1 if a.checks == "broken" else c["retries"] if P and P["checks"] != "all" or not P and c["checks"] else 1; n = 0 if a.checks == "none" else 1 if n is None else n  # rounds of saying broken lines again; nobody listens when nothing would follow
+        if a.checks == "none" and a.rounds: sys.exit("--checks none takes the first recording, so it goes without --takes and --rounds")
+        return c | dict(takes=None, retries=n, sample_length=None, changer=None, checks="broken" if n else "none")
+    if c["checks"] == "none" and ((c["takes"] or 1) > 1 or c["retries"]):  # somebody has to choose
+        if a.checks: sys.exit("--checks none takes the first recording, so it goes without --takes and --rounds")
+        c["checks"] = "broken"
+    if c["checks"] == "broken": c["takes"] = c["takes"] or 1; c["retries"] = 1 if c["retries"] is None else c["retries"]
+    if c["checks"] == "broken" and c["takes"] == 1 and not c["retries"]: c["checks"] = "none"  # nothing would follow from the check
+    if c["checks"] == "none": c["takes"], c["retries"] = 1, 0
+    if c["changer"] and c["checks"] != "all": sys.exit("the older way with a voice changer (--voice-sample off) works with --checks all only")
+    return c
+
+
+def usual_engine(c): return "chatterbox" if c.get("sample_length") != "long" and "chatterbox" in (i := installed()) and "xvoice" not in i else "xvoice"
+
+
 class Project:
-    def __init__(s, d): s.d = Path(d).expanduser().resolve(); s.f = s.d / "state.json"; s.state = json.load(open(s.f)) if s.f.exists() else {}; s.log = s.d / "log.txt"; s.conf = json.load(open(s.d / "project.json")); s.script = s.d / "learn/script/script.json"; s.name = "p_" + "".join(c if c.isalnum() else "_" for c in s.d.name)
+    def __init__(s, d): s.d = Path(d).expanduser().resolve(); s.f = s.d / "state.json"; s.state = json.load(open(s.f)) if s.f.exists() else {}; s.log = s.d / "log.txt"; s.load(); s.script = s.d / "learn/script/script.json"; s.name = "p_" + "".join(c if c.isalnum() else "_" for c in s.d.name)
+    def load(s): s.conf, s.old = modern(json.load(open(s.d / "project.json")))
+    def keep(s): (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1))
     def save(s): s.f.write_text(json.dumps(s.state, indent=1))
-    def env(s): return os.environ | dict(OMP_NUM_THREADS="1", DIRECT="learn/run", NIGHT="run") | (dict(MATCH=m, LIKE=s.made(), NEAR="full" if s.first else s.like()) if (m := s.level()) else {}) | (dict(APART=json.dumps(q)) if (q := s.conf.get("voice_apart")) and not s.first else {}) | (dict(SCRIPT=str(s.script)) if s.script.exists() else {})
-    def level(s): m = s.conf.get("voice_sample") or (m if (m := s.conf.get("voice_match")) in LEVELS else None); return None if m in (None, "off") else m  # how much sample; before 2026-12-31 16:00 it was called voice_match
+    def env(s): return os.environ | dict(OMP_NUM_THREADS="1", DIRECT="learn/run", NIGHT="run", LEKTOR_BASE=str(BASE)) | (dict(MATCH=m, LIKE=s.made(), NEAR="full" if s.first else s.like()) if (m := s.level()) else {}) | (dict(APART=json.dumps(q)) if (q := s.conf.get("voice_apart")) and not s.first else {}) | (dict(SCRIPT=str(s.script)) if s.script.exists() else {})
+    def level(s): return None if s.conf.get("changer") or s.conf["engine"] in OWN else "chatterbox" if s.conf["engine"] == "chatterbox" else LENGTHS[s.conf.get("sample_length") or "medium"]  # the setting by its name in voice_match.py; None = one constant sample and the voice changer
+    def light(s): return s.conf.get("checks", "all") != "all"  # no scores, no comparing: quick_take.py
+    def short(s): return s.conf.get("sample_length") in ("shortest", "short")
+    def cleaner(s): return s.conf.get("cleaner") or CFG.get("cleaner") or "sidon"
     def like(s): return m if (m := s.conf.get("voice_match")) in LIKES else "full"  # how alike to the actor: every character's finished recordings moved by 0, 1 or 2 semitones of pitch and half as much timbre, less where it would sound too high (voice_match.py: NEAR); nothing is spoken again
     def made(s): return s.first or s.conf.get("sample_from", "full")  # what the sample is made of: full = the actor alone, half = the actor + a Polish line, low = Polish lines only; until 2026-12-31 19:10 this was the likeness setting, now only a hand-made entry of project.json for work on the accent
     first = None
@@ -80,6 +180,13 @@ class Project:
         for x in get: subprocess.run(["rsync", "-a", there(f"{g}/{w}/{Path(x).name}") + "/", f"{s.d / x}/"], check=True)
         if '"done": "ok"' not in r.stdout: sys.exit(f"the job on {CFG['gpu_host'] or 'the card'} did not finish: {(r.stdout + r.stderr)[-600:]}")
 
+    def over(s): return s.conf.get("mode") in SHORT  # a voice-over: Polish read over the film, not instead of its voices
+    def stages(s):
+        if s.conf["engine"] in OWN: return ["fit"]
+        if s.over(): return SHORT[s.conf["mode"]]
+        return [x for x in STAGES if not (x == "mix" or x in ("listen", "act") and s.dumb() or x == "second" and not s.conf.get("retries"))] if s.light() else STAGES  # light: what the LLM does to the script stays, its judging of takes and sound goes; the actor is read only for the LLM
+    def dumb(s): return s.conf.get("llm") == "off" or bool(s.conf.get("script") and not s.conf.get("llm"))  # no LLM in any stage: Polish subtitles or a finished script instead
+    def cloned(s): V = s.conf.get("voices", {}); return not ("all" in V or {"man", "woman"} <= {*V})  # somebody speaks with the actor's own voice
     def uses(s, what): return (s.conf.get(what) or CFG.get(what) or dict(cleaner="sidon", emotion="off")[what]) != "off"  # emotion: off since 2027-01-01 (the owner): about half of the lines came out "neutral" and whether it helps the script was never checked
     def sidon(s, job, a, b):  # the cleaner, or the same files in the same form with nothing done
         c = s.conf.get("cleaner") or CFG.get("cleaner") or "sidon"
@@ -90,6 +197,8 @@ class Project:
             return s.py("no_clean.py", t, s.d / b)
         s.gpu(job, ["venv/gpu/bin/python", "code/bench/repair_sidon.py", "$PWD", "{w}/" + Path(a).name, "{w}/" + Path(b).name, "cuda"], [a], [b], 40)
     def need(s, stages):  # the parts which these stages use
+        if s.conf["engine"] in OWN: return {"base", s.conf["engine"]}
+        if s.over(): return {"base"} | ({"piper"} if "speak" in stages and s.cloned() else set()) | ({"chatterbox"} if "speak" in stages and (s.cloned() or not all(v.startswith(TOOL) for v in s.conf["voices"].values())) else set()) | ({"sidon"} if "speak" in stages and s.cloned() and (s.conf.get("cleaner") or CFG.get("cleaner") or "sidon") in ("sidon", "on") else set())
         m = s.level(); gen = {"chatterbox"} if m == "chatterbox" else {"xvoice"} if m else {"xvoice", "chatterbox"}; n = {"base"}
         if "act" in stages and s.uses("emotion"): n.add("emotion")
         if {"speak", "second"} & {*stages}: n |= gen
@@ -98,33 +207,39 @@ class Project:
         return n
     def warn(s, stages, got):  # what this project does without, and what it costs: told before the work, not after
         w = []
-        if not s.uses("cleaner") and {"speak", "clean"} & {*stages}: w.append("no cleaning: a little worse, but acceptable on our old, noisy film (four lines heard by one person). Noise, music and echo of the film may pass into the new voices. To clean: --cleaner sidon")
-        if s.level() == "chatterbox" and "speak" in stages and "xvoice" not in got: w.append("Chatterbox without X-Voice: no Polish lines show it how to speak, so a foreign accent is likelier. Better: lektor install xvoice")
-        if "nocard" in got and {"speak", "second"} & {*stages}: w.append("no NVIDIA card: the voices are made by the processor, which takes hours for a scene of two minutes" + ("" if s.level() == "chatterbox" else "; Chatterbox is the quicker one: --voice-sample chatterbox"))
+        if not s.uses("cleaner") and {"speak", "clean"} & {*stages} and (not s.over() or s.cloned()): w.append("no cleaning: a little worse, but acceptable on our old, noisy film (four lines heard by one person). Noise, music and echo of the film may pass into the new voices. To clean: --cleaner sidon")
+        if s.level() == "chatterbox" and not s.over() and "speak" in stages and ("xvoice" not in got or s.light()): w.append("Chatterbox without X-Voice: no Polish lines show it how to speak, so a foreign accent is likelier. Better: " + ("--checks all" if "xvoice" in got else "lektor install xvoice" + " and --checks all" * s.light()))
+        if "nocard" in got and {"speak", "second"} & {*stages} and "chatterbox" in s.need(stages) | ({"chatterbox"} if not s.over() else set()): w.append("no NVIDIA card: the voices are made by the processor, which takes hours for a scene of two minutes" + ("" if s.level() == "chatterbox" else "; Chatterbox is the quicker one: --engine chatterbox"))
+        if s.conf["engine"] == "edge": w.append("--engine edge: the text of the subtitles is sent to Microsoft. It needs the internet and no account; the access is unofficial and may stop working")
         for x in w: print("WARNING,", x, flush=True)
     def ready(s, stages, yes=False):  # before anything is counted: what is missing is offered
-        n = s.need(stages); got = installed(bool(n - {"base"})); miss = [p for p in PARTS if p in n - got]
+        n = s.need(stages); got = installed(bool(n - LOCAL)); miss = [p for p in PARTS if p in n - got]
         s.warn(stages, got)
         if not miss: return
-        print("not installed yet:"); [print(f"  {p:10} about {PARTS[p][0]} GB  {PARTS[p][1]}") for p in miss]; print("  (and PyTorch, 3-5 GB, if it is not there)" if miss != ["base"] and "torch" not in got else "", flush=True)
-        if "xvoice" in miss and s.level(): print("  the other generator is enough by itself: --voice-sample chatterbox")
+        print("not installed yet:"); [print(f"  {p:10} about {PARTS[p][0]} GB  {PARTS[p][1]}") for p in miss]; print("  (and PyTorch, 3-5 GB, if it is not there)" if {*miss} - LOCAL and "torch" not in got else "", flush=True)
+        if "xvoice" in miss and s.level(): print("  the other generator is enough by itself: --engine chatterbox")
         if not (yes or CFG.get("auto_install") or sys.stdin.isatty() and input("install now? [y/N] ").strip().lower() in ("y", "yes", "t", "tak")): sys.exit(f"to install: lektor install {' '.join(miss)}")
         install(miss)
     def settle(s, **new):  # cleaner=, emotion= for this project
         for k, v in new.items():
             if not v or v == (s.conf.get(k) or CFG.get(k) or dict(cleaner="sidon", emotion="off")[k]): continue
-            s.conf[k] = v; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1))
+            s.conf[k] = v; s.keep()
             if k == "cleaner" and (s.d / "learn/run/clean").exists(): t = s.d / "old" / f"{time.strftime('%m%d-%H%M%S')}-cleaner"; t.mkdir(parents=True); shutil.move(s.d / "learn/run/clean", t / "clean"); "clean" in s.state and s.stale("clean")
 
     # ---------- stages
     def separate(s):
-        a = s.d / "out/audio.wav"; o = s.d / SEP; o.mkdir(parents=True, exist_ok=True); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-vn", "-ac", "2", "-ar", "44100", str(a)], check=True)
+        a = s.d / "out/audio.wav"; o = s.d / SEP; o.mkdir(parents=True, exist_ok=True); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-vn", "-af", "aresample=async=1:first_pts=0", "-ac", "2", "-ar", "44100", str(a)], check=True)
         if not (o / "no_vocals.wav").exists(): s.py("demucs", "-n", "htdemucs", "--two-stems", "vocals", "-d", "cpu", "-o", s.d / "out/sep", a); [shutil.move(x, o / x.name) for x in (s.d / "out/sep/htdemucs/audio").glob("*.wav")]
-    def read(s): (s.d / "learn/read/words.json").exists() or s.py("read_film.py", "x", s.d, "hear", script=False); s.py("read_film.py", "x", s.d, "lines", script=False); s.py("voice_sample.py", "scene", s.d, script=False)
-    def llm(s): return ["--llm", s.conf["llm"]] if s.conf.get("llm") else []
-    def listen(s): s.conf.get("script") or (s.py("screenwriter.py", "listen", s.d, *s.llm(), script=False), s.py("read_film.py", "x", s.d, "cast", script=False), s.py("voice_sample.py", "scene", s.d, script=False)); s.conf = json.load(open(s.d / "project.json"))
+    def read(s):
+        if s.conf.get("mode") == "narrator":  # one voice for all: the speech of the film is only looked for, so it need not be taken apart
+            v = s.d / SEP / "vocals.wav"; v.parent.mkdir(parents=True, exist_ok=True); v.exists() or subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-vn", "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", "16000", str(v)], check=True); (s.d / "learn/read/words.json").exists() or s.py("read_film.py", "x", s.d, "hear", script=False); s.py("read_film.py", "x", s.d, "narrator", script=False); s.load(); return s.told()
+        (s.d / "learn/read/words.json").exists() or s.py("read_film.py", "x", s.d, "hear", script=False); s.py("read_film.py", "x", s.d, "lines", script=False); s.over() or s.light() or s.py("voice_sample.py", "scene", s.d, script=False); s.load(); s.told()
+    def told(s):  # what of the subtitles was not taken: audio description, sounds
+        f = s.d / "learn/read/left_out.json"; X = json.load(open(f)) if f.exists() else []; X and print(f"    left out of the subtitles, {len(X)}:", "; ".join(f"{a:.0f} s \"{' '.join(t.split())[:50]}\" ({why.split(':')[0]})" for a, t, why in X[:12]), flush=True)
+    def llm(s): return ["--llm", s.conf["llm"]] if s.conf.get("llm") and not s.dumb() else []
+    def listen(s): s.conf.get("script") or s.dumb() or (s.py("screenwriter.py", "listen", s.d, *s.llm(), script=False), s.py("read_film.py", "x", s.d, "cast", script=False), s.light() or s.py("voice_sample.py", "scene", s.d, script=False)); s.load()
     def mix(s):
-        if s.conf.get("script") and not s.conf.get("llm"): return
+        if s.dumb(): return
         s.py("screenwriter.py", "mix", s.d, *s.llm(), script=False); s.fit()
     def act(s):
         s.py("actor_read.py", "x", s.d, "read", script=False); s.py("voice_style.py", "actor", s.d, script=False); o = s.d / "learn/actor"; g = s.d / "gpu/emo"; [(g / x).mkdir(parents=True, exist_ok=True) for x in ("learn/actor", SEP)]
@@ -132,17 +247,40 @@ class Project:
         shutil.copy(s.d / "lines.json", g / "lines.json"); shutil.copy(s.d / "project.json", g / "project.json"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / SEP / "vocals.wav"), "-ac", "1", "-ar", "16000", str(g / "learn/actor/vocals.wav")], check=True)
         (g / "models").is_symlink() or (g / "models").symlink_to("../../../models"); s.gpu("emo", ["env", "HF_HUB_OFFLINE=1", "$PWD/venv/gpu/bin/python", "$PWD/code/bench/actor_read.py", "x", "$PWD/{w}/emo", "hear"], ["gpu/emo"], []); subprocess.run(["rsync", "-a", there(f"{CFG['gpu_dir']}/out/{s.name}/emo/learn/actor/emotion.json"), str(o)], check=True); s.py("actor_read.py", "x", s.d, "feel", script=False)
     def write(s):
-        given = s.conf.get("script"); llm = ["--llm", s.conf["llm"]] if s.conf.get("llm") else []; s.py("screenwriter.py", "brief", s.d, script=False)
+        given = s.conf.get("script"); llm = s.llm()
+        if s.dumb() and not given: s.py("plain_script.py", "x", s.d, script=False); return s.py("screenwriter.py", "check", s.d, script=False)
+        s.over() or s.light() and s.dumb() or s.py("screenwriter.py", "brief", s.d, script=False)
         if given: s.script.parent.mkdir(parents=True, exist_ok=True); shutil.copy(given, s.script); s.py("screenwriter.py", "check", s.d, script=False)
         else: s.py("screenwriter.py", "write", s.d, *llm, script=False); s.py("screenwriter.py", "review", s.d, *llm, script=False)
+    def speak_over(s):  # every line said --takes times (1); what is found broken is said again with another draw, --rounds times at most (2)
+        s.py("voiceover.py", "refs", s.d); any((s.d / "out/vo_film").glob("*.wav")) and s.sidon("voclean", "out/vo_film", "out/vo_clean"); n = s.conf.get("takes") or 1; last = n + (2 if (q := s.conf.get("retries")) is None else q) - 1
+        for t in range(last + 1):
+            s.py("voiceover.py", "orders", s.d, t)
+            if json.load(open(s.d / "out/vo_in/manifest.json"))["items"]: s.gpu("speak", ["venv/cbx/bin/python", "code/bench/cbx_run.py", "{w}/vo_in", "{w}/vo_raw"], ["out/vo_in"], ["out/vo_raw"])
+            s.py("voiceover.py", "tool", s.d, t)
+            if t < n - 1: continue
+            s.py("voiceover.py", "quick" if s.light() else "judge", s.d); bad = [k for k, q in json.load(open(s.d / "learn/vo.json")).items() if q["broken"]]
+            if not bad: return
+            print(("    broken recordings" if s.light() else "    broken words") + (", said again:" if t < last else " which stay, change the text (`lektor set`):"), bad, flush=True)
+    def fit_over(s):
+        if s.conf["engine"] == "edge": [x.rename(x.with_suffix(".empty")) for x in (BASE / "learn/edge").glob("*.mp3") if not x.stat().st_size]  # broken: fetched again; one which does not come at all is asked for three times, then the work stops (edge_say.py)
+        if s.conf["engine"] in OWN: out = s.conf.get("out") or str(s.d / "fast.mkv"); s.py("fast.py", s.d, out, *(["--plain"] if s.conf.get("plain") else []), *([f"--check={s.conf['retries']}"] if s.conf.get("checks") == "broken" and s.conf.get("retries") else []), script=False); f = json.load(open(s.d / "learn/fast.json")); print(f"    {len(f['lines'])} lines, {f['total']} s for {f['film']} s of film; not read: {f['left_out']}" + (f"; broken words, said again: {[q['line'] for q in f['lines'] if 'broken' in q]}, still broken: {[q['line'] for q in f['lines'] if q.get('broken', [0, 0])[1]]}" if s.conf.get("checks") == "broken" else "")); return print("ready:", out)
+        s.py("voiceover.py", "mix", s.d); o = s.d / "learn/vo"; out = s.conf.get("out") or str(s.d / "lektor.mkv"); lang = dict(en="eng", de="ger", fr="fre", es="spa", it="ita", ru="rus", cs="cze").get(l := s.conf.get("lang", "en"), l)
+        g = "[0:a:0]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo[f];[2:a]aresample=48000,aformat=sample_fmts=fltp,pan=stereo|c0=c0|c1=c0[g];[f][g]amultiply[q];[1:a]aformat=sample_fmts=fltp,pan=stereo|c0=c0|c1=c0[v];[q][v]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=.95:level=0[m]"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-i", str(o / "voice.wav"), "-i", str(o / "gain.wav"), "-filter_complex", g, "-map", "0:v", "-map", "[m]", "-map", "0:a:0", "-c:v", "copy", "-c:a:0", "aac", "-b:a:0", "192k", "-c:a:1", "copy", "-metadata:s:a:0", "language=pol", "-metadata:s:a:0", "title=Lektor", "-metadata:s:a:1", f"language={lang}", "-disposition:a:0", "default", "-disposition:a:1", "0", out], check=True); print("   ", next((l.strip() for l in reversed(open(s.log).readlines()) if " lines; faster" in l), "")); print("ready:", out)
     def speak(s):
-        s.py("revoice.py", "targets", s.d)
-        if s.level(): s.py("voice_match.py", "cut", s.d); s.sidon("match", "out/match/raw", "out/match/clean_film"); s.bank()
-        s.py("script_goals.py", "manifest", s.d, s.conf.get("rounds", 2 if s.level() == "chatterbox" else 4))
+        if s.over(): return s.speak_over()
+        n = s.conf.get("takes") or (2 if s.level() == "chatterbox" else 4); f = s.d / "out/match/film.json"
+        if not (quick := s.light() and s.short()) and f.exists() and '"quick": true' in f.read_text(): f.rename(f.with_suffix(".quick.json"))  # made without listening to the actor's lines: only for a sample which is the line itself
+        s.light() or s.py("revoice.py", "targets", s.d)
+        if s.level(): s.py("voice_match.py", "cut", s.d); s.sidon("match", "out/match/raw", "out/match/clean_film"); s.py("quick_take.py", "film", s.d) if quick else s.light() or s.bank()
+        s.py("script_goals.py", "manifest", s.d, n); s.light() and s.py("quick_take.py", "few", s.d, 0, n); s.record()
+    def record(s):  # what is ordered in out/run_in and not there yet
         if s.level() == "chatterbox":  # the quick generator: its raw takes stay in cbx_raw, without the sound after the last word they go where the others would
-            s.py("cbx_goals.py", "orders", s.d); s.gpu("speak", ["venv/cbx/bin/python", "code/bench/cbx_run.py", "{w}/cbx_in", "{w}/cbx_raw"], ["out/cbx_in"], ["out/cbx_raw"]); return s.py("tail_cut.py", s.d / "out/cbx_raw", s.d / "out/run_raw", s.d / "out/cbx_in/texts.json")
+            s.py("cbx_goals.py", "orders", s.d, *([6] if s.short() else [])); s.gpu("speak", ["venv/cbx/bin/python", "code/bench/cbx_run.py", "{w}/cbx_in", "{w}/cbx_raw"], ["out/cbx_in"], ["out/cbx_raw"]); return s.light() or s.py("tail_cut.py", s.d / "out/cbx_raw", s.d / "out/run_raw", s.d / "out/cbx_in/texts.json")
         s.gpu("speak", ["venv/xv/bin/python", "code/bench/xvoice_run.py", "{w}/run_in", "{w}/run_raw"], ["out/run_in"], ["out/run_raw"], 480 if s.level() == "high" else 170)
     def direct(s):
+        if s.light(): (s.d / "learn/run").mkdir(parents=True, exist_ok=True); return s.py("quick_take.py", "pick", s.d, s.conf["checks"], "out/cbx_raw" if s.level() == "chatterbox" else "out/run_raw")
         (s.d / "learn/run/takes").mkdir(parents=True, exist_ok=True); s.py("scene_script.py", "trim", s.d)
         for step in ("words", "judge"): s.wait(*[s.start("scene_script.py", step, s.d, i, 2) for i in (0, 1)])
         s.wait(*[s.start("direct.py", "x", s.d, "all", i, 3) for i in range(3)]); s.wait(s.start("voice_style.py", "takes", s.d), *[s.start("clip_report.py", "takes", s.d, i, 3) for i in range(3)]); s.level() and s.py("voice_match.py", "takes", s.d); s.py("scene_script.py", "choose", s.d); s.py("dossier.py", "request", s.d)
@@ -150,15 +288,22 @@ class Project:
         got = json.load(open(s.d / "learn/run/choice.json")); f = s.d / "borrow.json"; had = json.load(open(f)) if f.exists() else []; return [int(k) for k in json.loads(s.groups()) if k not in got], f, had
     def torn(s):  # recordings with a broken phrase in every take which was listened to
         R = {}; [R.setdefault(int(t[:4]), []).append(bool(((q.get("clip") or {}).get("words") or {}).get("broken"))) for i in range(3) if (f := s.d / f"learn/run/clips-{i}.json").exists() for t, q in json.load(open(f)).items()]; return [k for k, b in R.items() if all(b)]
+    def refill(s):  # --checks broken: a broken recording is said again, --rounds times at most, then the better one goes
+        bad = lambda: [int(k) for k, q in json.load(open(s.d / "learn/run/choice.json")).items() if q.get("faults")]; n = s.conf.get("takes") or 1
+        for t in range(s.conf.get("retries") or 0):
+            if not (b := bad()): return
+            print("    broken recordings, said again:", b, flush=True); s.py("script_goals.py", "manifest", s.d, n + t + 1); s.py("quick_take.py", "few", s.d, n + t, 1, json.dumps(b)); s.record(); s.direct()
+        if b := bad(): print("    broken recordings which stay, change the text (`lektor set`):", b, flush=True)
     def second(s):
+        if s.light(): return s.refill()
         miss, f, had = s.lost(); g = s.d / "again.json"; N = json.load(open(g)) if g.exists() else {}
-        while s.level() and (new := sorted(k for k in {*miss, *s.torn()} if N.get(str(k), 0) < s.conf.get("retries", 3))):  # the same way first, with other draws; from the second time the sample also ends with another clear line of the actor; a fault which stays after that is told, not hidden
+        while s.level() and (new := sorted(k for k in {*miss, *s.torn()} if N.get(str(k), 0) < (3 if s.conf.get("retries") is None else s.conf["retries"]))):  # the same way first, with other draws; from the second time the sample also ends with another clear line of the actor; a fault which stays after that is told, not hidden
             N |= {str(k): N.get(str(k), 0) + 1 for k in new}; lend = {k for k in new if N[str(k)] > 1 or k in miss}; print("    a broken phrase in every take, spoken again (time):", {k: N[str(k)] for k in new}, flush=True)
             g.write_text(json.dumps(N)); had = sorted({*had, *lend}); f.write_text(json.dumps(had)); [s.drop(str(k), True) for k in new]; s.speak(); s.direct(); miss = s.lost()[0]
         if left := s.torn(): print("    STILL BROKEN after every try, change the text (`lektor set`):", left, flush=True)
         if miss: sys.exit(f"no usable take of {miss}: shorten or change the text of these lines (`lektor set`), or give them more rounds")
-        if s.conf.get("script") and not s.conf.get("llm"): return  # a script by hand and no LLM named: the program's choice stands
-        G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *(["--llm", s.conf["llm"]] if s.conf.get("llm") else []), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))
+        if s.dumb(): return  # a script by hand and no LLM named: the program's choice stands
+        G = json.loads(s.groups()); (s.d / "learn/script/groups.json").write_text(json.dumps(G)); s.py("screenwriter.py", "second", s.d, *s.llm(), script=False); X = json.load(open(s.d / "learn/script/decisions.json")); f = s.d / "picks.json"; P = json.load(open(f)) if f.exists() else {}; new = did = 0; print("    director:", X.get("overall", ""))
         for k, x in X["recordings"].items():
             if k not in G: continue
             if x.get("pick"): P[k] = x["pick"]; did += 1
@@ -170,18 +315,31 @@ class Project:
         if new: s.speak()
         if did: s.direct()
     def clean(s): s.sidon("clean", "learn/run/in", "learn/run/clean")
-    def matched(s): r = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import sys, json; sys.path.insert(0, '.'); import voice_match as m; p, c = sys.argv[1:]; r = json.load(open(p)); print('likeness:', r.get('like', 'full'), '| sample:', r['level']); print(m.say(r['who'], {w: str(x).split(',')[0] for w, x in json.load(open(c)).get('people', {}).items()}))", str(s.d / "learn/run/match.json"), str(s.d / "project.json")], cwd=HERE, capture_output=True, text=True); return r.stdout or r.stderr
-    def match(s, like=None, level=None):  # another setting = other recordings; the old ones are put away whole, on both machines
-        was = (s.like(), s.level() or "off"); now = (like or was[0], level or was[1])
-        if now == was: return print("already", *now)
-        if now[1] == was[1] and now[1] != "off": s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("voice"); return print(f"voice match: {now[0]}; `lektor run` moves the finished recordings, nothing is recorded again")
-        t = f"old/{time.strftime('%m%d-%H%M%S')}-{'-'.join(was)}"; (s.d / t).mkdir(parents=True); w = f"{CFG['gpu_dir']}/out/{s.name}"
-        for x in ("learn/run", "out/run_in", "out/run_raw", "out/cbx_in", "out/cbx_raw", "out/run_out", "out/run_scene", "picks.json"): (s.d / x).exists() and shutil.move(s.d / x, s.d / t / Path(x).name)
-        if "speak" in s.state: subprocess.run(far(f"mkdir -p {w}/{t}; for d in run_in run_raw cbx_in cbx_raw in clean vc_in vc_out; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"), check=True, stdin=subprocess.DEVNULL)
-        s.conf["voice_match"], s.conf["voice_sample"] = now; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1)); s.stale("speak"); print(f"voice match: {now[0]}, sample: {now[1]}; `lektor run` will record everything again; the old recordings: {s.d / t}")
+    def matched(s): r = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import sys, json; sys.path.insert(0, '.'); import voice_match as m; p, c = sys.argv[1:]; r = json.load(open(p)); print('likeness:', r.get('like', 'full'), '| sample:', r['level']); print(m.say(r['who'], {w: str(x).split(',')[0] for w, x in json.load(open(c)).get('people', {}).items()}))", str(s.d / "learn/run/match.json"), str(s.d / "project.json")], cwd=HERE, capture_output=True, text=True); import re; return re.sub(r"(?<=sample: )\w+", lambda m: {v: k for k, v in LENGTHS.items()}.get(m[0], m[0]), r.stdout, count=1) or r.stderr
+    def sample(s): return "voice changer" if s.conf.get("changer") else " ".join([s.conf["engine"], *([s.conf.get("sample_length") or "medium"] if s.conf["engine"] == "xvoice" else ["short"] if s.short() else [])])  # what the recordings depend on
+    def match(s, like=None, **new):  # another setting of the voice. new: engine, sample_length, changer
+        was = (s.like(), s.sample()); s.conf |= {k: v for k, v in new.items() if v or k == "changer"}; s.conf = {k: v for k, v in s.conf.items() if v is not None}; now = (like or was[0], s.sample())
+        if s.over(): sys.exit("`match` is for the dubbing; a voice-over has no likeness to set")
+        works(s.conf)
+        if now == was: s.keep(); return print("already", *now)
+        s.conf["voice_match"] = now[0]
+        if now[1] == was[1] and s.level(): s.keep(); s.stale("voice"); return print(f"voice match: {now[0]}; `lektor run` moves the finished recordings, nothing is recorded again")
+        t = s.away("-".join(was).replace(" ", "-")); s.keep(); s.stale("speak"); print(f"voice match: {now[0]}, sample: {now[1]}; `lektor run` will record everything again; the old recordings: {t}")
+    def away(s, name):  # the recordings put away whole, on both machines: another setting = other recordings
+        t = f"old/{time.strftime('%m%d-%H%M%S')}-{name}"; (s.d / t).mkdir(parents=True); w = f"{CFG['gpu_dir']}/out/{s.name}"; vo = ("vo_in", "vo_raw", "vo_cut", "vo_own", "vo_film", "vo_clean")
+        for x in ("learn/run", "out/run_in", "out/run_raw", "out/cbx_in", "out/cbx_raw", "out/run_out", "out/run_scene", "picks.json", "learn/vo.json", "learn/vo-heard.json", *(f"out/{x}" for x in vo)): (s.d / x).exists() and shutil.move(s.d / x, s.d / t / Path(x).name)
+        if "speak" in s.state: subprocess.run(far(f"mkdir -p {w}/{t}; for d in run_in run_raw cbx_in cbx_raw in clean vc_in vc_out {' '.join(vo)}; do [ -e {w}/$d ] && mv {w}/$d {w}/{t}/; done; true"), check=True, stdin=subprocess.DEVNULL)
+        return s.d / t
+    def turn(s, new):  # `dub` on a project which is there: what the new choices touch is done anew
+        old, was, cleaner = dict(s.conf), s.sample(), s.cleaner(); s.conf = {k: v for k, v in (s.conf | new).items() if v is not None}; usual = dict(checks="all", sample_length="medium"); diff = {k for k in ("mode", "engine", "voices", "takes", "retries", "checks", "changer", "sample_length") if old.get(k, usual.get(k)) != s.conf.get(k, usual.get(k))}
+        if s.sample() != was and not {*OWN} & {s.conf["engine"], old["engine"]}: print("another sample or engine; the old recordings:", s.away(was.replace(" ", "-")))
+        if s.cleaner() != cleaner and (D := [x for x in ("learn/run/clean", "out/match/clean_film", "out/vo_clean") if (s.d / x).exists()]): t = s.d / "old" / f"{time.strftime('%m%d-%H%M%S')}-cleaner"; t.mkdir(parents=True, exist_ok=True); [shutil.move(s.d / x, t / Path(x).name) for x in D]; diff.add("cleaner")
+        s.keep()
+        if "mode" in diff or "engine" in diff and {*OWN} & {old["engine"], s.conf["engine"]}: s.stale("read")
+        elif diff: s.stale("speak")
     def apart(s, pairs):  # two characters too alike: one lower, one higher; one constant number per character, a semitone up or two down at most (more up sounds too high: the owner, 2026-12-31); the finished recordings are moved, nothing is recorded again
         P = s.conf.get("people", {}); now = dict(s.conf.get("voice_apart", {})); new = {} if pairs == ["off"] else dict(now)
-        if not s.level(): sys.exit("works with a sample made of the actor's lines: `lektor match PROJECT --sample balanced` first")
+        if not s.level(): sys.exit("works with a sample made of the actor's lines: `lektor match PROJECT --sample medium` first")
         for e in pairs if pairs != ["off"] else []:
             n, v = e.rsplit("=", 1); w = [k for k, x in P.items() if n == k or str(x).lower().startswith(n.lower())]; v = float(v)
             if len(w) != 1: sys.exit(f"who is {n}? There are: {', '.join(k + ' ' + str(x).split(',')[0] for k, x in P.items())}")
@@ -189,21 +347,25 @@ class Project:
             new[w[0]] = v
         new = {k: v for k, v in new.items() if v}; did = {k for k in {*now, *new} if now.get(k) != new.get(k)}
         if not did: return print("nothing to change:", now or "off")
-        s.conf["voice_apart"] = new; (s.d / "project.json").write_text(json.dumps(s.conf, ensure_ascii=False, indent=1))
+        s.conf["voice_apart"] = new; s.keep()
         s.stale("voice"); print("voices apart, semitones:", new or "off", "| `lektor run` moves the finished recordings, nothing is recorded again")
     def voice(s):  # the actor's own timbre on the finished clips; a clip whose words or melody would suffer stays as it was
+        if s.light(): return s.like() == "full" and not s.conf.get("voice_apart") and not (s.d / "learn/run/clean_whole").exists() or s.py("voice_match.py", "move", s.d)  # nothing to move = nothing to do; nothing is measured
         if s.level(): s.py("voice_match.py", "move", s.d); s.py("voice_match.py", "measure", s.d, s.level()); return print(s.matched())  # likeness: the finished recordings of a character moved, the untouched ones kept in learn/run/clean_whole; the voice changer brought an English accent (the owner, 2026-12-30)
         s.py("revoice.py", "targets", s.d); s.py("revoice.py", "manifest", s.d); s.gpu("voice", ["venv/cbx/bin/python", "code/bench/vc_run.py", "{w}/vc_in", "{w}/vc_out"], ["learn/run/vc_in"], ["learn/run/vc_out"], 60)
         s.wait(*[s.start("revoice.py", "judge", s.d, i, 2) for i in (0, 1)]); s.py("revoice.py", "choose", s.d); print("   ", next((l.strip() for l in reversed(open(s.log).readlines()) if l.startswith("exchanged")), ""))
     def fit(s):
-        s.py("scene_script.py", "place", s.d); s.py("clip_report.py", "page", s.d, "learn/run/pick-llm"); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
+        if s.over(): return s.fit_over()
+        s.py("quick_take.py" if s.light() else "scene_script.py", "place", s.d); s.light() or s.py("clip_report.py", "page", s.d, "learn/run/pick-llm"); w = [l.strip() for l in open(s.log) if " lines placed" in l][-1:]; w and "NOTHING" in w[0] and print("   ", w[0]); over = s.d / "voice.json"; s.py("fit_scene.py", "run", s.d, "--clips", "learn/run/pick-llm", "--out", "learn/fit", *(["--over", over] if over.exists() else [])); s.light() or s.py("dossier.py", "request", s.d); out = s.conf.get("out") or str(s.d / "dubbed.mkv")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(s.d / "film.mp4"), "-i", str(s.d / "learn/fit/mix.wav"), "-map", "0:v", "-map", "1:a", "-map", "0:a", "-c:v", "copy", "-c:a:0", "aac", "-b:a:0", "192k", "-c:a:1", "copy", "-metadata:s:a:0", "language=pol", "-metadata:s:a:0", "title=Dubbing (lektor)", "-metadata:s:a:1", "language=eng", "-disposition:a:0", "default", "-disposition:a:1", "0", out], check=True); print("ready:", out)
     def run(s, until="mix", again=None, yes=False):
+        works(s.conf)
+        if s.old: print(s.old); s.keep(); s.old = ""
         if again: [s.state.pop(x, None) for x in STAGES[STAGES.index(again):]]
-        s.ready([x for x in STAGES[:STAGES.index(until) + 1] if x not in s.state], yes)
-        for i, x in enumerate(STAGES[:STAGES.index(until) + 1]):
+        todo = [x for x in STAGES[:STAGES.index(until) + 1] if x in s.stages()]; s.ready([x for x in todo if x not in s.state], yes)
+        for i, x in enumerate(todo):
             if x in s.state: continue
-            t = time.time(); print(f"[{i + 1}/{len(STAGES)}] {x} ...", flush=True); getattr(s, x)(); s.state[x] = round(time.time() - t); s.save(); print(f"    {s.state[x]} s", flush=True)
+            t = time.time(); print(f"[{i + 1}/{len(s.stages())}] {x} ...", flush=True); getattr(s, x)(); s.state[x] = round(time.time() - t); s.save(); print(f"    {s.state[x]} s", flush=True)
     def stale(s, stage): [s.state.pop(x, None) for x in STAGES[STAGES.index(stage):]]; s.save()
     def groups(s):
         r = subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import sys; sys.path.insert(0, '.'); sys.argv = ['x', 'x', sys.argv[1]]; import scene_full, direction, json; print(json.dumps(direction.GROUPS))", str(s.d)], cwd=HERE, env=s.env(), capture_output=True, text=True); return r.stdout.splitlines()[-1]
@@ -220,13 +382,37 @@ class Project:
             if (f := s.d / "picks.json").exists(): P = json.load(open(f)); P.pop(str(k), None); f.write_text(json.dumps(P))
 
 
+def plain(a, old={}):  # the request without an LLM, checked before anything is made -> entries of project.json, the Polish subtitles as text
+    import re, subtitles
+    if not Path(a.film).expanduser().is_file(): sys.exit(f"no such film: {a.film}")
+    mode = a.mode or old.get("mode") or "dub"; V = {}; t = None
+    if a.llm and a.llm != "off" and (a.no_llm or mode in SHORT): sys.exit("--llm and a mode without an LLM (--no-llm, --mode roles, gender, narrator) exclude each other")
+    if a.voice and mode not in SHORT: sys.exit("--voice works with --mode roles, gender and narrator; the full dubbing takes the voices of the actors")
+    for v in a.voice or []:
+        m = re.match(r"(man|woman|all|S\d+)=(.+)", v); w, v = m.groups() if m else ("all", v)
+        if v == "edge:": v = EDGE
+        if kind(v) in ("sample", "own") and not Path(v).expanduser().is_file(): sys.exit(f"no such sample: {v}")
+        V[w] = v if kind(v) in ("program", "edge") else str(Path(v).expanduser().resolve())
+    if mode == "gender" and {*V} - {"man", "woman"}: sys.exit("--mode gender has two voices: --voice man=A.wav --voice woman=B.wav; for whom none is given the actor speaks")
+    c = settings(a, old, V); works(dict(c, engine=c["engine"] or "xvoice")); off = c["llm"] == "off"
+    if mode == "narrator" and c["engine"] != "piper" and [*(c["voices"] or {})] != ["all"]: sys.exit("one narrator needs one voice: --voice SAMPLE.wav (10 s of clear speech, best Polish) or --voice 'cmd:PROGRAM {text_file} {out}' or --voice openai:..., or --engine piper, which has its own")
+    if a.plain and c["engine"] not in OWN: sys.exit("--plain works with --engine piper and edge only")
+    if a.subs:
+        try: t = subtitles.load(a.subs)
+        except (OSError, ValueError) as e: sys.exit(str(e))
+    elif off and not a.script and old.get("llm") != "off": t = subtitles.embedded(Path(a.film).expanduser()); t and print("subtitles: the Polish ones inside the film")
+    if off and not (old.get("llm") == "off" and not a.subs) and not (t and subtitles.polish(t)) and (mode in SHORT or not a.script): sys.exit("without an LLM nobody translates: give Polish subtitles (--subs FILE), " + ("" if mode in SHORT else "or a finished script (--script), ") + ("these are not Polish" if t else "the film has none inside"))
+    return c, dict(plain=a.plain, lang=a.lang), t
+
+
 def make(a):
-    d = Path(a.project).expanduser() if a.project else Path(a.out).expanduser().with_suffix(".lektor"); d.mkdir(parents=True, exist_ok=True); (d / "learn").mkdir(exist_ok=True)
+    modern_flags(a); d = Path(a.project).expanduser() if a.project else Path(a.out).expanduser().with_suffix(".lektor"); old = modern(json.load(open(d / "project.json")))[0] if (d / "project.json").exists() else {}; new, extra, subs = plain(a, old); new["engine"] = new["engine"] or usual_engine(new); d.mkdir(parents=True, exist_ok=True); (d / "learn").mkdir(exist_ok=True)
     for x in ("venv", "models", "src", "ext"): (d / x).is_symlink() or (d / x).symlink_to(BASE / x)
-    (d / "film.mp4").exists() or (d / "film.mp4").symlink_to(Path(a.film).expanduser().resolve()); a.subs and shutil.copy(Path(a.subs).expanduser(), d / "subs.srt"); old = json.load(open(d / "project.json")) if (d / "project.json").exists() else {}
-    if old and (a.voice_match or a.voice_sample): Project(d).match(a.voice_match, a.voice_sample); old = json.load(open(d / "project.json"))
-    if not old: old = dict(voice_match=a.voice_match or "full", voice_sample=a.voice_sample or ("chatterbox" if "chatterbox" in (i := installed()) and "xvoice" not in i else "balanced"))
-    (d / "project.json").write_text(json.dumps(old | {k: v for k, v in dict(all_subs=a.all_subs and str(Path(a.all_subs).expanduser().resolve()), at=a.at, title=a.title or Path(a.film).stem, about=a.about, names=a.names, llm=a.llm, rounds=a.rounds, script=a.script and str(Path(a.script).resolve()), cleaner=a.cleaner, emotion=a.emotion, out=str(Path(a.out).expanduser().resolve())).items() if v}, ensure_ascii=False, indent=1)); return Project(d)
+    (d / "film.mp4").exists() or (d / "film.mp4").symlink_to(Path(a.film).expanduser().resolve()); subs and (d / "subs.srt").write_text(subs, encoding="utf-8")
+    if old: p = Project(d); p.turn(new); a.voice_match and not p.over() and p.match(a.voice_match); old = p.conf
+    else: old = {k: v for k, v in dict(voice_match=a.voice_match or "full", **new).items() if v is not None}
+    print(told(old), flush=True)
+    (d / "project.json").write_text(json.dumps(old | {k: v for k, v in dict(all_subs=a.all_subs and str(Path(a.all_subs).expanduser().resolve()), at=a.at, title=a.title or Path(a.film).stem, about=a.about, names=a.names, script=a.script and str(Path(a.script).resolve()), out=str(Path(a.out).expanduser().resolve()), **extra).items() if v}, ensure_ascii=False, indent=1)); return Project(d)
 
 
 def show(p, line):
@@ -236,9 +422,9 @@ def show(p, line):
     if not line:
         for k, l in L.items(): x = S[k]; print(f"{k:>3} {l[2]:6.1f}-{l[3]:5.1f} {x.get('who') or l[1]} [{x['emotion']}]", " ".join(f"{q['pl']} <{q['melody']}: {q['main']}>" for q in x["sentences"]), "   |", l[4])
         return
-    l = L[line]; A = json.load(open(p.d / "learn/actor/lines.json"))[line]; print(*l[:5], "\nactor:", A.get("feel"), "\n  ", " ".join(f"{w['w']}({w['hi']},{w['db']},x{w['long']})" for w in A.get("words", []))); print(json.dumps(S[line], ensure_ascii=False, indent=1))
+    l = L[line]; A = json.load(open(q))[line] if (q := p.d / "learn/actor/lines.json").exists() else {}; print(*l[:5], "\nactor:", A.get("feel"), "\n  ", " ".join(f"{w['w']}({w['hi']},{w['db']},x{w['long']})" for w in A.get("words", []))); print(json.dumps(S[line], ensure_ascii=False, indent=1))
     if C:
-        g = p.group(line); print("chosen:", {k: C[str(g)][k] for k in ("clip", "score", "fit", "clean", "marks", "cleans", "heard")} if str(g) in C else "none")
+        g = p.group(line); print("chosen:", {k: C[str(g)][k] for k in ("clip", "score", "fit", "clean", "marks", "cleans", "heard", "faults") if k in C[str(g)]} if str(g) in C else "none")
         for t in sorted((p.d / "learn/run/takes").glob(f"{g:04d}-*.json")): t = json.load(open(t)); print("  take", t["take"], [(v["who"], v["g"], "fit", v["fit"], "clean", v["clean"]) for v in t["versions"]])
 
 
@@ -252,6 +438,7 @@ def change(p, where, pairs):
     (p.script.with_suffix(".try.json")).write_text(json.dumps(D, ensure_ascii=False, indent=1)); shutil.copy(p.script, p.script.with_suffix(".before.json")); shutil.move(p.script.with_suffix(".try.json"), p.script); r = subprocess.run([str(BASE / "venv/od/bin/python"), "screenwriter.py", "check", str(p.d)], cwd=HERE, capture_output=True, text=True); faults = r.stdout.splitlines()[0] if r.stdout else r.stderr[-300:]
     if f"('{k}'," in faults: shutil.move(p.script.with_suffix(".before.json"), p.script); sys.exit(f"not changed, {faults}")
     if new and (g := p.d / "again.json").exists(): N = json.load(open(g)); own = {r for r, ls in json.loads(p.groups()).items() if k in map(str, ls)}; g.write_text(json.dumps({r: n for r, n in N.items() if r not in own}))  # a new text gets its tries anew
+    if p.over(): p.stale("speak"); print("changed; `lektor run` will say this line again" if new else "changed, but a voice-over uses the words only"); return new
     p.drop(k, new); p.stale("speak" if new else "direct"); print("changed; `lektor run` will", "record this line again" if new else "only correct and choose again"); return new
 
 
@@ -266,20 +453,20 @@ def check():  # what is missing, on this machine and on the one with the card
     tests = dict(base=None, chatterbox="venv/cbx/bin/python -c 'import chatterbox.mtl_tts'", xvoice="venv/xv/bin/python -c 'import torch, transformers, x_transformers, vocos, phonemizer' && test -e models/xvoice/model_600000.safetensors && test -e models/xvoice/vocos/pytorch_model.bin && test -d ext/xvoice/src/x_voice && test -d ext/espeak/share/espeak-ng-data", sidon="venv/gpu/bin/python -c 'import torch, torchaudio, transformers' && ls models/sidon/decoder_*.pt models/sidon/feature_extractor_*.pt", emotion="venv/gpu/bin/python -c 'import torch, transformers'")
     for p, (gb, what) in PARTS.items():
         if p not in got: print("-      " if p != "base" else "MISSING", f"{p}: not installed, about {gb} GB ({what})"); bad += p == "base"; continue
-        ok = all((BASE / x).exists() for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "src/sherpa/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx")) and not subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, sherpa_onnx, transformers, scipy, soundfile"], capture_output=True).returncode if p == "base" else far_ok(tests[p]); say(ok, p, f"in part: lektor install {p}")
+        ok = all((BASE / x).exists() for x in ("venv/fw/bin/python", "models/whisper-small/model.bin", "src/sherpa/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx")) and not subprocess.run([str(BASE / "venv/od/bin/python"), "-c", "import torch, demucs, faster_whisper, sherpa_onnx, transformers, scipy, soundfile"], capture_output=True).returncode if p == "base" else (BASE / "venv/piper/bin/python").exists() and (BASE / "models/piper/pl_PL-darkman-medium.onnx").exists() if p == "piper" else (BASE / "models/phonemes/pytorch_model.bin").exists() if p == "phonemes" else (BASE / "venv/edge/bin/python").exists() if p == "edge" else far_ok(tests[p]); say(ok, p, f"in part: lektor install {p}")
     if not got & {"chatterbox", "xvoice"}: say(False, "a voice generator", "- one is enough: lektor install chatterbox (or xvoice)")
     print("ready" if not bad else f"{bad} missing: docs/install.md"); sys.exit(bool(bad))
 
 
 def main():
-    a = argparse.ArgumentParser(prog="lektor", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
-    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--rounds", type=int); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the actor as he is, half / low = every character moved off his actor by half a semitone / a semitone, some down, some up, so that they also differ more from each other (new projects: full)"); c.add_argument("--voice-sample", choices=LEVELS, help="how much sample: time against steadiness (new projects: balanced); chatterbox = another generator, about 5 times faster than balanced, the length of a line cannot be ordered")
+    a = argparse.ArgumentParser(prog="lektor", description=__doc__.replace("@PRESETS@", table()), formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest="do", required=True, metavar="COMMAND")
+    c = s.add_parser("dub"); c.add_argument("film"); c.add_argument("--subs"); c.add_argument("-o", "--out", required=True); [c.add_argument(x) for x in ("--project", "--title", "--about", "--names", "--llm", "--script", "--until", "--all-subs")]; c.add_argument("--at", type=float, help="where in the whole film (--all-subs) this passage starts, s"); c.add_argument("--plain", action="store_true", help="--engine piper and edge: nothing of the actor's energy"); c.add_argument("--no-llm", action="store_true", help="no LLM at all: the words are those of the Polish subtitles (--subs, or the track inside the film), laid by speech recognition on the moments of speech"); c.add_argument("--mode", choices=(*MODES, "fast"), metavar="|".join(MODES), help="how the voices enter the film. dub (usual) = instead of the actors; roles = a voice-over, the film goes on quieter underneath, a voice for each character; gender = a voice-over, one voice for the men and one for the women (told apart by pitch: a child counts as a woman); narrator = a voice-over, one voice. The last three never use an LLM"); c.add_argument("--engine", choices=ENGINES, help="what speaks. piper = at once and without a card, its own voices, so far with --mode narrator only; chatterbox = clones a voice, MIT; xvoice = clones a voice, for --mode dub, non-commercial; edge = a service of Microsoft, so far with --mode narrator only: the text of the subtitles is sent there, it needs the internet, no account, and the access is unofficial and may stop working. Edge is never taken unless you ask for it. Usual: xvoice for dub (chatterbox if only that is installed), chatterbox for the others, piper with --preset fastest and fast"); c.add_argument("--preset", choices=PRESETS, help="how much work; it only sets other options, and each of them given by hand wins. fastest = the voice put in and done: one recording of a line, nothing checked, no LLM, no cleaner; fast = the same, but what is plainly broken is said once more and the better one goes; balanced (usual) = several recordings, all judged, the best one goes; high = the same with a longer sample (X-Voice). fastest and fast mean --no-llm, so they need Polish subtitles or --script; --llm CMD brings the LLM back for the script (dub). The table: lektor --help"); c.add_argument("--takes", type=int, metavar="N", help="recordings of every line to choose from (usual: dub 4 by xvoice, 2 by chatterbox; the others 1)"); c.add_argument("--rounds", type=int, metavar="N", help="how many times at most a broken recording is said again (usual: dub 3, the others 2). Until 2027-01-02 this was the name of --takes"); c.add_argument("--checks", choices=CHECKS, help="what is looked at in the recordings. none = nothing, the first one goes; broken = only empty, cut off, far too long for the text and, with a cloning engine, wrong words by speech recognition; all (usual) = also stress, tempo, melody, likeness, and the melody is corrected"); c.add_argument("--sample-length", choices=LENGTHS, help="how much of the actor the cloning engine gets before each line. For xvoice: shortest = the line itself, least work, a slightly metallic gleam now and then; short = the line itself; medium (usual) = a low and a middle line of his before it, steadier; long = more of his lines, the dearest. For chatterbox: shortest and short = 6 s, the others up to 14 s"); c.add_argument("--voice", action="append", metavar="[WHO=]VOICE", help="whose voice, for a voice-over: a sample (a sound file), or a program: 'cmd:PROGRAM {text_file} {out}', or openai:URL, or for piper VOICE.onnx, or edge:NAME, which also chooses --engine edge (pl-PL-MarekNeural, the usual one, or pl-PL-ZofiaNeural); WHO = man, woman, in roles also S0, S1 ...; without WHO = everybody. Whoever has none speaks with the actor's voice, piper with its own"); c.add_argument("--lang", help="language of the film (en)"); c.add_argument("--voice-match", choices=LIKES, help="how alike the voices are to the actors: full = the actor as he is, half / low = every character moved off his actor by half a semitone / a semitone, some down, some up, so that they also differ more from each other (new projects: full); dubbing only"); c.add_argument("--voice-sample", choices=OLD, help=argparse.SUPPRESS); c.set_defaults(changer=None)
     c = s.add_parser("run"); c.add_argument("project"); c.add_argument("--until", choices=STAGES, default="mix"); c.add_argument("--again", choices=STAGES)
     for c in (s.choices["dub"], s.choices["run"]): c.add_argument("--cleaner", metavar="sidon|off|CMD", help="what cleans the film's lines before they become samples, and the finished recordings. off = nothing, a little worse; CMD = your own, called as CMD IN_DIR OUT_DIR, leaves .wav files of the same names"); c.add_argument("--emotion", choices=("on", "off"), help="on: a model guesses the actor's mood for the LLM, beside his melody, loudness and tempo (usual: off)"); c.add_argument("--yes", action="store_true", help="install what is missing without asking")
     c = s.add_parser("install"); c.add_argument("parts", nargs="+", choices=PARTS)
     c = s.add_parser("status"); c.add_argument("project"); c = s.add_parser("report"); c.add_argument("project"); c.add_argument("line", nargs="?"); c = s.add_parser("show"); c.add_argument("project"); c.add_argument("line", nargs="?")
     for n in ("set", "voice"): c = s.add_parser(n); c.add_argument("project"); c.add_argument("line"); c.add_argument("pairs", nargs="+", metavar="key=value")
-    c = s.add_parser("match"); c.add_argument("project"); c.add_argument("like", nargs="?", choices=LIKES); c.add_argument("--sample", choices=LEVELS); c = s.add_parser("apart"); c.add_argument("project"); c.add_argument("pairs", nargs="*", metavar="WHO=SEMITONES"); c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); s.add_parser("check"); a = a.parse_args()
+    c = s.add_parser("match"); c.add_argument("project"); c.add_argument("like", nargs="?", choices=LIKES); c.add_argument("--sample", choices=(*LENGTHS, *OLD), metavar="|".join(LENGTHS)); c.add_argument("--engine", choices=ENGINES); c = s.add_parser("apart"); c.add_argument("project"); c.add_argument("pairs", nargs="*", metavar="WHO=SEMITONES"); c = s.add_parser("pick"); [c.add_argument(x) for x in ("project", "line", "take")]; s.add_parser("melodies"); s.add_parser("check"); a = a.parse_args()
     if a.do == "melodies":
         from melodies import PACK
         for n, p in PACK.items(): print(f"{n:11} {p['when']}")
@@ -292,10 +479,15 @@ def main():
     elif a.do == "show": show(p, a.line)
     elif a.do == "apart": p.apart(a.pairs) if a.pairs else print("voices apart, semitones:", p.conf.get("voice_apart") or "off")
     elif a.do == "match":
-        if a.like or a.sample: p.match(a.like, a.sample)
+        new = {}
+        if a.sample in OLD: new = dict(changer=None) | old_sample(a.sample); print(f"--sample {a.sample} is now", "the voice changer" if new["changer"] else f"--engine {new['engine']}" + f" --sample {new['sample_length']}" * (new["engine"] == "xvoice"))
+        elif a.sample: new = dict(sample_length=a.sample, changer=None)
+        if a.engine: new |= dict(engine=a.engine, changer=None)
+        if a.like or new: p.match(a.like, **new)
         elif (p.d / "learn/run/match.json").exists(): print(p.matched())
-        elif (p.d / "learn/run/clean").exists() and p.level(): p.py("voice_match.py", "measure", p.d, p.level()); print(p.matched())
-        else: print("likeness:", p.like(), "| sample:", p.level() or "off", "- nothing measured yet, `lektor run` does it in the stage voice")
+        elif (p.d / "learn/run/clean").exists() and p.level() and not p.light(): p.py("voice_match.py", "measure", p.d, p.level()); print(p.matched())
+        else: print("likeness:", p.like(), "| sample:", p.sample(), "- nothing measured" + ("" if p.light() else " yet, `lektor run` does it in the stage voice"))
+    elif a.do == "report" and (p.light() or p.over()): sys.exit("no report: " + ("made without checks, so nothing was measured; `lektor status` names what is broken" if p.light() else "a voice-over keeps what was heard in learn/vo.json"))
     elif a.do == "report":
         p.py("dossier.py", "request", p.d); X = json.load(open(p.d / "dossier.json"))["lines"]
         for k, o in X.items():
@@ -305,10 +497,11 @@ def main():
         f = p.d / "voice.json"; V = json.load(open(f)) if f.exists() else {}; V.setdefault(a.line, {}).update({k: json.loads(v) for k, v in (e.split("=", 1) for e in a.pairs)}); f.write_text(json.dumps(V)); p.stale("fit"); p.state["mix"] = 0; p.save(); print("changed; `lektor run` will only mix again")
     elif a.do == "pick": f = p.d / "picks.json"; V = json.load(open(f)) if f.exists() else {}; V[str(p.group(a.line))] = a.take; f.write_text(json.dumps(V)); p.state = {k: v for k, v in p.state.items() if k not in ("direct", "second", "clean", "voice", "fit", "mix")}; p.state |= dict(second=0, mix=0); p.save(); print("changed; `lektor run` will use it")
     elif a.do == "status":
-        print("done:", {x: f"{p.state[x]} s" for x in STAGES if x in p.state}, "| next:", next((x for x in STAGES if x not in p.state), "nothing, finished")); f = p.d / "learn/run/choice.json"
+        print(p.old or told(p.conf)); print("done:", {x: f"{p.state[x]} s" for x in STAGES if x in p.state}, "| next:", next((x for x in p.stages() if x not in p.state), "nothing, finished")); f = p.d / "learn/run/choice.json"
         if f.exists():
-            C = json.load(open(f)); print("recordings", len(C), "| weak (score under .5):")
+            C = json.load(open(f)); print("recordings", len(C), "| broken:" if p.light() else "| weak (score under .5):")
             for k, v in C.items():
+                if p.light(): v.get("faults") and print(f"  {k}:", "; ".join(v["faults"])); continue
                 if v["score"] < .5: print(f"  {k}: score {v['score']}, heard \"{v['heard']}\", faults", {**{m: x for m, x in v["marks"].items() if x < .5}, **{m: x for m, x in v["cleans"].items() if x < .5}})
 
 

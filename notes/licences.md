@@ -61,7 +61,7 @@ LGPL packages which the user installs, unchanged, ask nothing of our code [R].
 **Chatterbox's own environment** (licence fields of all 111 installed packages read [V]; not every LICENSE file): permissive (MIT, BSD, Apache, ISC, PSF, some MPL-2.0), with two exceptions:
 soxr (LGPL) and **pykakasi 2.3.0, GPL-3 or later** ([PyPI](https://pypi.org/project/pykakasi/)). pykakasi is loaded only when Japanese text is converted (read in `tokenizer.py`), so never by us.
 
-**edge-tts is not on the program's path.** The code is in files the program imports (`word_prosody.py`, `abs_loop.py`), but only inside functions for the old experiments [R].
+**Since 2027-01-02 edge-tts is an option of the program (`--engine edge`, `bench/edge_say.py`), run as its own process, never a default.** Before that: The code is in files the program imports (`word_prosody.py`, `abs_loop.py`), but only inside functions for the old experiments [R].
 Versions by their PyPI pages [V]: [6.1.12](https://pypi.org/project/edge-tts/6.1.12/) and [6.1.18](https://pypi.org/project/edge-tts/6.1.18/) are GPL-3, [6.1.19](https://pypi.org/project/edge-tts/6.1.19/) and later (7.0.0, 7.2.0, 7.4.2 looked at) are LGPL-3, with one file under MIT in the newest.
 Our main environment holds 6.1.12: take it out or move to 7.x. It also calls a Microsoft online service, whose terms were not checked [?].
 

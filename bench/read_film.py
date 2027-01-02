@@ -1,4 +1,4 @@
-"""Stage "read" of a project: who says what and when, and a voice sample for everybody. No hand, no LLM. Usage: (venv/od, from bench/) x PROJECT hear | lines
+"""Stage "read" of a project: who says what and when, and a voice sample for everybody. No hand, no LLM. Usage: (venv/od, from bench/) x PROJECT hear | lines | narrator
 hear: whisper over the separated voices -> learn/read/words.json
 lines: subtitles laid over the heard words (a cue starts and ends where its words were heard, else the subtitle's own time), a voice print per cue, cues grouped by voice, cues of one sentence and one voice joined -> lines.json, out/night_in/ref/WHO.wav + manifest (samples: up to 10 s of the clearest lines of each voice), people in project.json (man / woman guessed from the pitch only)
 Voices nearer than SAME are one person. A cue under .8 s is too short for a print: it goes to the nearest group if that is clear, else to the speaker before it when it follows at once."""
@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "proto")); from 
 norm = lambda t: [w for w in re.sub(r"[^\w' ]", " ", t.lower()).split() if w]
 
 
-def wav(p, r): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", str(r), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32)
+def wav(p, r): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-vn", "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", str(r), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32)
 
 
 def hear():
@@ -28,9 +28,33 @@ def heard_cues(W):  # what was heard, cut at full stops and pauses: the transcri
     return [dict(c, seen=1., sure=float(np.mean(c["p"])), source="heard") for c in C if re.search(r"\w", c["text"])]
 
 
+def foreign():  # Polish subtitles to a film in another language: the words cannot be compared, subtitles.py lays them by time, length and marks
+    import subtitles
+    return (B / "subs.srt").exists() and conf(B).get("lang", "en") != "pl" and subtitles.polish(" ".join(c["text"] for c in subtitles.read(B / "subs.srt")[0]))
+
+
+def laid():  # -> cues with text = the words heard, pl = the subtitle
+    import subtitles; from faster_whisper.vad import VadOptions, get_speech_timestamps
+    C, out = subtitles.read(B / "subs.srt"); V = [(q["start"] / 16000, q["end"] / 16000) for q in get_speech_timestamps(wav(S / "vocals.wav", 16000), VadOptions(speech_pad_ms=30, min_silence_duration_ms=200))]; C, more = subtitles.lay(C, json.load(open(O / "words.json")), V)
+    for a, t, why in sorted(out + more): print(f"left out at {a:.1f} s, {why}: {' '.join(t.split())}")
+    print("kept though no word was recognised there:", [(round(c["a"], 1), c["text"]) for c in C if not c["heard"]]); json.dump([(round(a, 2), t, why) for a, t, why in sorted(out + more)], open(O / "left_out.json", "w"), ensure_ascii=False, indent=0)
+    return [dict(a=float(c["a"]), b=float(c["b"]), text=c["heard"], pl=c["text"], name=c["who"], seen=float(bool(c["heard"])), sure=float(np.mean(c["p"])), source="laid") for c in C]
+
+
+def narrator():
+    """lines for one narrator and no LLM: no voices are told apart, so the film need not be separated"""
+    L = []
+    for c in laid():
+        p = L[-1] if L else None
+        if p and c["a"] - p["b"] < .6 and not re.search(r"[.?!…]\W*$", p["pl"]) and c["b"] - p["a"] < 9: p["text"] += " " + c["text"]; p["pl"] += " " + c["pl"]; p["b"] = c["b"]
+        else: L.append(c)
+    json.dump([[str(i), "N", round(l["a"], 2), round(l["b"], 2), l["text"], l["pl"]] for i, l in enumerate(L)], open(B / "lines.json", "w"), ensure_ascii=False, indent=0); P = json.load(open(B / "project.json")); P["people"] = dict(N="narrator"); json.dump(P, open(B / "project.json", "w"), ensure_ascii=False, indent=1); print(len(L), "lines for the narrator")
+
+
 def cues():
     from lektor import parse_subs
     if not (B / "subs.srt").exists(): return heard_cues(json.load(open(O / "words.json")))
+    if foreign(): return laid()
     C = [dict(a=c["start"], b=c["end"], text=c["text"], name=c.get("label")) for c in parse_subs(str(B / "subs.srt")) if re.search(r"\w", c["text"])]; W = json.load(open(O / "words.json")); hw = [(norm(w[0]) or [""])[0] for w in W]; cw = [(q, i) for i, c in enumerate(C) for q in norm(c["text"])]; hit = {i: [] for i in range(len(C))}
     for x, y, n in SequenceMatcher(None, [q for q, _ in cw], hw, autojunk=False).get_matching_blocks():
         for k in range(n):
@@ -75,8 +99,8 @@ def lines():
     L = []
     for c in C:
         p = L[-1] if L else None
-        if p and p["who"] == c["who"] and c["a"] - p["b"] < .6 and not re.search(r"[.?!]\W*$", p["text"]) and c["b"] - p["a"] < 9: p["text"] += " " + c["text"]; p["b"] = c["b"]; p["part"].append(c)
-        else: L.append(dict(who=c["who"], a=c["a"], b=c["b"], text=c["text"], part=[c]))
+        if p and p["who"] == c["who"] and c["a"] - p["b"] < .6 and not re.search(r"[.?!…]\W*$", p["pl"] or p["text"]) and c["b"] - p["a"] < 9: p["text"] += " " + c["text"]; p["pl"] += " " + c.get("pl", ""); p["b"] = c["b"]; p["part"].append(c)
+        else: L.append(dict(who=c["who"], a=c["a"], b=c["b"], text=c["text"], pl=c.get("pl", ""), part=[c]))
     ref, people, I = B / "out/night_in/ref", {}, []; ref.mkdir(parents=True, exist_ok=True)
     for k in range(len(big)):
         o = sorted([c for c in C if c["who"] == k and c["d"] >= 1. and c["seen"] >= .8], key=lambda c: -(min(c["clear"], 15) / 15 + c["sure"] + min(c["gap"], .3) * 2 + min(c["d"], 3) / 6)) or sorted([c for c in C if c["who"] == k], key=lambda c: -c["d"]); use, n = [], 0.
@@ -84,14 +108,14 @@ def lines():
             if n + c["d"] > 10 and n > 4: break
             use.append(c); n += c["d"]
         use.sort(key=lambda c: c["a"]); x = np.concatenate([q for c in use for q in (cut(v, c) * (.08 / (np.sqrt(np.mean(cut(v, c) ** 2)) + 1e-9)), np.zeros(int(.25 * SR)))][:-1]); sf.write(ref / f"S{k}.wav", .9 * x / abs(x).max(), SR); f0 = float(np.median([c["f0"] for c in C if c["who"] == k and c["f0"]] or [0])); n_ = sorted({c["name"] for c in C if c["who"] == k and c["name"]}); people[f"S{k}"] = (n_[0] + ", " if n_ else "") + f"usual voice {f0:.0f} Hz ({'high: a woman, a child, or a man shouting' if f0 > 175 else 'a man'})"
-        I.append(dict(ref=f"ref/S{k}.wav", ref_text=" ".join(c["text"] for c in use), ref_lang="en", out=f"S{k}", seed=0)); print(f"S{k}", people[f"S{k}"], "cues", sum(c["who"] == k for c in C), "sample %.1f s:" % n, I[-1]["ref_text"])
+        I.append(dict(ref=f"ref/S{k}.wav", ref_text=" ".join(c["text"] for c in use), ref_lang=conf(B).get("lang", "en"), out=f"S{k}", seed=0)); print(f"S{k}", people[f"S{k}"], "cues", sum(c["who"] == k for c in C), "sample %.1f s:" % n, I[-1]["ref_text"])
     json.dump(dict(items=I), open(B / "out/night_in/manifest.json", "w")); P = json.load(open(B / "project.json")); P["people"] = people | P.get("people_by_hand", {}); json.dump(P, open(B / "project.json", "w"), ensure_ascii=False, indent=1)
     A = {str(i): [] for i in range(len(L))}  # the heard words given to their lines, for actor_read.py (instead of listening a second time)
     for w in json.load(open(O / "words.json")):
         i = min(range(len(L)), key=lambda i: max(L[i]["a"] - (w[1] + w[2]) / 2, (w[1] + w[2]) / 2 - L[i]["b"], 0)); c = (w[1] + w[2]) / 2
         if max(L[i]["a"] - c, c - L[i]["b"]) < .3: A[str(i)].append(w)
     (B / "learn/actor").mkdir(parents=True, exist_ok=True); json.dump(A, open(B / "learn/actor/words.json", "w"), ensure_ascii=False)
-    json.dump([[str(i), f"S{l['who']}", round(l["a"], 2), round(l["b"], 2), l["text"], ""] for i, l in enumerate(L)], open(B / "lines.json", "w"), ensure_ascii=False, indent=0); json.dump([{q: (round(float(c[q]), 2) if isinstance(c[q], float) else c[q]) for q in ("a", "b", "who", "near", "gap", "seen", "sure", "clear", "f0", "text")} for c in C], open(O / "cues.json", "w"), ensure_ascii=False, indent=0)
+    json.dump([[str(i), f"S{l['who']}", round(l["a"], 2), round(l["b"], 2), l["text"].strip(), l["pl"].strip()] for i, l in enumerate(L)], open(B / "lines.json", "w"), ensure_ascii=False, indent=0); json.dump([{q: (round(float(c[q]), 2) if isinstance(c[q], float) else c[q]) for q in ("a", "b", "who", "near", "gap", "seen", "sure", "clear", "f0", "text")} for c in C], open(O / "cues.json", "w"), ensure_ascii=False, indent=0)
     W = json.load(open(O / "words.json")); json.dump({str(i): dict(voices=[(c["text"], c["near"]) for c in l["part"]], heard=" ".join(f"{w[0]}({w[3]:.2f})" for w in W if l["a"] - .2 < (w[1] + w[2]) / 2 < l["b"] + .2)) for i, l in enumerate(L)}, open(O / "doubts.json", "w"), ensure_ascii=False, indent=0)
     print(len(C), "cues ->", len(L), "lines; small voices left out:", [[C[i]["text"][:40] for i in p] for p in G if p not in big])
 

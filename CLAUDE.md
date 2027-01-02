@@ -13,6 +13,11 @@ voices / dubbing), calling external TTS/LLM "codecs". Answer the owner in Polish
 is each line fast or slow against the actor, where does the stress fall, pauses, ending. Choose clips with it, and tell the owner what it still finds wrong.
 **The report is made as soon as the voices are generated** (owner, 2026-12-30 20:36), as the last part of the job that makes them, also in trials (`clip_report.py set`), and the choice uses it; not when a page is put together.
 
+## Tests (owner, 2027-01-01 23:50-23:55)
+
+- The minimum of minimums: this repo is scaffolding with some good rules, the quality of the generators is known. `tests/`: units in seconds; the whole chain with Piper instead of the card, a few minutes at most.
+- **No full run with the card to check a change**, not even "once before a release", unless the owner asks for it. To hear a change in the sound: the same 4-6 lines. A change after the recording stage works on the recordings which are there.
+
 ## Token budget (owner's request, 2026-12-21)
 
 - No frequent polling. Long jobs run in the background and notify on completion; a fallback wake-up at most every

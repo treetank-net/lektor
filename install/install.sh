@@ -2,6 +2,9 @@
 # Installs parts of lektor into one folder. Nothing outside it is changed (but for the usual caches of uv and Hugging Face), no root. What is there already is skipped.
 # Usage: install/install.sh PART...        `lektor` calls it by itself for a part it misses; BASE=folder (~/.cache/lektor-bench)
 #   base        1.3 GB  this machine: recognition, separation, measuring, mixing. Always needed
+#   piper       0.3 GB  this machine: quick voice for --mode fast, and a clear Polish way of speaking for --mode roles; GPL-3, a program of its own
+#   edge        0.05 GB this machine, only when asked for: voices of Microsoft over the internet; the text leaves the computer, unofficial access; LGPL-3, a program of its own
+#   phonemes    1.3 GB  this machine: hears a recording sound by sound: "nieplawda", a lisp (optional)
 #   torch       3-5 GB  the machine with the card: PyTorch for the card found there. Always needed there
 #   chatterbox  3.5 GB   voice generator, MIT                         } one of them
 #   xvoice      1.6 GB  voice generator, CC-BY-NC; brings espeak-ng  } is enough
@@ -12,7 +15,7 @@
 set -euo pipefail; export UV_HTTP_TIMEOUT=${UV_HTTP_TIMEOUT:-600} UV_CONCURRENT_DOWNLOADS=${UV_CONCURRENT_DOWNLOADS:-4}; PATH=$PATH:$HOME/.local/bin
 main() {
 BASE=${BASE:-$HOME/.cache/lektor-bench}; HERE=$(cd "$(dirname "$0")" && pwd)
-[ $# -gt 0 ] || { sed -n 2,14p "$0"; exit 1; }
+[ $# -gt 0 ] || { sed -n 2,16p "$0"; exit 1; }
 for x in uv curl ffmpeg; do command -v $x >/dev/null || { echo "missing: $x"; exit 1; }; done
 mkdir -p "$BASE"/{venv,models,ext,out,projects,src}; cd "$BASE"
 for p in "$@"; do echo "== $p"; "part_$p"; mkdir -p installed; touch "installed/$p"; done; echo "done: $*"
@@ -37,6 +40,15 @@ part_base() {
   [ -e venv/fw ] || ln -s od venv/fw
   for f in config.json model.bin tokenizer.json vocabulary.txt; do hf "Systran/faster-whisper-small/resolve/main/$f" "models/whisper-small/$f"; done
   f=3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx; get "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/$f" "src/sherpa/$f"; }
+part_edge() {
+  [ -x venv/edge/bin/python ] || uv venv -q --python 3.12 venv/edge
+  uv pip install -q -p venv/edge edge-tts==7.4.2; }
+part_piper() {
+  [ -x venv/piper/bin/python ] || uv venv -q --python 3.12 venv/piper
+  uv pip install -q -p venv/piper piper-tts==1.9.2
+  for n in darkman gosia; do for e in onnx onnx.json; do hf "rhasspy/piper-voices/resolve/main/pl/pl_PL/$n/medium/pl_PL-$n-medium.$e" "models/piper/pl_PL-$n-medium.$e"; done; done; }
+part_phonemes() {
+  for f in config.json preprocessor_config.json vocab.json pytorch_model.bin; do hf "facebook/wav2vec2-xlsr-53-espeak-cv-ft/resolve/main/$f" "models/phonemes/$f"; done; }
 part_torch() {
   if [ -n "${LEKTOR_PYTHON:-}" ]; then
     "$LEKTOR_PYTHON" -c 'import torch, torchaudio; print("your torch", torch.__version__, "| sees the card:", torch.cuda.is_available())'
